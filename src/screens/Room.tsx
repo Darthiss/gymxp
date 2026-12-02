@@ -1,0 +1,729 @@
+// Bro's gym (PROTOTYPE): a little 3D room that grows with your training. The 3D code loads only here.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useData } from '../lib/store';
+import { useGame } from '../lib/game';
+import { useEarned } from '../components/RoomCard';
+import { broSays, fmtProgress } from '../lib/today';
+import { back } from '../lib/router';
+import { FLAMES, MEDALS } from '../lib/engine';
+import { plural, today, uid as newId } from '../lib/util';
+import { Icon } from '../components/Icon';
+import { Bro } from '../components/Bro';
+import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
+import {
+  balance, closestTrophy, def, findSpot, fits, has, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, posterOf, STATIONS, stationLook, stored, syncRoom,
+  type Earned, type ItemDef, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
+} from '../room/room';
+import { setRoom, useRoom } from '../room/store';
+import type { RoomController, RoomEvent, RoomView } from '../room/scene';
+import type { BroLook, BroMood, ItemCtx } from '../room/models';
+
+const trophies = (n: number) => `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
+const SHOP: Section[] = ['Plants', 'Furniture', 'Fun', 'Walls', 'Room', 'Wardrobe'];
+const SECTION_TITLES: Partial<Record<Section, string>> = { Room: 'Walls and floors', Walls: 'On the walls', Wardrobe: 'Bro’s wardrobe' };
+const ROOM_LINES = ['Best gym in town. And it’s ours.', 'Nice place. The plants were a good call.', 'I’d train here every week. Oh wait, we do.'];
+const WEAR_SLOTS: Slot[] = ['head', 'face', 'hands', 'waist'];
+
+/** The uid of something you're trying out before you buy it. */
+const TRIAL = 'trial';
+
+// Thumbnails render one batch per frame, so opening the shop never stalls the page.
+const jobs: (() => void)[] = [];
+let pumping = false;
+function enqueue(job: () => void) {
+  jobs.push(job);
+  if (pumping) return;
+  pumping = true;
+  const pump = () => {
+    const t0 = performance.now();
+    while (jobs.length && performance.now() - t0 < 12) jobs.shift()!();
+    if (jobs.length) requestAnimationFrame(pump);
+    else pumping = false;
+  };
+  requestAnimationFrame(pump);
+}
+
+function Thumb({ k, make }: { k: string; make: () => string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    enqueue(() => live && setSrc(make()));
+    return () => {
+      live = false;
+    };
+  }, [k]); // `make` is new every render; the key says when the picture changes
+  return src ? <img src={src} alt="" draggable={false} /> : <div className="thumb-wait" />;
+}
+
+/** Bro wearing something, in the colour given. */
+const wearing = (look: BroLook, item: string, color: number): BroLook => {
+  const it = def(item);
+  return { ...look, [it.slot!]: [item, it.colors[color] ?? it.colors[0]] };
+};
+
+interface Trial { item: string; color: number; placed?: Placed }
+
+export default function Room() {
+  const data = useData();
+  const [g, earned] = useEarned();
+  const room = useRoom();
+  const left = balance(g, room);
+  const host = useRef<HTMLDivElement>(null);
+  const [ctrl, setCtrl] = useState<RoomController | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [panel, setPanel] = useState<null | 'shop' | 'bro'>(null);
+  const [card, setCard] = useState<string | null>(null);
+  const [hyped, setHyped] = useState(false);
+  const [line, setLine] = useState('');
+  // Trying before buying: decor, walls and floors show in the room, clothes on Bro. Nothing is bought
+  // until you say so, and leaving drops the trial.
+  const [trial, setTrial] = useState<Trial | null>(null);
+  const [tryOn, setTryOn] = useState<{ item: string; color: number } | null>(null);
+  const [startSlot, setStartSlot] = useState<Slot | 'band'>('head');
+
+  useEffect(() => setRoom((r) => syncRoom(r, earned)), [earned]);
+
+  const trainedToday = data.sessions.some((s) => !s.deleted && s.date === today());
+  const say = broSays(g, { trainedToday, draft: false });
+  const mood: BroMood = hyped || say.mood === 'hype' ? 'hype' : say.mood === 'sleep' ? 'sleep' : 'happy';
+
+  const colorOf = (id: string) => def(id).colors[room.colors[id] ?? 0] ?? '#c3f73a';
+  const look: BroLook = { band: colorOf('band'), mood };
+  for (const s of WEAR_SLOTS) {
+    const id = room.wear[s];
+    if (id) look[s] = [id, colorOf(id)];
+  }
+  // In the wardrobe Bro looks his best, and wears whatever you're looking at.
+  const shown: BroLook = panel !== 'bro' ? look : tryOn ? wearing({ ...look, mood: 'happy' }, tryOn.item, tryOn.color) : { ...look, mood: 'happy' };
+
+  const ctx: ItemCtx = useMemo(() => ({
+    cabinet: earned.cabinet,
+    rankColor: earned.rankColor,
+    rankTitle: earned.rankTitle,
+    level: earned.level,
+    flameTier: FLAMES.indexOf(earned.flame),
+    bestStreak: earned.bestStreak,
+    stations: Object.fromEntries([...earned.stations].map(([k, s]) => [k, stationLook(s)])) as Partial<Record<StationId, StationLook>>,
+  }), [earned]);
+
+  // The scene talks back through events; a ref keeps the handler current without rebuilding the scene.
+  const onEvent = useRef<(e: RoomEvent) => void>(() => {});
+  onEvent.current = (e) => {
+    if (e.type === 'move') {
+      if (e.placed.uid === TRIAL) setTrial((t) => t && { ...t, placed: e.placed });
+      else setRoom((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === e.placed.uid ? e.placed : p)) }));
+    } else if (e.type === 'select') {
+      if (!trial) setSelected(e.uid);
+    } else if (e.uid === 'bro') {
+      ctrl?.hop();
+      setHyped(true);
+      setTimeout(() => setHyped(false), 1600);
+      setLine(Math.random() < 0.5 ? say.text : ROOM_LINES[Math.floor(Math.random() * ROOM_LINES.length)]);
+      setCard('bro');
+    } else setCard(e.uid);
+  };
+
+  useEffect(() => {
+    let alive = true;
+    let c: RoomController | null = null;
+    import('../room/scene').then(
+      (m) => {
+        if (!alive || !host.current) return;
+        try {
+          c = m.createRoom(host.current, (e) => onEvent.current(e));
+          setCtrl(c);
+        } catch {
+          setFailed(true);
+        }
+      },
+      () => alive && setFailed(true),
+    );
+    return () => {
+      alive = false;
+      c?.dispose();
+    };
+  }, []);
+
+  const tdef = trial ? def(trial.item) : null;
+  const view: RoomView = {
+    size: earned.size,
+    wallpaper: tdef?.mount === 'wallpaper' ? tdef.id : room.wallpaper,
+    flooring: tdef?.mount === 'flooring' ? tdef.id : room.flooring,
+    placed: trial?.placed ? [...room.placed, trial.placed] : room.placed,
+    colorOf: (p) => def(p.item).colors[p.color] ?? '#c3f73a',
+    ctx,
+    bro: shown,
+    editing: editing || !!trial?.placed,
+    selected: trial?.placed ? TRIAL : selected,
+  };
+  useEffect(() => {
+    ctrl?.update(view);
+  });
+
+  useEffect(() => {
+    ctrl?.focus(panel === 'bro' ? 'bro' : null);
+  }, [panel, ctrl]);
+
+  const sel = selected ? room.placed.find((p) => p.uid === selected) : undefined;
+  const selDef = sel ? def(sel.item) : undefined;
+
+  const decorate = (on: boolean) => {
+    setEditing(on);
+    setSelected(null);
+    setCard(null);
+  };
+
+  /** A quarter turn, nudging it over a tile if that's what it takes to fit. */
+  const turnIn = (p: Placed, all: Placed[], apply: (next: Placed) => void) => {
+    const rot = (p.rot + 1) % 4;
+    for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1]]) {
+      const next = { ...p, rot, x: p.x + dx, z: p.z + dz };
+      if (fits(next, all, earned.size)) return apply(next);
+    }
+    toast('No room to turn it here. Move it somewhere roomier first.');
+  };
+  const turn = () => sel && turnIn(sel, room.placed, (next) => setRoom((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? next : p)) })));
+
+  const recolor = () => {
+    if (!sel || !selDef) return;
+    setRoom((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? { ...p, color: (p.color + 1) % selDef.colors.length } : p)) }));
+  };
+
+  const putAway = () => {
+    if (!sel) return;
+    setRoom((r) => ({ ...r, placed: r.placed.filter((p) => p.uid !== sel.uid) }));
+    setSelected(null);
+    toast(`${selDef?.name} is in storage`);
+  };
+
+  /** Puts a copy in the room (just bought, or out of storage) and picks it up, ready to move. */
+  const bringOut = (uidOf: string, item: string, color = 0): boolean => {
+    const spot = findSpot(uidOf, item, room.placed, earned.size);
+    if (!spot) {
+      toast('The room is full. Put something away to make space.');
+      return false;
+    }
+    setRoom((r) => ({ ...r, seen: r.seen.includes(uidOf) ? r.seen : [...r.seen, uidOf], placed: [...r.placed, { ...spot, color }] }));
+    setPanel(null);
+    setEditing(true);
+    setSelected(uidOf);
+    setCard(null);
+    return true;
+  };
+
+  const buy = (it: ItemDef, color: number) => {
+    if (left < it.price) return;
+    const id = newId();
+    const purchase = { id, item: it.id, price: it.price };
+    if (it.mount === 'wallpaper' || it.mount === 'flooring' || it.mount === 'wear') {
+      setRoom((r) => ({
+        ...r,
+        purchases: [...r.purchases, purchase],
+        ...(it.mount === 'wallpaper' ? { wallpaper: it.id } : it.mount === 'flooring' ? { flooring: it.id } : { wear: { ...r.wear, [it.slot!]: it.id }, colors: { ...r.colors, [it.id]: color } }),
+      }));
+      toast(`${it.name}: yours for ★ ${it.price}`);
+      return;
+    }
+    setRoom((r) => ({ ...r, purchases: [...r.purchases, purchase] }));
+    if (!bringOut(id, it.id, color)) setRoom((r) => ({ ...r, seen: [...r.seen, id] }));
+    else toast(`${it.name} is in. Drag it where you like.`);
+  };
+
+  /** Try something from the shop: decor appears in the room, ready to drag; walls and floors go up;
+   *  clothes go on Bro in his wardrobe. */
+  const tryOut = (it: ItemDef, color: number) => {
+    setCard(null);
+    setSelected(null);
+    setEditing(false);
+    if (it.mount === 'wear') {
+      // Something he already owns he just puts on; anything else he tries on.
+      if (has(room, earned, it.id)) setRoom((r) => ({ ...r, wear: { ...r.wear, [it.slot!]: it.id } }));
+      setTryOn(has(room, earned, it.id) ? null : { item: it.id, color });
+      setStartSlot(it.slot!);
+      setPanel('bro');
+      return;
+    }
+    setPanel(null);
+    if (it.mount === 'wallpaper' || it.mount === 'flooring') {
+      setTrial({ item: it.id, color });
+      return;
+    }
+    const spot = findSpot(TRIAL, it.id, room.placed, earned.size);
+    if (!spot) {
+      toast('The room is full. Put something away to try this.');
+      return;
+    }
+    setTrial({ item: it.id, color, placed: { ...spot, color } });
+  };
+
+  const buyTrial = () => {
+    if (!trial || !tdef) return;
+    if (left < tdef.price) return toast(`${plural(tdef.price - left, 'more star')} to go`);
+    const id = newId();
+    const purchase = { id, item: tdef.id, price: tdef.price };
+    setRoom((r) => {
+      const next = { ...r, purchases: [...r.purchases, purchase] };
+      if (tdef.mount === 'wallpaper') return { ...next, wallpaper: tdef.id };
+      if (tdef.mount === 'flooring') return { ...next, flooring: tdef.id };
+      return { ...next, seen: [...r.seen, id], placed: trial.placed ? [...r.placed, { ...trial.placed, uid: id }] : r.placed };
+    });
+    setTrial(null);
+    toast(`${tdef.name}: yours for ★ ${tdef.price}`);
+  };
+
+  return (
+    <div className="room-page">
+      <div ref={host} className="room-canvas" aria-label="Your gym, in 3D" role="img" />
+      {!ctrl && !failed && (
+        <div className="room-wait"><Bro size={84} alive /><p className="muted small">Building your gym…</p></div>
+      )}
+      {failed && (
+        <div className="room-wait"><Bro size={84} mood="sleep" /><p className="dim small">This device couldn’t open the 3D room.</p></div>
+      )}
+
+      <div className="room-top">
+        <button className="icon-btn glass" aria-label="Back" onClick={() => back('')}><Icon name="chevL" size={20} stroke={2.4} /></button>
+        <div className="grow">
+          <div className="room-title">Your gym</div>
+          <div className="room-sub">{earned.rankTitle} · {earned.size}×{earned.size} room</div>
+        </div>
+        <button className="room-stars glass" onClick={() => setPanel('shop')} aria-label={`${left} stars to spend`}>
+          <Icon name="star" size={16} fill /> {left}
+        </button>
+      </div>
+
+      {trial && tdef && panel === null && (
+        <div className="room-tag glass">Trying it out{trial.placed && tdef.mount !== 'wall' ? ': drag it anywhere' : trial.placed ? ': drag it along the walls' : ''}</div>
+      )}
+
+      {card && !editing && !trial && panel === null && (
+        <div className="room-card glass" key={card + line}>
+          <InfoCard uid={card} earned={earned} line={line} onClose={() => setCard(null)} />
+        </div>
+      )}
+
+      {panel === 'bro' ? (
+        <Wardrobe
+          room={room} earned={earned} left={left} look={{ ...look, mood: 'happy' }} ctrl={ctrl} tryOn={tryOn} setTryOn={setTryOn}
+          startSlot={startSlot} onBuy={buy} onClose={() => { setTryOn(null); setPanel(null); }}
+        />
+      ) : trial && tdef ? (
+        <div className="room-bar glass">
+          <div className="grow room-sel">
+            {tdef.name}
+            <div className={`room-price${tdef.price > left ? ' short' : ''}`}>★ {tdef.price}</div>
+          </div>
+          {trial.placed && tdef.mount !== 'wall' && (
+            <BarBtn icon={<Icon name="repeat" size={20} />} label="Turn" onClick={() => turnIn(trial.placed!, view.placed, (next) => setTrial({ ...trial, placed: next }))} />
+          )}
+          {tdef.colors.length > 1 && (
+            <BarBtn
+              icon={<span className="dot" style={{ background: tdef.colors[trial.color] }} />} label="Colour"
+              onClick={() => {
+                const c = (trial.color + 1) % tdef.colors.length;
+                setTrial({ ...trial, color: c, placed: trial.placed && { ...trial.placed, color: c } });
+              }}
+            />
+          )}
+          <BarBtn icon={<Icon name="x" size={20} />} label="Cancel" onClick={() => setTrial(null)} />
+          <BarBtn icon={<Icon name="star" size={20} fill />} label={tdef.price > left ? `${tdef.price - left} more` : 'Buy'} on={tdef.price <= left} off={tdef.price > left} onClick={buyTrial} />
+        </div>
+      ) : editing ? (
+        <div className="room-bar glass">
+          {sel && selDef ? (
+            <>
+              <div className="grow room-sel">{selDef.name}</div>
+              {selDef.mount !== 'wall' && sel.item !== 'bro' && <BarBtn icon={<Icon name="repeat" size={20} />} label="Turn" onClick={turn} />}
+              {selDef.colors.length > 1 && <BarBtn icon={<span className="dot" style={{ background: selDef.colors[sel.color] }} />} label="Colour" onClick={recolor} />}
+              {sel.item !== 'bro' && <BarBtn icon={<Icon name="download" size={20} />} label="Put away" onClick={putAway} />}
+              <BarBtn icon={<Icon name="check" size={20} stroke={2.6} />} label="Done" on onClick={() => setSelected(null)} />
+            </>
+          ) : (
+            <>
+              <div className="grow room-hint">Drag anything to move it. Drag the floor to turn the room.</div>
+              <BarBtn icon={<Icon name="check" size={20} stroke={2.6} />} label="Done" on onClick={() => decorate(false)} />
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="room-bar glass">
+          <BarBtn icon={<Icon name="sparkles" size={21} />} label="Shop" onClick={() => setPanel('shop')} />
+          <BarBtn icon={<Icon name="pencil" size={21} />} label="Decorate" onClick={() => decorate(true)} />
+          <BarBtn icon={<Icon name="bro" size={21} />} label="Bro" onClick={() => { setCard(null); setStartSlot('head'); setPanel('bro'); }} />
+        </div>
+      )}
+
+      {panel === 'shop' && (
+        <Shop
+          room={room} earned={earned} left={left} look={{ ...look, mood: 'happy' }} ctx={ctrl ? { ctrl, ctx } : null}
+          onBuy={buy} onTry={tryOut} onPlace={(c) => bringOut(c.uid, c.item)} onClose={() => setPanel(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function BarBtn({ icon, label, onClick, on, off }: { icon: ReactNode; label: string; onClick: () => void; on?: boolean; off?: boolean }) {
+  return (
+    <button className={`room-btn${on ? ' on' : ''}${off ? ' off' : ''}`} onClick={onClick}>
+      {icon}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function InfoCard({ uid, earned, line, onClose }: { uid: string; earned: Earned; line: string; onClose: () => void }) {
+  const g = useGame();
+  const room = useRoom();
+  const p = room.placed.find((x) => x.uid === uid);
+  if (!p) return null;
+  const it = def(p.item);
+  let title: ReactNode = it.name;
+  let body: ReactNode = <span className="dim">Tap Decorate to move it.</span>;
+  let link: [string, string] | null = null;
+  if (p.item === 'bro') {
+    title = 'Bro';
+    body = line;
+  } else if (p.item.startsWith('station-')) {
+    const id = p.item.slice(8) as StationId;
+    const s = earned.stations.get(id);
+    if (s) {
+      const medal = MEDALS[s.best.tier];
+      const nx = MEDALS[s.best.tier + 1];
+      title = `${it.name} · ${medal.name} frame`;
+      body = (
+        <div className="stack" style={{ gap: 4 }}>
+          <div>From your {medal.icon} {medal.name} on {s.best.name}.</div>
+          {s.load && <div>{loadLine(s.load)}</div>}
+          <div className="small dim">{nx ? `Earn ${nx.icon} ${nx.name} on ${STATIONS.find((x) => x.id === id)!.what} to upgrade the frame.` : 'The best frame there is.'}</div>
+          {s.medals.length > 1 && <div className="small dim">Also here: {s.medals.slice(1, 4).map((x) => `${x.name} ${MEDALS[x.tier].icon}`).join(' · ')}{s.medals.length > 4 ? ` and ${s.medals.length - 4} more` : ''}</div>}
+        </div>
+      );
+      link = [`#/lift/${encodeURIComponent(s.best.exerciseId)}`, 'See its progress'];
+    }
+  } else if (p.item === 'trophy-shelf') {
+    const done = earned.cabinet.reduce((n, s) => n + s.done, 0);
+    const total = earned.cabinet.reduce((n, s) => n + s.total, 0);
+    const near = closestTrophy(g);
+    title = `Trophy cabinet · ${done} of ${total}`;
+    body = (
+      <div className="stack" style={{ gap: 7 }}>
+        {earned.cabinet.map((s) => (
+          <div key={s.name} className="stack" style={{ gap: 3 }}>
+            <div className="row between tiny"><span>{s.name}</span><span className="dim num">{s.done} of {s.total}</span></div>
+            <ProgressBar thin gold pct={s.total ? s.done / s.total : 0} />
+          </div>
+        ))}
+        {near && <div className="small">Closest: {near.a.icon} {near.a.title}, {fmtProgress(near.a.category, near.have)} of {fmtProgress(near.a.category, near.a.target!)}<div className="tiny dim">{near.a.desc}</div></div>}
+      </div>
+    );
+    link = ['#/awards', 'See them all in Career'];
+  } else if (posterOf(p.item)) {
+    const nx = nextPoster(earned.visits);
+    body = (
+      <div className="stack" style={{ gap: 4 }}>
+        <div>Unlocked at {plural(posterOf(p.item)!.visits, 'gym visit')}.</div>
+        <div className="small dim">{nx ? `Your next poster comes at ${nx.visits} visits. You're at ${earned.visits}.` : 'That was the last one. Legendary.'}</div>
+      </div>
+    );
+  } else if (p.item === 'banner') {
+    const nx = nextRoom(earned.level);
+    title = `${earned.rankTitle} · level ${earned.level}`;
+    body = nx ? `Your room grows to ${nx.size}×${nx.size} at ${nx.rank} (level ${nx.minLevel}).` : 'Your room is as big as it gets.';
+  } else if (p.item === 'torch') {
+    const f = earned.flame;
+    const nx = FLAMES[FLAMES.indexOf(f) + 1];
+    title = `Streak torch · ${f.name}`;
+    body = (
+      <div className="stack" style={{ gap: 4 }}>
+        <div>{earned.bestStreak ? `Your best streak: ${plural(earned.bestStreak, 'week')}.` : 'A little spark for now.'} It burns as big as your best streak, and never goes out.</div>
+        {nx && <div className="small dim">It grows into {/^[AEIOU]/.test(nx.name) ? 'an' : 'a'} {nx.name} at a {nx.min}-week streak.</div>}
+      </div>
+    );
+  }
+  return (
+    <div className="row" style={{ alignItems: 'flex-start' }}>
+      <div className="grow stack" style={{ gap: 6 }}>
+        <div className="bold">{title}</div>
+        <div className="small">{body}</div>
+        {link && <a className="small bold" href={link[0]}>{link[1]} →</a>}
+      </div>
+      <button className="icon-btn" aria-label="Close" onClick={onClose} style={{ width: 30, height: 30 }}><Icon name="x" size={16} /></button>
+    </div>
+  );
+}
+
+function Price({ it, left }: { it: ItemDef; left: number }) {
+  return <span className={`pr${it.price > left ? ' short' : ''}`}>★ {it.price}</span>;
+}
+
+function Swatches({ colors, value, onChange }: { colors: string[]; value: number; onChange: (i: number) => void }) {
+  if (colors.length < 2) return null;
+  return (
+    <div className="swatches">
+      {colors.map((c, i) => (
+        <button key={c} className={`swatch${i === value ? ' on' : ''}`} style={{ background: c }} aria-label={`Colour ${i + 1}`} onClick={() => onChange(i)} />
+      ))}
+    </div>
+  );
+}
+
+type Tab = 'shop' | 'earned' | 'storage';
+
+/** What an earned thing shows under its picture: what it is now, or how to get it. */
+function earnedNote(it: ItemDef, earned: Earned): string {
+  const poster = posterOf(it.id);
+  if (poster) return earned.owned.has(it.id) ? 'Unlocked' : `At ${plural(poster.visits, 'visit')}`;
+  if (!earned.owned.has(it.id)) return howToEarn(it);
+  const st = it.id.startsWith('station-') ? earned.stations.get(it.id.slice(8) as StationId) : undefined;
+  if (st) return `${MEDALS[st.best.tier].icon} ${MEDALS[st.best.tier].name} frame`;
+  if (it.id === 'trophy-shelf') return trophies(earned.trophies.length);
+  if (it.id === 'torch') return `${earned.flame.name} · best ${earned.bestStreak} wk`;
+  if (it.id === 'banner') return `Level ${earned.level}`;
+  return 'Yours';
+}
+
+function Shop({ room, earned, left, look, ctx, onBuy, onTry, onPlace, onClose }: {
+  room: RoomData;
+  earned: Earned;
+  left: number;
+  look: BroLook;
+  ctx: { ctrl: RoomController; ctx: ItemCtx } | null;
+  onBuy: (it: ItemDef, color: number) => void;
+  onTry: (it: ItemDef, color: number) => void;
+  onPlace: (c: { uid: string; item: string }) => void;
+  onClose: () => void;
+}) {
+  const [tab, setTab] = useState<Tab>('shop');
+  const [pick, setPick] = useState<ItemDef | null>(null);
+  const [color, setColor] = useState(0);
+  const thumb = (id: string, c = 0) => {
+    if (!ctx) return <div className="thumb-wait" />;
+    if (def(id).mount === 'wear') {
+      const l = wearing(look, id, c);
+      return <Thumb k={JSON.stringify(l)} make={() => ctx.ctrl.broThumb(l)} />;
+    }
+    return <Thumb k={`${id}|${c}`} make={() => ctx.ctrl.itemThumb(id, def(id).colors[c] ?? '#c3f73a', ctx.ctx)} />;
+  };
+  const box = stored(room, earned);
+  const earnedGrid = (keep: (it: ItemDef) => boolean) => (
+    <div className="room-grid">
+      {ITEMS.filter((i) => i.earn && keep(i)).map((it) => (
+        <div key={it.id} className={`room-tile${earned.owned.has(it.id) ? '' : ' locked'}`}>
+          {thumb(it.id)}
+          <span className="nm">{it.name}</span>
+          <span className="tiny dim">{earnedNote(it, earned)}</span>
+        </div>
+      ))}
+    </div>
+  );
+
+  if (pick) {
+    const owned = (pick.mount === 'wallpaper' || pick.mount === 'flooring') && has(room, earned, pick.id);
+    const short = pick.price - left;
+    return (
+      <Sheet onClose={onClose} title={pick.name}>
+        <div className="stack">
+          <div className="room-big">{thumb(pick.id, color)}</div>
+          <Swatches colors={pick.colors} value={color} onChange={setColor} />
+          {pick.blurb && <div className="small dim">{pick.blurb}</div>}
+          {owned ? (
+            <button className="btn primary block" onClick={() => { setRoom((r) => ({ ...r, [pick.mount === 'wallpaper' ? 'wallpaper' : 'flooring']: pick.id })); onClose(); }}>Use it</button>
+          ) : (
+            <>
+              <button className="btn primary block" onClick={() => onTry(pick, color)}>
+                <Icon name="sparkles" size={18} /> Try it in your gym
+              </button>
+              <button className="btn tint block" disabled={short > 0} onClick={() => { onBuy(pick, color); onClose(); }}>
+                {short > 0 ? `${plural(short, 'more star')} to go` : `Buy now for ★ ${pick.price}`}
+              </button>
+            </>
+          )}
+          <button className="btn ghost block" onClick={() => setPick(null)}>Back to the shop</button>
+        </div>
+      </Sheet>
+    );
+  }
+
+  return (
+    <Sheet onClose={onClose} full title={<span>Shop <span className="gold" style={{ fontSize: '0.95rem', marginLeft: 6 }}>★ {left} to spend</span></span>}>
+      <Segmented value={tab} onChange={setTab} options={[['shop', 'Shop'], ['earned', 'Earned'], ['storage', `Storage${box.length ? ` · ${box.length}` : ''}`]]} />
+      <div className="stack" style={{ marginTop: 14, overflow: 'auto', flex: 1 }}>
+        {tab === 'shop' && SHOP.map((sec) => (
+          <div key={sec} className="stack" style={{ gap: 8 }}>
+            <div className="section-title">{SECTION_TITLES[sec] ?? sec}</div>
+            <div className="room-grid">
+              {ITEMS.filter((i) => i.section === sec && !i.earn).map((it) => {
+                const using = room.wallpaper === it.id || room.flooring === it.id || Object.values(room.wear).includes(it.id);
+                const mine = (it.mount === 'wallpaper' || it.mount === 'flooring' || it.mount === 'wear') && has(room, earned, it.id);
+                return (
+                  <button
+                    key={it.id} className={`room-tile${using ? ' on' : ''}`}
+                    onClick={() => (it.mount === 'wear' ? onTry(it, room.colors[it.id] ?? 0) : (setPick(it), setColor(0)))}
+                  >
+                    {thumb(it.id, it.mount === 'wear' ? room.colors[it.id] ?? 0 : 0)}
+                    <span className="nm">{it.name}</span>
+                    {using ? <span className="pr own">{it.mount === 'wear' ? 'Wearing' : 'In use'}</span> : mine ? <span className="pr own">Owned</span> : <Price it={it} left={left} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+
+        {tab === 'earned' && (
+          <>
+            <div className="small dim" style={{ padding: '0 4px' }}>
+              Your training puts these in your gym and makes them better. They’re yours for good, and buying things never lowers your level: it counts every star you’ve ever earned.
+            </div>
+            <div className="card flat row" style={{ gap: 12 }}>
+              <span style={{ fontSize: 26 }}>📐</span>
+              <div className="grow">
+                <div className="bold">A {earned.size}×{earned.size} room</div>
+                <div className="small dim">{nextRoom(earned.level) ? `Grows to ${nextRoom(earned.level)!.size}×${nextRoom(earned.level)!.size} at ${nextRoom(earned.level)!.rank}, level ${nextRoom(earned.level)!.minLevel}` : 'As big as it gets'}</div>
+              </div>
+            </div>
+            <div className="card flat row" style={{ gap: 12 }}>
+              <span style={{ fontSize: 26 }}>🏋️</span>
+              <div className="grow">
+                <div className="bold">Machines</div>
+                <div className="small dim">Each one arrives with its first medal. Its frame shows your best medal there, {MEDALS.map((m) => m.icon).join(' → ')}, and its plates your heaviest set.</div>
+              </div>
+            </div>
+            {earnedGrid((i) => i.section === 'Machines')}
+            <div className="card flat row" style={{ gap: 12 }}>
+              <span style={{ fontSize: 26 }}>🖼️</span>
+              <div className="grow">
+                <div className="bold">Posters</div>
+                <div className="small dim">A new one every so many gym visits, starring Bro. {nextPoster(earned.visits) ? `Next at ${nextPoster(earned.visits)!.visits} visits; you're at ${earned.visits}.` : 'You have them all.'}</div>
+              </div>
+            </div>
+            {earnedGrid((i) => !!posterOf(i.id))}
+            <div className="bold" style={{ padding: '4px 4px 0' }}>And more</div>
+            {earnedGrid((i) => i.section !== 'Machines' && !posterOf(i.id) && i.id !== 'bro' && i.id !== 'band')}
+          </>
+        )}
+
+        {tab === 'storage' && (box.length === 0 ? (
+          <div className="center dim small" style={{ padding: 30 }}>Nothing in storage. Things you put away wait here.</div>
+        ) : (
+          <div className="room-grid">
+            {box.map((c) => (
+              <button key={c.uid} className="room-tile" onClick={() => onPlace(c)}>
+                {thumb(c.item)}
+                <span className="nm">{def(c.item).name}</span>
+                <span className="tiny dim">Put it out</span>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
+const SLOTS: [Slot | 'band', string][] = [['head', 'Head'], ['face', 'Face'], ['hands', 'Hands'], ['waist', 'Waist'], ['band', 'Band']];
+
+/** Bro's wardrobe. Whatever you tap, he puts on in the room, bought or not: what you own he keeps
+ *  wearing, and anything else is a try-on until you buy it. */
+function Wardrobe({ room, earned, left, look, ctrl, tryOn, setTryOn, startSlot, onBuy, onClose }: {
+  room: RoomData;
+  earned: Earned;
+  left: number;
+  look: BroLook;
+  ctrl: RoomController | null;
+  tryOn: { item: string; color: number } | null;
+  setTryOn: (t: { item: string; color: number } | null) => void;
+  startSlot: Slot | 'band';
+  onBuy: (it: ItemDef, color: number) => void;
+  onClose: () => void;
+}) {
+  const [slot, setSlot] = useState<Slot | 'band'>(startSlot);
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // Bring what he's wearing or trying into view, say when the shop sent you here for it.
+    const on = strip.current?.querySelector<HTMLElement>('.room-tile.on');
+    if (on && strip.current) strip.current.scrollLeft = on.offsetLeft - (strip.current.clientWidth - on.offsetWidth) / 2;
+  }, [slot]);
+  const worn = slot === 'band' ? 'band' : room.wear[slot];
+  const options = slot === 'band' ? [] : ITEMS.filter((i) => i.slot === slot && i.id !== 'band');
+  const trying = tryOn ? def(tryOn.item) : null;
+  const locked = !!trying?.earn && !has(room, earned, trying.id);
+
+  const preview = (id: string | null): BroLook => {
+    const s = slot as Slot;
+    if (id) return wearing(look, id, tryOn?.item === id ? tryOn.color : room.colors[id] ?? 0);
+    const next = { ...look };
+    delete next[s];
+    return next;
+  };
+  const thumb = (l: BroLook) => (ctrl ? <Thumb k={JSON.stringify(l)} make={() => ctrl.broThumb(l)} /> : <div className="thumb-wait" />);
+  const wear = (id: string | null) => {
+    setTryOn(null);
+    if (slot === 'band') return;
+    setRoom((r) => {
+      const w = { ...r.wear };
+      if (id) w[slot] = id;
+      else delete w[slot];
+      return { ...r, wear: w };
+    });
+  };
+  const tap = (it: ItemDef) => {
+    if (has(room, earned, it.id)) wear(worn === it.id && !tryOn ? null : it.id);
+    else setTryOn(tryOn?.item === it.id ? null : { item: it.id, color: room.colors[it.id] ?? 0 });
+  };
+
+  const target = trying ?? (slot === 'band' ? def('band') : worn ? def(worn) : null);
+  const value = tryOn ? tryOn.color : target ? room.colors[target.id] ?? 0 : 0;
+
+  return (
+    <div className="room-panel glass">
+      <div className="row between" style={{ marginBottom: 12 }}>
+        <h2>Bro’s wardrobe</h2>
+        <button className="btn sm tint" onClick={onClose}>Done</button>
+      </div>
+      <Segmented value={slot} onChange={(s) => { setSlot(s); setTryOn(null); }} options={SLOTS} />
+      {slot !== 'band' && (
+        <div className="room-strip" ref={strip}>
+          <button className={`room-tile${!worn && !tryOn ? ' on' : ''}`} onClick={() => wear(null)}>
+            {thumb(preview(null))}
+            <span className="nm">Nothing</span>
+          </button>
+          {options.map((it) => {
+            const mine = has(room, earned, it.id);
+            const lock = !!it.earn && !mine;
+            const on = tryOn ? tryOn.item === it.id : worn === it.id;
+            return (
+              <button key={it.id} className={`room-tile${on ? ' on' : ''}${lock ? ' locked' : ''}`} onClick={() => tap(it)}>
+                {thumb(preview(it.id))}
+                <span className="nm">{it.name}</span>
+                {lock ? <span className="tiny dim">Level {(it.earn as { level: number }).level}</span> : mine ? <span className="pr own">{worn === it.id ? 'Wearing' : 'Owned'}</span> : <Price it={it} left={left} />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {target && target.colors.length > 1 && !locked && (
+        <div style={{ marginTop: 12 }}>
+          <Swatches
+            colors={target.colors}
+            value={value}
+            onChange={(i) => (tryOn ? setTryOn({ ...tryOn, color: i }) : setRoom((r) => ({ ...r, colors: { ...r.colors, [target.id]: i } })))}
+          />
+        </div>
+      )}
+      {trying && (
+        <div className="stack" style={{ gap: 8, marginTop: 12 }}>
+          <div className="small dim center">{locked ? `Trying on the ${trying.name.toLowerCase()}. ${howToEarn(trying)} to keep it.` : `Trying on the ${trying.name.toLowerCase()}.`}</div>
+          {!locked && (
+            <button className="btn primary block" disabled={trying.price > left} onClick={() => { onBuy(trying, tryOn!.color); setTryOn(null); }}>
+              {trying.price > left ? `${plural(trying.price - left, 'more star')} to go` : `Buy the ${trying.name.toLowerCase()} for ★ ${trying.price}`}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

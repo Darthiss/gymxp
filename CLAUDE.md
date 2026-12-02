@@ -15,6 +15,7 @@ npm run dev                         # http://localhost:5173
                                     #   ?demo        sample data, no vault or GitHub (dev only)
                                     #   ?demo&draft  same, plus a workout in progress
                                     #   ?demo&female same data as a woman's profile and measurements
+                                    #   ?demo#/room  Bro's gym, the 3D room (prototype)
 npm test                            # all tests (vitest)
 npx vitest run -t "reaching level"  # one test, by name
 npm run build                       # tsc --noEmit, then vite build. This is the type check
@@ -77,7 +78,15 @@ Boot sequence (`src/App.tsx`): `boot` → `setup` or `locked` → `open`. Once o
 
 **Mascot.** `components/Bro.tsx` draws Bro, a cast-iron kettlebell with a game face (half-lidded eyes under angled brows) and a tied lime headband, all chosen by the owner, with no cheeks, with a few moods (`happy`, `hype`, `wink`, `focus`, `sleep`). `broSays()` in `lib/today.ts` picks the line and mood for Today, and `Empty` shows Bro unless given its own icon. `scripts/make-icons.mjs` redraws the same shapes for the app icon, so change the two together, then run `npm run icons` and bump `CACHE` in `public/sw.js`.
 
-**UI.** `components/ui.tsx` holds the primitives (`Cell`, `Sheet`, `Segmented`, `Ring`, `ProgressBar`, `StarRating`, `PickerField`, `toast`). Styling is one global `styles.css` plus inline styles. Charts (`components/charts.tsx`), routing (`lib/router.ts`) and crypto are hand-written; `react` and `react-dom` are the only runtime dependencies. UI text is hard-coded English for now, including text generated inside the engine. Phase 4 changes that.
+**UI.** `components/ui.tsx` holds the primitives (`Cell`, `Sheet`, `Segmented`, `Ring`, `ProgressBar`, `StarRating`, `PickerField`, `toast`). Styling is one global `styles.css` plus inline styles. Charts (`components/charts.tsx`), routing (`lib/router.ts`) and crypto are hand-written. The runtime dependencies are `react` and `react-dom`, `@supabase/supabase-js` (loaded only for accounts) and `three` (loaded only by Bro's gym). UI text is hard-coded English for now, including text generated inside the engine. Phase 4 changes that.
+
+**Bro's gym (`src/room/`, a prototype, opened from the card on Today).** A 3D room that grows with your training; the rules are in the game design doc. `room.ts` is pure and tested: the catalog, what the game state has earned (`earnedFrom()`), the star `balance()` and the floor plan (`fits()`, `findSpot()`, `syncRoom()`). `models.ts` builds every model from three.js shapes in code, and `scene.ts` is the renderer, camera, touch controls and drag-to-place; both load with `import()` only when the room opens, through the lazy `screens/Room.tsx`, so `Room.tsx` may import only types from them, never values. The scene draws only while something moves. `store.ts` keeps the room in memory for now (Phase R.3 saves it). Bro's 3D shape follows `components/Bro.tsx`, so change them together.
+- In `models.ts`, `at()` sets a model's whole rotation, so a bare rotated cylinder passed to it stands back up. `rodX()` and `discZ()` return a wrapper group for that reason; give anything else that's turned at build time a wrapper too.
+- A machine's frame is its best medal's `TRIMS` entry. Machine builders take the trim and build frame parts with `fb()`, never a fixed colour.
+- `stationFor()` picks an exercise's machine from its equipment, pattern, id and name (custom exercises have made-up ids). A new `StationId` needs a `STATIONS` entry, a `FOOTPRINT`, a model in `STATION_MODELS` and, if it shows a load, a `LOAD_KIND`. Never rename one: rooms store machines by it, which is why the glute machine is still `legs`.
+- A machine's load is worked out in `room.ts` (`loadFor()`, `stationLook()`) and only drawn in `models.ts`: plates per side for bars (logged kg less `barKg`, halved) and the leg press (kg halved), plates pinned on a stack (kg ÷ 5), or kg per dumbbell. `barbell()`, `loadSide()` and `weightStack()` draw them, and the scene rebuilds a machine when its `StationLook` changes.
+- The posters draw Bro in 2D (`drawBro()` in `models.ts`) from the same paths as `components/Bro.tsx`, a third copy after `scripts/make-icons.mjs`: change all three together. Poster text lives in `POSTERS` in `room.ts`, and the art in `POSTER_ART`, keyed by the same id.
+- Trying before buying keeps the item out of `RoomData`: decor goes into the scene with the uid `trial`, walls and floors override the view, and clothes override Bro's look while the wardrobe is open. Only Buy writes a purchase.
 
 ## Product rules to respect
 

@@ -23,6 +23,7 @@ import { logHref } from './lib/today';
 import { FEATURES } from './lib/features';
 
 const AccountGate = lazy(() => import('./screens/Account'));
+const Room = lazy(() => import('./screens/Room')); // Bro's gym: its code, and three.js after it, load only when it opens
 
 type Phase =
   | { kind: 'boot' }
@@ -155,13 +156,14 @@ function Shell() {
   else if (p0 === 'privacy') page = <PrivacyPage />;
   else if (p0 === 'import') page = <Backfill />;
   else if (p0 === 'hero' && FEATURES.hero) page = <Hero />;
+  else if (p0 === 'room') page = <Suspense fallback={<div className="loading" style={{ padding: '28vh 0' }}><Bro size={84} alive /></div>}><Room /></Suspense>;
   else if (p0 === 'routines' && p1) page = <RoutineGuide key={p1} id={p1} />;
   else if (p0 === 'routines') page = <Routines />;
   else if (p0 === 'routine-edit' && p1) page = <RoutineEdit key={p1} id={p1} />;
   else page = <Home />;
 
   const tab = p0 === 'progress' || p0 === 'lift' || p0 === 'session' ? 'progress' : p0 === 'guide' || p0 === 'guide-edit' ? 'guide' : p0 === 'routines' || p0 === 'routine-edit' ? 'routines' : p0 === 'awards' || p0 === 'hero' ? 'awards' : p0 === 'log' ? 'log' : 'home';
-  const focus = p0 === 'log' || p0 === 'import' || (p0 === 'routines' && !!p1); // full-screen flows (and the gym guide) hide the tab bar
+  const focus = p0 === 'log' || p0 === 'import' || p0 === 'room' || (p0 === 'routines' && !!p1); // full-screen flows (and the gym guide) hide the tab bar
   const tabs: { id: string; href: string; ico: IconName; label: string }[] = [
     { id: 'home', href: '#/', ico: 'bro', label: 'Today' },
     { id: 'routines', href: '#/routines', ico: 'list', label: 'Routines' },

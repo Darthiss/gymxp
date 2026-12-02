@@ -63,6 +63,12 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 - [x] **5.2** Body map · M
 - [x] **5.3** Routine check: what's missing · M
 
+**Phase R: Bro's gym** (an idea of the owner's, December 2026; a prototype, live from the card on Today)
+- [x] **R.1** Prototype: the 3D room, nineteen machines loaded with your heaviest sets, decor, the wardrobe, and what training earns · L · *shipped December 2026; the room resets on reload until R.3*
+- [ ] **R.2** Owner: play with it on a phone (or in `?demo#/room`), then settle prices and the room sizes (earned versus bought is settled) · S
+- [ ] **R.3** Save the room with the rest of the data, synced and end-to-end encrypted · M
+- [ ] **R.4** Polish on a real phone: framing, item details, more items · L
+
 **Phase 6: Public launch** (last, no date and no target)
 - [ ] **6.1** Settle what can't change later · M
 - [ ] **6.2** Open sign-up to anyone · M
@@ -328,6 +334,32 @@ Then compare with what you actually logged over the last 4 weeks, which catches 
 **Rule-based, not AI.** An LLM would need a new CSP host, an API key in a client-only app, and sending training data to a third party, for checks that plain rules handle well.
 
 ---
+
+## Phase R: Bro's gym
+
+A little 3D room, cosy-game style, that grows with your training. Stars finally have something to buy, and what you've earned becomes something you can see. The rules are in [the game design](docs/GAME_DESIGN.md#bros-gym-prototype-december-2026).
+
+### R.1 Prototype · L · ✓ shipped
+
+`src/room/`: every model is built from shapes in code (no model files), three.js loads only when the room opens (about 165 KB compressed), and it only draws when something moves. Medals bring machines and better medals upgrade their frames, trophies fill a shelf, the banner shows your rank, the torch your best streak, and the room grows with rank. Decor, walls, floors and Bro's clothes cost stars from a separate balance, and can be tried in the room before buying. The room lives in memory for now, so it resets on reload.
+
+The owner's first round of feedback is in: a bigger starting room (7×7), horizontal bars that were standing upright, try-on for clothes, a proper torch, machine frames in place of floating medals, a darker gym look with more walls and floors, and most decoration bought rather than earned.
+
+The second round: a machine for each lift the owner trains most (bench press, adjustable bench, pec deck, lat pulldown, seated row, leg extension, leg curl, hip machine, calf raise, plus a deadlift platform and a glute machine), and plates that show progress. Bars and the leg press carry the plates of your heaviest set in competition colours, and weight stacks are drawn mid-rep with your best pinned.
+
+The third round: the trophy shelf became a cabinet that shows progress (a shelf per Awards group, empty spots, a gold bar per shelf, the count and the closest trophy), and gym visits unlock twelve motivational posters starring Bro.
+
+### R.2 Owner: decide the economy · S
+
+Play with it on a phone, from the card on Today (or in `?demo#/room`). Then decide: prices (about 20★ a week at 3 workouts, so small things cost 15–30★ and big ones 40–70★), the room sizes by rank, and whether a new item every Monday is wanted. Earned versus bought is settled: progress is earned, decoration is bought.
+
+### R.3 Save the room · M
+
+Purchases and placements become synced records. A new top-level collection (one record per copy) merges cleanly between phones, but an older build drops it; an optional field on `Profile` survives old builds, but makes the whole room one last-writer-wins record. Lean towards the collection, once every phone runs a build that knows it. Spending must never be able to lower a level: keep `balance()` separate from `totalStars`.
+
+### R.4 Polish on a real phone · L
+
+Check the framing and touch controls on an iPhone, the frame rate on an older phone, and the details up close. Then more items.
 
 ## Phase 6: Public launch
 

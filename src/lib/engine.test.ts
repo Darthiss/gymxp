@@ -27,6 +27,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { e1rm } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
+import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, platesPerSide, POSTERS, roomSize, stationFor, stationLook, stored, syncRoom, trophyCabinet, type Placed } from '../room/room';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -2382,5 +2383,214 @@ describe('account passwords', () => {
     expect(passwordProblem('short one')).toMatch(/12 characters/);
     expect(passwordProblem('sam@example.com', 'Sam@Example.com')).toMatch(/email/);
     expect(passwordProblem('a long passphrase', 'sam@example.com')).toBeNull();
+  });
+});
+
+describe("Bro's gym (prototype)", () => {
+  const exMap = exerciseMap(emptyData());
+  const station = (id: string) => stationFor(exMap.get(id)!);
+  const latDays = () => {
+    const d = emptyData();
+    // 3 medal points a workout on the pulldown (always a beat); the face pull repeats, so stays under Bronze.
+    for (let i = 0; i < 4; i++) add(d, `2026-01-0${i + 1}`, [ex('Wide-Grip_Lat_Pulldown', 40 + i * 5, 10), ex('Face_Pull', 15, 10)]);
+    return d;
+  };
+
+  it('gives every catalog exercise a machine, except the benchmarks', () => {
+    for (const e of BUILTIN) expect(stationFor(e) === null).toBe(!!e.benchmark);
+    expect(station('Leg_Press')).toBe('legpress');
+    expect(station('Calf_Press_On_The_Leg_Press_Machine')).toBe('legpress');
+    expect(station('Wide-Grip_Lat_Pulldown')).toBe('pulldown');
+    expect(station('Straight-Arm_Pulldown')).toBe('cable');
+    expect(station('Seated_Cable_Rows')).toBe('row');
+    expect(station('Face_Pull')).toBe('cable');
+    expect(station('Triceps_Pushdown_-_Rope_Attachment')).toBe('cable');
+    expect(station('Barbell_Bench_Press_-_Medium_Grip')).toBe('bench');
+    expect(station('Smith_Machine_Bench_Press')).toBe('bench');
+    expect(station('Barbell_Squat')).toBe('rack');
+    expect(station('Barbell_Deadlift')).toBe('platform');
+    expect(station('Incline_Dumbbell_Press')).toBe('dbbench');
+    expect(station('Dumbbell_Bicep_Curl')).toBe('dumbbells');
+    expect(station('Butterfly')).toBe('pecdeck');
+    expect(station('Reverse_Machine_Flyes')).toBe('pecdeck');
+    expect(station('Leg_Extensions')).toBe('legext');
+    expect(station('Lying_Leg_Curls')).toBe('legcurl');
+    expect(station('Seated_Leg_Curl')).toBe('legcurl');
+    expect(station('Thigh_Adductor')).toBe('hip');
+    expect(station('Standing_Calf_Raises')).toBe('calf');
+    expect(station('Hip_Thrust_Machine')).toBe('legs');
+    expect(station('Assisted_Pull-Up_Machine')).toBe('pullup');
+    expect(station('Machine_Bench_Press')).toBe('press');
+    expect(station('Front_Carry')).toBe('kettlebells');
+    // Custom exercises have made-up ids, so the name decides.
+    expect(stationFor({ ...exMap.get('Leg_Extensions')!, id: 'c_x1', name: 'Leg curl (Technogym)' })).toBe('legcurl');
+  });
+
+  it('loads a bar the way you would: the same plates each side, heaviest first', () => {
+    expect(platesPerSide(0)).toEqual([]);
+    expect(platesPerSide(7.5)).toEqual([5, 2.5]);
+    expect(platesPerSide(45)).toEqual([25, 20]);
+    expect(platesPerSide(61.25)).toEqual([25, 25, 10, 1.25]);
+    expect(platesPerSide(1)).toEqual([]); // under the smallest plate
+  });
+
+  it('puts your heaviest set on each machine', () => {
+    const d = emptyData();
+    for (let i = 0; i < 4; i++) {
+      add(d, `2026-02-0${i + 1}`, [
+        ex('Barbell_Bench_Press_-_Medium_Grip', 30 + i * 5, 5),
+        ex('Barbell_Squat', 45 + i * 5, 5),
+        ex('Barbell_Shrug', 100 + i * 5, 10),
+        ex('Leg_Press', 60 + i * 10, 10),
+        ex('Leg_Extensions', 20 + i * 5, 10),
+        ex('Incline_Dumbbell_Press', 7 + i, 10),
+      ]);
+    }
+    const e = earnedFrom(game(d), exerciseMap(d));
+    const look = (id: Parameters<typeof e.stations.get>[0]) => stationLook(e.stations.get(id)!);
+    // 45 kg on a 20 kg bar is 12.5 a side.
+    expect(look('bench')).toEqual({ tier: 0, side: [10, 2.5] });
+    expect(loadLine(e.stations.get('bench')!.load!)).toMatch(/^Loaded with your best: 45\u00a0kg on .+, 12\.5\u00a0kg a side\.$/);
+    // The rack shows your squat, even though the shrugs went heavier.
+    expect(e.stations.get('rack')!.load).toMatchObject({ exerciseId: 'Barbell_Squat', kg: 60, side: [20] });
+    // The leg press logs its plates, so half goes on each horn.
+    expect(look('legpress').side).toEqual([25, 20]);
+    // 35 kg pins seven 5 kg plates of the stack.
+    expect(look('legext').pins).toBe(7);
+    expect(look('dbbench').kg).toBe(10);
+  });
+
+  it("doesn't load assisted, timed or bodyweight sets", () => {
+    const d = emptyData();
+    for (let i = 0; i < 4; i++) add(d, `2026-02-0${i + 1}`, [ex('Assisted_Pull-Up_Machine', 40 - i * 5, 8)]);
+    const s = earnedFrom(game(d), exerciseMap(d)).stations.get('pullup')!;
+    expect(s.best.exerciseId).toBe('Assisted_Pull-Up_Machine');
+    expect(s.load).toBeUndefined();
+  });
+
+  it('earns a machine with its first medal, and shows the best one', () => {
+    const d = latDays();
+    const e = earnedFrom(game(d), exerciseMap(d));
+    const pulldown = e.stations.get('pulldown')!;
+    expect(pulldown.best).toMatchObject({ exerciseId: 'Wide-Grip_Lat_Pulldown', tier: 0 });
+    expect(pulldown.medals).toHaveLength(1);
+    expect(e.owned.has('station-pulldown')).toBe(true);
+    expect(e.owned.has('station-cable')).toBe(false); // the face pull stays under Bronze
+    expect(e.owned.has('station-rack')).toBe(false);
+  });
+
+  it('spends stars without touching the level, and the balance stops at 0', () => {
+    const d = latDays();
+    const g = game(d);
+    expect(balance(g, { ...emptyRoom(), purchases: [{ id: 'p', item: 'plant-cactus', price: 2 }] })).toBe(g.totalStars - 2);
+    expect(balance(g, { ...emptyRoom(), purchases: [{ id: 'p', item: 'plant-tree', price: g.totalStars + 50 }] })).toBe(0);
+  });
+
+  it('lets furniture stand on rugs and keeps everything else apart', () => {
+    const rug: Placed = { uid: 'r', item: 'rug-round', color: 0, rot: 0, x: 2, z: 2 };
+    const bench: Placed = { uid: 'b', item: 'bench', color: 0, rot: 0, x: 2, z: 2 };
+    expect(fits(bench, [rug], 8)).toBe(true);
+    expect(fits({ ...rug, uid: 'r2', x: 3 }, [rug], 8)).toBe(false);
+    expect(fits({ ...bench, uid: 'b2', x: 3 }, [bench], 8)).toBe(false);
+    expect(fits({ ...bench, x: 7 }, [], 8)).toBe(false); // off the edge
+    expect(fits({ ...bench, rot: 1, x: 7 }, [], 8)).toBe(true); // turned, it's one tile wide
+    const win: Placed = { uid: 'w', item: 'window', color: 0, rot: 0, x: 0, z: 0, wall: 0 };
+    const clock: Placed = { uid: 'c', item: 'clock', color: 0, rot: 0, x: 1, z: 0, wall: 0 };
+    expect(fits(clock, [win], 8)).toBe(false);
+    expect(fits({ ...clock, wall: 3 }, [win], 8)).toBe(true);
+    expect(fits(clock, [bench], 8)).toBe(true); // wall things ignore the floor
+  });
+
+  it('brings earned things in once, and something put away stays away', () => {
+    const d = latDays();
+    const e = earnedFrom(game(d), exerciseMap(d));
+    let r = syncRoom(emptyRoom(), e);
+    const items = r.placed.map((p) => p.item);
+    expect(items).toEqual(expect.arrayContaining(['bro', 'station-pulldown', 'banner', 'torch', 'rug-round', 'window']));
+    expect(items).not.toContain('station-rack');
+    const bro = r.placed.find((p) => p.item === 'bro')!;
+    expect(Math.abs(bro.x - (e.size - 1) / 2)).toBeLessThanOrEqual(0.5);
+    for (const p of r.placed) expect(fits(p, r.placed, e.size)).toBe(true);
+    r = syncRoom({ ...r, placed: r.placed.filter((p) => p.item !== 'station-pulldown') }, e);
+    expect(r.placed.some((p) => p.item === 'station-pulldown')).toBe(false);
+    expect(stored(r, e).map((c) => c.item)).toContain('station-pulldown');
+  });
+
+  it('moves what a smaller room no longer fits, and drops what you no longer have', () => {
+    const e = earnedFrom(game(emptyData()), exMap);
+    expect(e.size).toBe(7);
+    const r = syncRoom({
+      ...emptyRoom(),
+      purchases: [{ id: 'p1', item: 'bench', price: 35 }],
+      placed: [{ uid: 'p1', item: 'bench', color: 2, rot: 0, x: 7, z: 7 }, { uid: 'station-rack', item: 'station-rack', color: 0, rot: 0, x: 0, z: 0 }],
+      seen: ['p1'],
+    }, e);
+    const bench = r.placed.find((p) => p.uid === 'p1')!;
+    expect(fits(bench, r.placed, 7)).toBe(true);
+    expect(bench.color).toBe(2);
+    expect(r.placed.some((p) => p.item === 'station-rack')).toBe(false);
+  });
+
+  it('grows the room with rank, and says how to earn what is locked', () => {
+    expect(roomSize(1)).toBe(7);
+    expect(roomSize(15)).toBe(8);
+    expect(roomSize(500)).toBe(10);
+    expect(nextRoom(15)).toMatchObject({ size: 9, rank: 'Gold Lifter' });
+    expect(nextRoom(45)).toBeUndefined();
+    expect(howToEarn(def('crown'))).toBe('Reach level 70');
+    expect(howToEarn(def('station-cable'))).toBe('Earn a Bronze medal on a cable exercise');
+  });
+
+  it('lights the torch from day one, as a spark until the streak reaches 4 weeks', () => {
+    const e = earnedFrom(game(emptyData()), exMap);
+    expect(e.owned.has('torch')).toBe(true);
+    expect(e.flame.name).toBe('Spark');
+  });
+
+  it('sells almost everything, and keeps earning for progress', () => {
+    const earned = ITEMS.filter((i) => i.earn && i.id !== 'bro').map((i) => i.id);
+    expect(earned.filter((id) => !id.startsWith('station-') && !id.startsWith('poster-')).sort()).toEqual(['banner', 'band', 'champ-belt', 'crown', 'laurel', 'torch', 'trophy-shelf'].sort());
+    expect(earned.filter((id) => id.startsWith('poster-'))).toHaveLength(POSTERS.length);
+    for (const i of ITEMS) {
+      if (i.earn) expect(i.price, i.id).toBe(0);
+      else if (i.id !== 'wall-gym' && i.id !== 'floor-rubber') expect(i.price, i.id).toBeGreaterThan(0); // starters can be bought again
+    }
+    expect(def('belt').earn).toBeUndefined();
+    expect(emptyRoom()).toMatchObject({ wallpaper: 'wall-gym', flooring: 'floor-rubber' });
+    expect(def('wall-gym').starter && def('floor-rubber').starter).toBe(true);
+  });
+
+  it('fills the trophy cabinet a shelf per Awards group, a ladder of tiers standing once', () => {
+    const d = emptyData();
+    for (let i = 1; i <= 6; i++) add(d, `2026-03-0${i}`, [ex('Leg_Press', 60 + i * 5, 10)]);
+    const g = game(d);
+    const cab = trophyCabinet(g);
+    expect(cab.map((s) => s.name)).toEqual(TROPHY_GROUPS.map((t) => t.name));
+    const inGroups = ACHIEVEMENTS.filter((a) => TROPHY_GROUPS.some((t) => t.categories.includes(a.category)));
+    expect(cab.reduce((n, s) => n + s.total, 0)).toBe(inGroups.length);
+    // First Rep and Getting Started are one ladder: one cup, two tiers.
+    const showingUp = cab[0];
+    expect(g.unlockedIds.has('visits-1') && g.unlockedIds.has('visits-5')).toBe(true);
+    expect(showingUp.shown.filter((t) => t.shape === 'cup' && t.tiers === 2)).toHaveLength(1);
+    expect(showingUp.done).toBeGreaterThanOrEqual(2);
+    for (const sh of cab) expect(sh.shown.length + sh.empty).toBeLessThanOrEqual(CABINET_SLOTS);
+    expect(closestTrophy(g)!.pct).toBeLessThan(1);
+  });
+
+  it('unlocks a poster every so many visits, and hangs only the newest by itself', () => {
+    const d = emptyData();
+    for (let i = 1; i <= 6; i++) add(d, `2026-03-0${i}`, [ex('Leg_Press', 60, 10)]);
+    const e = earnedFrom(game(d), exerciseMap(d));
+    expect(e.visits).toBe(6);
+    expect(e.owned.has('poster-hang') && e.owned.has('poster-show')).toBe(true);
+    expect(e.owned.has('poster-today')).toBe(false);
+    expect(nextPoster(6)).toMatchObject({ id: 'today', visits: 10 });
+    expect(howToEarn(def('poster-today'))).toBe('Go to the gym 10 times');
+    const r = syncRoom(emptyRoom(), e);
+    expect(r.placed.some((p) => p.item === 'poster-show')).toBe(true);
+    expect(r.placed.some((p) => p.item === 'poster-hang')).toBe(false);
+    expect(stored(r, e).map((c) => c.item)).toContain('poster-hang');
+    // The milestones only go up, so each poster is a step further.
+    expect(POSTERS.every((p, i) => i === 0 || p.visits > POSTERS[i - 1].visits)).toBe(true);
   });
 });

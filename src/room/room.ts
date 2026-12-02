@@ -1,0 +1,633 @@
+// Bro's gym: a little 3D room that grows with your training. PROTOTYPE, on the room-prototype branch.
+// This file is the pure part: the catalog, what your training has earned, the star balance and the
+// floor-plan rules. The drawing lives in models.ts and scene.ts, which load only when the room opens.
+//
+// Two ways to get things, kept apart on purpose:
+//   - Earned: your progress, shown. A machine's first medal brings it in and each better medal upgrades
+//     its frame, your heaviest sets load it, trophies fill the cabinet, gym visits unlock posters, the
+//     banner shows your rank, the torch burns as big as your best streak, the room grows with rank, and
+//     the top ranks dress Bro in a champion belt, crown and laurel.
+//   - Bought: almost all decor, walls, floors and clothes cost stars. Spending never lowers your level:
+//     levels count every star ever earned, and the shop spends what's left over (`balance`).
+// Nothing here is ever taken away, nothing decays, and nothing is for a limited time.
+import { flameFor, medalOf, type Flame, type GameState } from '../lib/engine';
+import type { Exercise } from '../lib/types';
+import { ACHIEVEMENTS, TROPHY_GROUPS, type AchievementCategory, type AchievementDef, type Rarity } from '../lib/trophies';
+
+// ---------- Machines: one per kind of station, earned with its first medal ----------
+
+// Never rename an id: a room stores its machines by it. `legs` was the leg machine before leg
+// extensions, curls, the hip machine and calf raises got machines of their own; it's the glute machine now.
+export type StationId =
+  | 'press' | 'cable' | 'rack' | 'dumbbells' | 'legpress' | 'legs' | 'pullup' | 'kettlebells' | 'mat'
+  | 'bench' | 'platform' | 'dbbench' | 'pecdeck' | 'pulldown' | 'row' | 'legext' | 'legcurl' | 'hip' | 'calf';
+
+export const STATIONS: { id: StationId; name: string; what: string }[] = [
+  { id: 'bench', name: 'Bench press', what: 'a barbell bench press' },
+  { id: 'rack', name: 'Squat rack', what: 'a barbell squat, press or curl' },
+  { id: 'platform', name: 'Deadlift platform', what: 'a barbell deadlift or hip thrust' },
+  { id: 'dumbbells', name: 'Dumbbell rack', what: 'a dumbbell exercise' },
+  { id: 'dbbench', name: 'Adjustable bench', what: 'a dumbbell press or flye' },
+  { id: 'press', name: 'Press machine', what: 'a machine press, row, curl or crunch' },
+  { id: 'pecdeck', name: 'Pec deck', what: 'the pec deck or reverse flyes' },
+  { id: 'cable', name: 'Cable tower', what: 'a cable exercise' },
+  { id: 'pulldown', name: 'Lat pulldown', what: 'a lat pulldown' },
+  { id: 'row', name: 'Seated row', what: 'a seated cable row' },
+  { id: 'pullup', name: 'Pull-up tower', what: 'a pull-up, dip or hanging exercise' },
+  { id: 'legpress', name: 'Leg press', what: 'the leg press or hack squat' },
+  { id: 'legext', name: 'Leg extension', what: 'leg extensions' },
+  { id: 'legcurl', name: 'Leg curl', what: 'a leg curl' },
+  { id: 'hip', name: 'Hip machine', what: 'the adductor or abductor machine' },
+  { id: 'calf', name: 'Calf raise', what: 'a calf raise machine' },
+  { id: 'legs', name: 'Glute machine', what: 'a glute machine' },
+  { id: 'kettlebells', name: 'Kettlebell stand', what: 'a kettlebell exercise or a carry' },
+  { id: 'mat', name: 'Floor mat', what: 'a bodyweight exercise' },
+];
+
+/** Which station in the room an exercise belongs to, or null if none fits (benchmarks, odd custom gear).
+ *  Custom exercises have made-up ids, so the name is read too. */
+export function stationFor(ex: Exercise): StationId | null {
+  if (ex.benchmark) return null;
+  const eq = ex.equipment.toLowerCase();
+  const id = `${ex.id} ${ex.name}`.toLowerCase().replace(/[\s_-]+/g, ' ');
+  const p = ex.pattern;
+  if (/leg press|hack squat/.test(id)) return 'legpress';
+  if (eq.includes('cable')) {
+    if (p === 'v-pull' && /pulldown/.test(id) && !/straight arm/.test(id)) return 'pulldown';
+    if (p === 'h-pull' && /\brow/.test(id)) return 'row';
+    return 'cable';
+  }
+  if (eq.includes('smith') || eq.includes('barbell') || eq.includes('ez bar')) {
+    if (p === 'h-push') return 'bench';
+    if (p === 'hinge' && !eq.includes('smith')) return 'platform';
+    return 'rack';
+  }
+  if (eq.includes('dumbbell')) return p === 'h-push' || p === 'v-push' ? 'dbbench' : 'dumbbells';
+  if (eq.includes('kettlebell') || eq.includes('free weight') || p === 'carry') return 'kettlebells';
+  if (eq.includes('machine') || eq.includes('plate')) {
+    if (/pull up|\bdip/.test(id)) return 'pullup';
+    if (/calf/.test(id)) return 'calf';
+    if (/leg extension/.test(id)) return 'legext';
+    if (/leg curl/.test(id)) return 'legcurl';
+    if (/adductor|abductor/.test(id)) return 'hip';
+    if (/butterfly|\bfly|\bflye|pec deck/.test(id)) return 'pecdeck';
+    return ex.group === 'Legs' || ex.group === 'Glutes' ? 'legs' : 'press';
+  }
+  if (eq.includes('bodyweight') || eq.includes('bench')) return p === 'v-pull' || /\bdip|hanging|chin/.test(id) ? 'pullup' : 'mat';
+  return null;
+}
+
+// ---------- Your heaviest set, loaded on the machine ----------
+
+/** How a station shows the heaviest set you've done on it: plates on a bar or on the leg press's
+ *  horns, the plates you lift off a weight stack, or a pair of dumbbells by the bench. */
+export type LoadKind = 'bar' | 'horns' | 'stack' | 'pair';
+export const LOAD_KIND: Partial<Record<StationId, LoadKind>> = {
+  bench: 'bar', rack: 'bar', platform: 'bar', legpress: 'horns', dbbench: 'pair',
+  press: 'stack', cable: 'stack', pecdeck: 'stack', pulldown: 'stack', row: 'stack',
+  legext: 'stack', legcurl: 'stack', hip: 'stack', calf: 'stack', legs: 'stack',
+};
+/** The lift a station is known for wins its bar, even when something else there went heavier. */
+const SIGNATURE: Partial<Record<StationId, RegExp>> = { rack: /squat/i, platform: /deadlift/i };
+
+/** Competition plates in kg, heaviest first. Each has its colour in models.ts. */
+export const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+/** One plate of a weight stack. */
+export const STACK_PLATE = 5;
+
+/** The plates on one side of a bar, heaviest first, the way you'd load it. Anything under the
+ *  smallest plate is left off. */
+export function platesPerSide(kg: number): number[] {
+  const out: number[] = [];
+  let left = Math.round(kg * 100) / 100;
+  for (const p of PLATES) while (left >= p - 1e-6 && out.length < 40) { out.push(p); left -= p; }
+  return out;
+}
+
+export interface StationLoad {
+  kind: LoadKind;
+  exerciseId: string;
+  name: string;
+  kg: number; // the heaviest set, as logged: a bar's total, the leg press's plates, a stack's pin, one dumbbell
+  side: number[]; // plates on each side, for a bar or the leg press
+  pins: number; // stack plates lifted
+}
+
+/** The load a station shows, from the heaviest set on any of its exercises. Assisted, timed and
+ *  bodyweight-plus sets don't load anything. */
+function loadFor(id: StationId, list: { ex: Exercise; kg: number }[]): StationLoad | undefined {
+  const kind = LOAD_KIND[id];
+  if (!kind) return undefined;
+  let pool = list.filter(({ ex, kg }) => kg > 0 && !ex.assisted && !ex.hold && !ex.bwFactor);
+  const sig = SIGNATURE[id];
+  if (sig && pool.some(({ ex }) => sig.test(ex.id) || sig.test(ex.name))) pool = pool.filter(({ ex }) => sig.test(ex.id) || sig.test(ex.name));
+  const perSide = ({ ex, kg }: { ex: Exercise; kg: number }) =>
+    kind === 'bar' ? Math.max(0, (kg - (ex.barKg ?? 0)) / 2) : kind === 'horns' ? kg / 2 : kg;
+  let top: { ex: Exercise; kg: number } | undefined;
+  for (const x of pool) if (!top || perSide(x) > perSide(top)) top = x;
+  if (!top) return undefined;
+  return {
+    kind,
+    exerciseId: top.ex.id,
+    name: top.ex.name,
+    kg: top.kg,
+    side: kind === 'bar' || kind === 'horns' ? platesPerSide(perSide(top)) : [],
+    pins: kind === 'stack' ? Math.max(1, Math.round(top.kg / STACK_PLATE)) : 0,
+  };
+}
+
+export interface StationMedal { exerciseId: string; name: string; tier: number; points: number }
+export interface StationState { id: StationId; best: StationMedal; medals: StationMedal[]; load?: StationLoad }
+
+/** Stations you've earned: each has at least one exercise with a medal. The best medal sets its frame,
+ *  and the heaviest set on any of its exercises is loaded on it. */
+export function stationStates(g: GameState, exMap: Map<string, Exercise>): Map<StationId, StationState> {
+  const out = new Map<StationId, StationState>();
+  const lifts = new Map<StationId, { ex: Exercise; kg: number }[]>();
+  for (const [exerciseId, b] of g.bests) {
+    const ex = exMap.get(exerciseId);
+    const id = ex ? stationFor(ex) : null;
+    if (!id || !ex) continue;
+    lifts.set(id, [...(lifts.get(id) ?? []), { ex, kg: b.maxKg }]);
+    const tier = medalOf(b.points).tier;
+    if (tier < 0) continue;
+    const m: StationMedal = { exerciseId, name: ex.name, tier, points: b.points };
+    const s = out.get(id);
+    if (!s) out.set(id, { id, best: m, medals: [m] });
+    else {
+      s.medals.push(m);
+      if (m.points > s.best.points) s.best = m;
+    }
+  }
+  for (const s of out.values()) {
+    s.medals.sort((a, b) => b.points - a.points);
+    s.load = loadFor(s.id, lifts.get(s.id) ?? []);
+  }
+  return out;
+}
+
+/** What the 3D model needs to draw a station: its frame and its load. */
+export interface StationLook { tier: number; side?: number[]; pins?: number; kg?: number }
+
+export const stationLook = (s: StationState): StationLook => ({
+  tier: s.best.tier,
+  ...(s.load?.side.length ? { side: s.load.side } : {}),
+  ...(s.load?.pins ? { pins: s.load.pins } : {}),
+  ...(s.load?.kind === 'pair' ? { kg: s.load.kg } : {}),
+});
+
+/** One line for a machine's card about what's loaded on it. */
+export function loadLine(l: StationLoad): string {
+  const kg = (n: number) => `${+n.toFixed(2)}\u00a0kg`; // never split from its number
+  if (l.kind === 'pair') return `Your heaviest pair: ${kg(l.kg)} dumbbells, on ${l.name}.`;
+  if (l.kind === 'stack') return `Pinned at your best: ${kg(l.kg)} on ${l.name}.`;
+  const per = l.side.reduce((a, b) => a + b, 0);
+  const plates = l.side.length ? `${kg(per)} a side` : l.kind === 'bar' ? 'just the bar' : 'no plates yet';
+  return `Loaded with your best: ${kg(l.kg)} on ${l.name}, ${plates}.`;
+}
+
+// ---------- The room grows with your rank ----------
+
+export const ROOM_SIZES: { minLevel: number; size: number; rank: string }[] = [
+  { minLevel: 1, size: 7, rank: 'Rookie' },
+  { minLevel: 15, size: 8, rank: 'Bronze Lifter' },
+  { minLevel: 31, size: 9, rank: 'Gold Lifter' },
+  { minLevel: 45, size: 10, rank: 'Diamond Lifter' },
+];
+
+export function roomSize(level: number): number {
+  let size = ROOM_SIZES[0].size;
+  for (const r of ROOM_SIZES) if (level >= r.minLevel) size = r.size;
+  return size;
+}
+
+export const nextRoom = (level: number) => ROOM_SIZES.find((r) => r.minLevel > level);
+
+// ---------- The catalog ----------
+
+export type Mount = 'floor' | 'rug' | 'wall' | 'wear' | 'wallpaper' | 'flooring';
+export type Slot = 'head' | 'face' | 'hands' | 'waist';
+export type Section = 'Plants' | 'Furniture' | 'Fun' | 'Walls' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe';
+
+export type Earn =
+  | { station: StationId }
+  | { trophies: number }
+  | { visits: number } // gym days
+  | { level: number }
+  | { always: true };
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  mount: Mount;
+  section: Section;
+  w: number; // tiles across (floor, rug and wall items)
+  d: number; // tiles deep (floor and rug items)
+  y?: number; // a wall item's height on the wall, to its centre
+  price: number; // stars; 0 for starters and earned things
+  colors: string[]; // the first is the default
+  slot?: Slot;
+  earn?: Earn; // earned by training, never bought
+  starter?: boolean; // in the room from day one
+  blurb?: string;
+}
+
+// ---------- Motivational posters: a new one every so many gym visits ----------
+
+/** Bro stars in every one. The art is drawn in models.ts, keyed by id; never rename an id. The lines
+ *  stay kind: they cheer, joke or say rest, and never guilt (the game design's rule for everything Bro says). */
+export interface PosterDef { id: string; visits: number; name: string; title: string[]; caption: string }
+export const POSTERS: PosterDef[] = [
+  { id: 'hang', visits: 1, name: 'Hang in there', title: ['HANG IN THERE'], caption: 'Day one: done.' },
+  { id: 'show', visits: 5, name: 'Show up', title: ['SHOW UP'], caption: "It's most of the work." },
+  { id: 'today', visits: 10, name: "Today is tomorrow's yesterday", title: ['TODAY IS', "TOMORROW'S YESTERDAY"], caption: 'Think about it.' },
+  { id: 'lift', visits: 20, name: 'Just lift it', title: ['JUST LIFT IT'], caption: 'Overthinking burns no calories.' },
+  { id: 'rest', visits: 30, name: 'Rest is training too', title: ['REST IS', 'TRAINING TOO'], caption: 'Muscles grow while you sleep.' },
+  { id: 'hydrate', visits: 40, name: 'Stay hydrated', title: ['STAY HYDRATED'], caption: "Bro is solid iron. You're mostly water." },
+  { id: 'strong', visits: 50, name: 'Strong is the new strong', title: ['STRONG IS', 'THE NEW STRONG'], caption: 'Deep.' },
+  { id: 'legs', visits: 75, name: 'Leg day', title: ['LEG DAY'], caption: 'Bro has no legs. Train yours.' },
+  { id: 'summit', visits: 100, name: 'Success', title: ['SUCCESS'], caption: 'A hundred visits. Enjoy the view.' },
+  { id: 'believe', visits: 150, name: 'Believe', title: ['BELIEVE'], caption: 'In yourself. And in progressive overload.' },
+  { id: 'repeat', visits: 250, name: 'Eat. Sleep. Lift. Repeat.', title: ['EAT. SLEEP.', 'LIFT. REPEAT.'], caption: 'The whole plan, really.' },
+  { id: 'legend', visits: 500, name: 'Legendary', title: ['LEGENDARY'], caption: 'Five hundred visits. Take a bow.' },
+];
+export const posterOf = (item: string) => POSTERS.find((p) => `poster-${p.id}` === item);
+export const nextPoster = (visits: number) => POSTERS.find((p) => p.visits > visits);
+
+const PADS = ['#c3f73a', '#ff8f7a', '#7cc6ff', '#b99cff', '#ffd166'];
+const POTS = ['#d9805f', '#f1e6d2', '#8fb59a', '#3a3d44'];
+const SOFT = ['#ff9fb2', '#7cc6ff', '#c3f73a', '#ffd166', '#b99cff'];
+
+const floor = (id: string, name: string, section: Section, w: number, d: number, price: number, colors: string[], blurb?: string): ItemDef =>
+  ({ id, name, mount: 'floor', section, w, d, price, colors, blurb });
+const wall = (id: string, name: string, w: number, y: number, price: number, colors: string[], blurb?: string): ItemDef =>
+  ({ id, name, mount: 'wall', section: 'Walls', w, d: 0, y, price, colors, blurb });
+const wear = (id: string, name: string, slot: Slot, price: number, colors: string[], earn?: Earn): ItemDef =>
+  ({ id, name, mount: 'wear', section: 'Wardrobe', w: 0, d: 0, slot, price, colors, earn });
+const room = (id: string, name: string, mount: 'wallpaper' | 'flooring', price: number, starter?: boolean): ItemDef =>
+  ({ id, name, mount, section: 'Room', w: 0, d: 0, price, colors: [], ...(starter ? { starter } : {}) });
+
+/** Each machine's footprint in tiles, across and deep. */
+const FOOTPRINT: Record<StationId, [number, number]> = {
+  bench: [2, 2], rack: [2, 2], platform: [2, 1], dumbbells: [2, 1], dbbench: [1, 2], press: [1, 2], pecdeck: [1, 2],
+  cable: [2, 1], pulldown: [1, 2], row: [1, 2], pullup: [1, 1], legpress: [1, 2], legext: [1, 2], legcurl: [1, 2],
+  hip: [1, 2], calf: [1, 1], legs: [1, 2], kettlebells: [1, 1], mat: [1, 2],
+};
+
+const station = ({ id, name }: { id: StationId; name: string }): ItemDef => {
+  const [w, d] = FOOTPRINT[id];
+  return { id: `station-${id}`, name, mount: 'floor', section: 'Machines', w, d, price: 0, colors: PADS, earn: { station: id } };
+};
+
+export const ITEMS: ItemDef[] = [
+  // Bro lives here.
+  { id: 'bro', name: 'Bro', mount: 'floor', section: 'Earned', w: 1, d: 1, price: 0, colors: [], earn: { always: true } },
+
+  // Earned by training.
+  ...STATIONS.map(station),
+  { id: 'banner', name: 'Rank banner', mount: 'wall', section: 'Earned', w: 1, d: 0, y: 1.45, price: 0, colors: [], earn: { always: true }, blurb: 'Shows your rank and level' },
+  // The id is from when it was a shelf; never rename it.
+  { id: 'trophy-shelf', name: 'Trophy cabinet', mount: 'wall', section: 'Earned', w: 2, d: 0, y: 1.25, price: 0, colors: ['#3a3d44', '#c89263', '#f1e6d2'], earn: { trophies: 1 }, blurb: 'A shelf for each kind of trophy, filling up as you earn them' },
+  ...POSTERS.map((p): ItemDef => ({
+    id: `poster-${p.id}`, name: `“${p.name}”`, mount: 'wall', section: 'Earned', w: 1, d: 0, y: 1.45, price: 0,
+    colors: ['#16181c', '#f3efe8', '#c89263'], earn: { visits: p.visits },
+  })),
+  { id: 'torch', name: 'Streak torch', mount: 'floor', section: 'Earned', w: 1, d: 1, price: 0, colors: [], earn: { always: true }, blurb: 'Burns as big as your best streak, and never goes out' },
+
+  // Plants.
+  floor('plant-cactus', 'Cactus', 'Plants', 1, 1, 15, POTS),
+  { ...floor('plant-monstera', 'Monstera', 'Plants', 1, 1, 30, POTS), starter: true },
+  floor('plant-tree', 'Fluffy tree', 'Plants', 1, 1, 45, POTS),
+
+  // Furniture.
+  { id: 'rug-round', name: 'Round rug', mount: 'rug', section: 'Furniture', w: 2, d: 2, price: 20, colors: ['#5d6b7d', '#f2b5a0', '#a8d5c2', '#c9b8f0', '#f6d98b'], starter: true },
+  { id: 'rug-stripe', name: 'Striped rug', mount: 'rug', section: 'Furniture', w: 3, d: 2, price: 30, colors: ['#7cc6ff', '#ff9fb2', '#c3f73a', '#ffd166'] },
+  floor('beanbag', 'Beanbag', 'Furniture', 1, 1, 25, SOFT),
+  floor('bench', 'Wooden bench', 'Furniture', 2, 1, 35, ['#c89263', '#e3b98a', '#8a5a3b']),
+  floor('lamp', 'Floor lamp', 'Furniture', 1, 1, 30, ['#ffe2a8', '#ffb8c4', '#c9f0ff']),
+  floor('cooler', 'Water cooler', 'Furniture', 1, 1, 45, ['#7cc6ff', '#a8e6cf']),
+  floor('fridge', 'Smoothie fridge', 'Furniture', 1, 1, 60, ['#f3efe8', '#ff9fb2', '#a8d5c2', '#3a3d44']),
+
+  floor('lockers', 'Lockers', 'Furniture', 1, 1, 50, ['#3d6fd8', '#3a3d44', '#e5484d', '#8fb59a']),
+
+  // Fun.
+  floor('ball', 'Gym ball', 'Fun', 1, 1, 15, SOFT),
+  floor('plyo', 'Plyo boxes', 'Fun', 1, 1, 30, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44']),
+  floor('speaker', 'Speaker', 'Fun', 1, 1, 40, ['#3a3d44', '#f3efe8', '#ff8f7a']),
+  floor('ropes', 'Battle ropes', 'Fun', 1, 2, 45, ['#3d6fd8', '#2a2c31', '#e5484d']),
+  floor('bag', 'Punching bag', 'Fun', 1, 1, 70, ['#e5484d', '#3a3d44', '#7cc6ff']),
+
+  // On the walls.
+  { ...wall('window', 'Window', 2, 1.45, 40, ['#f3efe8', '#c89263', '#3a3d44']), starter: true },
+  wall('clock', 'Clock', 1, 1.6, 15, ['#f3efe8', '#ffd166', '#7cc6ff']),
+  wall('poster', 'Poster', 1, 1.4, 20, ['#ff9fb2', '#7cc6ff', '#c3f73a']),
+  wall('painting', 'Painting', 1, 1.4, 30, ['#f6d98b', '#a8d5c2', '#c9b8f0']),
+  wall('plant-shelf', 'Plant shelf', 2, 1.55, 35, POTS),
+  wall('neon', 'Neon bolt', 1, 1.5, 50, ['#c3f73a', '#ff6fb5', '#5fd3ff']),
+  wall('mirror', 'Gym mirror', 2, 1.15, 60, ['#f3efe8', '#c89263', '#3a3d44']),
+
+  // Walls and floors change the whole room. It starts as a gym: painted block and black rubber.
+  room('wall-gym', 'Gym block', 'wallpaper', 0, true),
+  room('wall-concrete', 'Concrete', 'wallpaper', 40),
+  room('wall-brick', 'Brick', 'wallpaper', 50),
+  room('wall-tile', 'White tiles', 'wallpaper', 45),
+  room('wall-wood', 'Wood panels', 'wallpaper', 50),
+  room('wall-cream', 'Cream walls', 'wallpaper', 30),
+  room('wall-sage', 'Sage walls', 'wallpaper', 40),
+  room('wall-peach', 'Peach walls', 'wallpaper', 40),
+  room('wall-night', 'Night walls', 'wallpaper', 60),
+  room('floor-rubber', 'Gym rubber', 'flooring', 0, true),
+  room('floor-oak', 'Oak floor', 'flooring', 50),
+  room('floor-turf', 'Sled turf', 'flooring', 60),
+  room('floor-concrete', 'Polished concrete', 'flooring', 45),
+  room('floor-mats', 'Puzzle mats', 'flooring', 55),
+  room('floor-check', 'Checkerboard', 'flooring', 60),
+  room('floor-mint', 'Mint tiles', 'flooring', 50),
+
+  // Bro's wardrobe. The sweatband is his from the start and the clothes are bought; only the top ranks
+  // earn something to wear, so they mean something when you see them.
+  wear('band', 'Sweatband', 'head', 0, ['#c3f73a', '#ff6fb5', '#5fd3ff', '#ffd166', '#ff8a1f', '#f3efe8'], { always: true }),
+  wear('cap', 'Cap', 'head', 20, ['#e5484d', '#3a3d44', '#7cc6ff', '#c3f73a']),
+  wear('beanie', 'Beanie', 'head', 20, ['#ffd166', '#ff9fb2', '#8fb59a', '#7cc6ff']),
+  wear('bucket-hat', 'Bucket hat', 'head', 25, ['#f1e6d2', '#8fb59a', '#ff9fb2', '#3a3d44']),
+  wear('party-hat', 'Party hat', 'head', 15, ['#ff6fb5', '#5fd3ff', '#c3f73a']),
+  wear('headphones', 'Headphones', 'head', 40, ['#3a3d44', '#f3efe8', '#ff8f7a']),
+  wear('viking', 'Horned helmet', 'head', 50, ['#9aa3ad', '#ffc43d']),
+  wear('shades', 'Sunglasses', 'face', 25, ['#16181c', '#ff6fb5', '#ffd166']),
+  wear('visor', 'Sport visor', 'face', 30, ['#ff6fb5', '#5fd3ff', '#c3f73a']),
+  wear('mustache', 'Moustache', 'face', 15, ['#3b2a20', '#c8a06a', '#f3efe8']),
+  wear('wraps', 'Wrist wraps', 'hands', 15, ['#c3f73a', '#ff6fb5', '#f3efe8']),
+  wear('gloves', 'Lifting gloves', 'hands', 25, ['#3a3d44', '#e5484d', '#7cc6ff']),
+  wear('boxing', 'Boxing gloves', 'hands', 40, ['#e5484d', '#3d6fd8', '#f3efe8']),
+  wear('belt', 'Lifting belt', 'waist', 30, ['#8a5a3b', '#3a3d44', '#e5484d']),
+  wear('champ-belt', 'Champion belt', 'waist', 0, ['#ffc43d'], { level: 31 }),
+  wear('crown', 'Crown', 'head', 0, ['#ffc43d'], { level: 70 }),
+  wear('laurel', 'Olympian laurel', 'head', 0, ['#ffc43d', '#7bd389'], { level: 125 }),
+];
+
+export const ITEM = new Map(ITEMS.map((i) => [i.id, i]));
+export const def = (id: string): ItemDef => ITEM.get(id) ?? ITEM.get('bro')!;
+
+// ---------- What your training has earned ----------
+
+const RARITY_ORDER: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common'];
+
+export interface Earned {
+  level: number;
+  rankTitle: string;
+  rankColor: string;
+  size: number;
+  stations: Map<StationId, StationState>;
+  trophies: Rarity[]; // every unlocked trophy, rarest first
+  cabinet: CabinetShelf[];
+  visits: number; // gym days
+  flame: Flame; // the best streak's flame: Spark under 4 weeks, then Flame, Blaze, Inferno, Eternal
+  bestStreak: number;
+  owned: Set<string>; // earned item ids
+}
+
+export function earnedFrom(g: GameState, exMap: Map<string, Exercise>): Earned {
+  const stations = stationStates(g, exMap);
+  const trophies = g.unlocked.map((a) => a.rarity).sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
+  const best = g.streak.best;
+  const e: Earned = {
+    level: g.level.level,
+    rankTitle: g.level.rank.title,
+    rankColor: g.level.rank.color,
+    size: roomSize(g.level.level),
+    stations,
+    trophies,
+    cabinet: trophyCabinet(g),
+    visits: g.visits,
+    flame: flameFor(best),
+    bestStreak: best,
+    owned: new Set(),
+  };
+  for (const it of ITEMS) if (it.earn && isEarned(it.earn, e)) e.owned.add(it.id);
+  return e;
+}
+
+function isEarned(x: Earn, e: Earned): boolean {
+  if ('station' in x) return e.stations.has(x.station);
+  if ('trophies' in x) return e.trophies.length >= x.trophies;
+  if ('visits' in x) return e.visits >= x.visits;
+  if ('level' in x) return e.level >= x.level;
+  return true;
+}
+
+/** How to earn something, for its locked card. */
+export function howToEarn(it: ItemDef): string {
+  const x = it.earn;
+  if (!x) return '';
+  if ('station' in x) return `Earn a Bronze medal on ${STATIONS.find((s) => s.id === x.station)!.what}`;
+  if ('trophies' in x) return 'Unlock your first trophy';
+  if ('visits' in x) return x.visits === 1 ? 'Go to the gym once' : `Go to the gym ${x.visits} times`;
+  if ('level' in x) return `Reach level ${x.level}`;
+  return '';
+}
+
+// ---------- The trophy cabinet: a shelf for each group on the Awards tab ----------
+
+/** A trophy's shape on the shelf says what kind it is; its colour says how rare. */
+export type TrophyShape = 'cup' | 'star' | 'medal' | 'bell' | 'flame';
+const SHAPES: Partial<Record<AchievementCategory, TrophyShape>> = {
+  Streaks: 'flame', Burn: 'flame', 'Perfect Weeks': 'star', 'All-Stars': 'star', Records: 'star',
+  Medals: 'medal', Seasons: 'medal', Strength: 'bell', Stronger: 'bell', Volume: 'bell', Sets: 'bell',
+};
+/** Spots on each shelf. */
+export const CABINET_SLOTS = 7;
+
+export interface CabinetTrophy { shape: TrophyShape; rarity: Rarity; tiers: number }
+export interface CabinetShelf {
+  name: string; // the group's name on the Awards tab
+  done: number; // trophies unlocked, every tier counted: the shelf's progress bar
+  total: number;
+  shown: CabinetTrophy[]; // rarest first; a ladder of tiers stands once, as its best tier, a little bigger per tier
+  empty: number; // spots waiting for trophies still to come
+}
+
+/** The cabinet, shelf by shelf: what's on each and how far along it is. */
+export function trophyCabinet(g: GameState): CabinetShelf[] {
+  const rank = (r: Rarity) => RARITY_ORDER.length - RARITY_ORDER.indexOf(r);
+  return TROPHY_GROUPS.map(({ name, categories }) => {
+    const all = ACHIEVEMENTS.filter((a) => categories.includes(a.category));
+    const got = g.unlocked.filter((u) => categories.includes(u.category));
+    const byKey = new Map<string, CabinetTrophy>();
+    for (const u of got) {
+      const key = u.family ?? u.id;
+      const t = byKey.get(key);
+      if (!t) byKey.set(key, { shape: SHAPES[u.category] ?? 'cup', rarity: u.rarity, tiers: 1 });
+      else {
+        t.tiers++;
+        if (rank(u.rarity) > rank(t.rarity)) t.rarity = u.rarity;
+      }
+    }
+    const shown = [...byKey.values()].sort((a, b) => rank(b.rarity) - rank(a.rarity) || b.tiers - a.tiers).slice(0, CABINET_SLOTS);
+    const kinds = new Set(all.map((a) => a.family ?? a.id)).size;
+    return { name, done: got.length, total: all.length, shown, empty: Math.max(0, Math.min(CABINET_SLOTS - shown.length, kinds - byKey.size)) };
+  });
+}
+
+/** The locked trophy you're closest to, for the cabinet's card. */
+export function closestTrophy(g: GameState): { a: AchievementDef; have: number; pct: number } | undefined {
+  let best: { a: AchievementDef; have: number; pct: number } | undefined;
+  for (const a of ACHIEVEMENTS) {
+    const have = g.progress[a.id] ?? 0;
+    if (!a.target || g.unlockedIds.has(a.id) || have <= 0) continue;
+    const pct = Math.min(1, have / a.target);
+    if (!best || pct > best.pct) best = { a, have, pct };
+  }
+  return best;
+}
+
+// ---------- Your room: what you bought and where everything is ----------
+
+/** One copy of something in the room. Floor items: (x, z) is the corner tile of their footprint.
+ *  Wall items: `wall` is the side and x the tile along it. Walls 0 and 3 are the two you see first. */
+export interface Placed {
+  uid: string;
+  item: string;
+  color: number;
+  rot: number; // quarter turns; 0 faces into the room from the back wall
+  x: number;
+  z: number;
+  wall?: number;
+}
+
+export interface Purchase { id: string; item: string; price: number }
+
+export interface RoomData {
+  purchases: Purchase[]; // the price paid is kept, so a later price change never rewrites the past
+  placed: Placed[];
+  seen: string[]; // earned and starter things already offered once: putting one away keeps it away
+  wear: Partial<Record<Slot, string>>;
+  colors: Record<string, number>; // chosen colour of each wardrobe item
+  wallpaper: string;
+  flooring: string;
+}
+
+export const emptyRoom = (): RoomData => ({
+  purchases: [], placed: [], seen: [], wear: {}, colors: {}, wallpaper: 'wall-gym', flooring: 'floor-rubber',
+});
+
+export const spent = (r: RoomData) => r.purchases.reduce((n, p) => n + p.price, 0);
+
+/** Stars left to spend. Levels never see this: they count every star you've earned. If a rules change
+ *  ever re-scores the log below what's been spent, this stops at 0 and everything bought stays. */
+export const balance = (g: GameState, r: RoomData) => Math.max(0, g.totalStars - spent(r));
+
+export interface Copy { uid: string; item: string }
+
+/** Everything you have: earned things (one each), starters, and each bought copy. */
+export function owned(r: RoomData, e: Earned): Copy[] {
+  const out: Copy[] = [];
+  for (const it of ITEMS) {
+    if (it.mount === 'wear' || it.mount === 'wallpaper' || it.mount === 'flooring') continue;
+    if ((it.earn && e.owned.has(it.id)) || it.starter) out.push({ uid: it.id, item: it.id });
+  }
+  for (const p of r.purchases) out.push({ uid: p.id, item: p.item });
+  return out;
+}
+
+export const has = (r: RoomData, e: Earned, id: string) =>
+  e.owned.has(id) || !!ITEM.get(id)?.starter || r.purchases.some((p) => p.item === id);
+
+/** Owned but not in the room. */
+export function stored(r: RoomData, e: Earned): Copy[] {
+  const placed = new Set(r.placed.map((p) => p.uid));
+  return owned(r, e).filter((c) => !placed.has(c.uid) && ITEM.get(c.item)?.mount !== 'wear');
+}
+
+// ---------- The floor plan ----------
+
+export const footprint = (it: ItemDef, rot: number): [number, number] => (rot % 2 ? [it.d, it.w] : [it.w, it.d]);
+
+/** Whether a placement is inside the room and clear of everything else. Rugs only collide with rugs,
+ *  so furniture can stand on them; wall items only with wall items on the same wall. */
+export function fits(p: Placed, all: Placed[], size: number): boolean {
+  const it = def(p.item);
+  if (it.mount === 'wall') {
+    if (p.wall === undefined || p.x < 0 || p.x + it.w > size) return false;
+    return all.every((o) => {
+      if (o.uid === p.uid || o.wall !== p.wall || def(o.item).mount !== 'wall') return true;
+      const ow = def(o.item).w;
+      return p.x + it.w <= o.x || o.x + ow <= p.x;
+    });
+  }
+  const [w, d] = footprint(it, p.rot);
+  if (p.x < 0 || p.z < 0 || p.x + w > size || p.z + d > size) return false;
+  const rug = it.mount === 'rug';
+  return all.every((o) => {
+    const oi = def(o.item);
+    if (o.uid === p.uid || oi.mount === 'wall' || (oi.mount === 'rug') !== rug) return true;
+    const [ow, od] = footprint(oi, o.rot);
+    return p.x + w <= o.x || o.x + ow <= p.x || p.z + d <= o.z || o.z + od <= p.z;
+  });
+}
+
+/** A free spot for something new. Machines line the walls, the way you'd fill a real gym, starting with
+ *  the left one so the back wall stays free for pictures. Bro and rugs start in the middle, decor in the
+ *  corner by the window. */
+export function findSpot(uid: string, item: string, all: Placed[], size: number): Placed | null {
+  const it = def(item);
+  if (it.mount === 'wall') {
+    // Pictures fill the back wall from its far end, since machines fill it from the corner.
+    for (const w of [0, 3, 1, 2]) {
+      for (let x = size - it.w; x >= 0; x--) {
+        const p: Placed = { uid, item, color: 0, rot: 0, x, z: 0, wall: w };
+        if (fits(p, all, size)) return p;
+      }
+    }
+    return null;
+  }
+  const along = it.section === 'Machines';
+  const tries: Placed[] = [];
+  if (along) {
+    for (let i = 0; i < size; i++) tries.push({ uid, item, color: 0, rot: 1, x: 0, z: i }); // left wall, facing in
+    for (let i = 0; i < size; i++) tries.push({ uid, item, color: 0, rot: 0, x: i, z: 0 }); // back wall
+    const [w3] = footprint(it, 3);
+    const [, d2] = footprint(it, 2);
+    for (let i = 0; i < size; i++) {
+      tries.push({ uid, item, color: 0, rot: 3, x: size - w3, z: i }); // right wall
+      tries.push({ uid, item, color: 0, rot: 2, x: i, z: size - d2 }); // front
+    }
+  }
+  // Bro and rugs start in the middle; decor starts in the corner by the window and spreads from there.
+  const middle = item === 'bro' || it.mount === 'rug' || along;
+  const [cx, cz] = middle ? [(size - 1) / 2, (size - 1) / 2] : [size - 1, 0];
+  const cells: [number, number][] = [];
+  for (let x = 0; x < size; x++) for (let z = 0; z < size; z++) cells.push([x, z]);
+  cells.sort((a, b) => Math.hypot(a[0] - cx, a[1] - cz) - Math.hypot(b[0] - cx, b[1] - cz));
+  for (const [x, z] of cells) tries.push({ uid, item, color: 0, rot: 0, x: Math.min(x, size - it.w), z: Math.min(z, size - it.d) });
+  return tries.find((p) => fits(p, all, size)) ?? null;
+}
+
+/** Brings the room up to date with your training: places newly earned things once, moves anything
+ *  that no longer fits (a smaller room after a rules change) and drops what you no longer own. */
+export function syncRoom(r: RoomData, e: Earned): RoomData {
+  const mine = new Set(owned(r, e).map((c) => c.uid));
+  let placed = r.placed.filter((p) => mine.has(p.uid));
+  const seen = new Set(r.seen);
+  const out: Placed[] = [];
+  // Keep what fits, then re-place the rest.
+  const misfits: Placed[] = [];
+  for (const p of placed) (fits(p, out, e.size) ? out : misfits).push(p);
+  for (const p of misfits) {
+    const spot = findSpot(p.uid, p.item, out, e.size);
+    if (spot) out.push({ ...spot, color: p.color });
+  }
+  placed = out;
+  // Bro first, in the middle, then machines along the walls and the torch in the corner, then the rest.
+  const fresh = owned(r, e).filter((c) => !seen.has(c.uid) && !placed.some((p) => p.uid === c.uid));
+  const rankOf = (c: Copy) => (c.item === 'bro' ? 0 : def(c.item).section === 'Machines' || c.item === 'torch' ? 1 : def(c.item).mount === 'wall' ? 2 : 3);
+  fresh.sort((a, b) => rankOf(a) - rankOf(b));
+  // Posters wait in storage, except the newest: unlocking six at once shouldn't paper the walls.
+  const newest = fresh.filter((c) => posterOf(c.item)).sort((a, b) => posterOf(b.item)!.visits - posterOf(a.item)!.visits)[0];
+  for (const c of fresh) {
+    seen.add(c.uid);
+    if (posterOf(c.item) && c !== newest) continue;
+    const spot = findSpot(c.uid, c.item, placed, e.size);
+    if (spot) placed = [...placed, spot];
+  }
+  return { ...r, placed, seen: [...seen] };
+}

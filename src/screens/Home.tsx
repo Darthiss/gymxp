@@ -12,6 +12,7 @@ import { Icon } from '../components/Icon';
 import { DayNo, SectionHead, SyncBadge } from '../components/ui';
 import { Bro } from '../components/Bro';
 import { LiftGoalRow } from '../components/LiftGoal';
+import { RoomCard } from '../components/RoomCard';
 import { currentPhase, liveWeights, phaseSummary, WAIST_CHECK_CM } from '../lib/body';
 
 interface DraftPeek { date: string; startTime: string; exercises: unknown[] }
@@ -104,6 +105,8 @@ export function Home() {
       </div>
 
       <LevelCard g={g} href="#/awards" />
+
+      <RoomCard />
 
       {data.profile.liftGoal && <LiftGoalRow goal={data.profile.liftGoal} />}
 

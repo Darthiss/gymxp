@@ -584,6 +584,32 @@ The next user is a woman, so every body and health formula was reviewed against 
 | Do you actually check "to beat" while training? | Yes | The logger UI. This is the riskiest assumption |
 | Do you remember your star count from last workout? | Yes | The end-screen reveal |
 
+## Bro's gym (prototype, December 2026)
+
+A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner's idea, and it's a prototype on a branch: nothing here is live.
+
+**Earned things show progress; bought things are taste.** Training puts the gym itself in the room and makes it better. Almost all decoration and customisation is bought with stars, as the owner asked after the first look:
+
+| Earned by | Puts in the room |
+|---|---|
+| A machine's first medal (Bronze on any exercise it covers) | That machine. Nineteen machines cover the whole catalog except the benchmarks, with one of its own for each common machine lift: bench press, squat rack, deadlift platform, adjustable bench, pec deck, lat pulldown, seated row, leg press, leg extension, leg curl, hip machine, calf raise, glute machine and the rest |
+| Better medals | A better frame on that machine: plain iron with bronze fittings, then a whole frame of silver, gold, platinum, frosty diamond and a glowing master finish. The pads stay in the colour you pick |
+| Your heaviest set on it | Its load. Bars and the leg press carry the plates you'd really load, in competition colours (25 red, 20 blue, 15 yellow, 10 green, then smaller change plates), worked out from the logged weight less the bar. A weight stack is drawn mid-rep, with the plates your best pins (5 kg each) lifted off the rest. The adjustable bench has your heaviest pair of dumbbells, sized by weight. The squat rack shows your squat and the platform your deadlift, even if a shrug or hip thrust there went heavier. Assisted, timed and bodyweight-plus sets load nothing. It's the heaviest set ever, so like everything else it never goes down |
+| Trophies | The trophy cabinet: a shelf for each group on the Awards tab, with your trophies in their rarity's colour and shaped by kind (cups, stars, medals, kettlebells for strength, flames for streaks). A ladder of tiers stands once, as its best tier, a little bigger per tier. Faint outlines mark spots still to fill, a gold bar along each shelf fills with that group, and a brass plate keeps the count. Its card shows each shelf's progress and the trophy you're closest to |
+| Gym visits | Motivational posters starring Bro, a new one at 1, 5, 10, 20, 30, 40, 50, 75, 100, 150, 250 and 500 visits: "Hang in there", "Rest is training too", "Leg day: Bro has no legs. Train yours." and so on. They cheer, joke or say rest, and never guilt. Only the newest goes up by itself; the rest wait in storage. "Just do it" became "Just lift it", since the original is a brand's slogan |
+| Rank | The rank banner, and a bigger room: 7×7 at the start, 8×8 at Bronze Lifter, 9×9 at Gold Lifter and 10×10 at Diamond Lifter |
+| Your best streak | The streak torch, there from day one. It burns as big as your *best* streak's flame, from a Spark to an Eternal blue fire, shows your best streak in weeks, and never goes out |
+| Level 31, 70 and 125 | Bro's champion belt, crown and Olympian laurel: the only clothes that are earned, so they mean something when you see them |
+
+**Stars buy the rest**: plants, furniture, gym things (lockers, plyo boxes, battle ropes, a punching bag), wall pictures, nine walls, seven floors and Bro's clothes (hats, a horned helmet, sunglasses, a visor, a moustache, gloves, wraps, a lifting belt). The room starts as a gym, in painted block and black rubber. You can try anything before buying it: decor appears in your room ready to drag, walls and floors go up, and Bro puts clothes on, all without spending a star until you tap Buy.
+
+**The rules, so it never fights the game:**
+- **Spending never lowers your level.** Levels count every star ever earned; the shop spends what's left over. If a rules change ever re-scores the log below what's been spent, the balance stops at 0 and everything bought stays.
+- **Nothing is taken away and nothing decays.** No plants that wilt, no mess when you rest. On rest weeks Bro is just glad to see you.
+- **No limited-time items, no daily shop.** Both are the fake urgency the rest of the design avoids. A new item each Monday that then stays for good would fit "something new every Monday".
+- **Nothing that protects a streak is for sale.**
+- One currency: stars. No gems.
+
 ## Later: when there are other players
 
 Workout stars and Perfect Weeks suit friends and public leagues well, because they're capped and relative to yourself: a beginner can beat an advanced lifter by training well, and nobody wins by owning a watch or using a leg press.
@@ -603,7 +629,7 @@ Workout stars and Perfect Weeks suit friends and public leagues well, because th
 | Duolingo-style daily streak | Rest days are good training, and it pushes people to train hurt |
 | Streak tied to the weekly goal | Breaks about 7 times in 2 years even for a good trainee |
 | Rewarding all-time records only | Falls to 3% of workouts on a plateau |
-| Gems and a shop | A whole economy to balance, with nothing worth selling yet |
+| Gems and a shop | A whole economy to balance, with nothing worth selling yet. Revisited in December 2026: [Bro's gym](#bros-gym-prototype-december-2026) gives stars something worth buying, without a second currency |
 
 ## Spanish terms (neutral Latin American)
 
