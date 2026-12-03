@@ -15,10 +15,10 @@ Records, 124 trophies, quarterly season medals and weekly challenges add to that
 
 - **Workout logger:** log live at the gym or afterwards. It shows your stars as you go and what it takes to beat your last time, fills in the next weight once you've hit the top of your rep range, keeps warm-ups out of your stats, and lets you change the exercise order when a machine is taken.
 - **Routines:** save your coach's plan with sets and reps, numbered as the days of your rotation, and use it as a checklist at the gym. A short check points out what the rotation misses, such as a muscle with no work or more pushing than pulling, and adds a suggested exercise with one tap.
-- **Exercise guide:** 135 exercises, including the usual glute work, with a description of how to recognize each machine, almost all with photos, plus your own machines with your own photos.
+- **Exercise guide:** 135 exercises, including the usual glute work, with a description of how to recognize each machine, and photos or drawings of every one, plus your own machines with your own photos.
 - **Progress:** history, charts for each exercise, a body map of the muscles you train each week, machine medals, a "lift someone" strength goal, and your body: weekly-average weight against a lean-gain, cut or maintain pace, tape measurements, and estimated body fat, lean mass and FFMI. Health numbers follow the profile's sex where the science differs.
 - **Career:** your level and rank, season medals, your story so far, and trophies.
-- **Bro's gym:** a 3D room that grows with your training. A machine appears with its first medal, loaded with your heaviest set, trophies fill a cabinet, and gym visits put up posters. Stars buy decor, walls, floors and clothes for Bro. It has its own tab, Gym.
+- **Bro's gym:** a 3D room that grows with your training. A machine appears with its first medal, loaded with your heaviest set, trophies fill a cabinet, and gym visits put up posters. Stars buy decor, walls, floors and clothes for Bro, and zones painted on the floor, like a real gym's, where new machines arrive. It has its own tab, Gym.
 - **Extras:** import past workouts from memory, a bar and plates calculator, per-machine settings, and optional weather and Apple Watch data.
 
 ## How it's hosted and secured
@@ -73,7 +73,7 @@ npm run calibrate -- backup.json   # score a backup from Settings → Export aga
 - Local dev signs in to the test Supabase project, never the live one.
 - The rules live in `src/lib/engine.ts` and `src/lib/trophies.ts`. Everything is recomputed from the raw log, so changing the rules re-scores your whole history.
 - `scripts/import-exercises.mjs` regenerates `src/data/exercises.json` and the photos in `public/ex/` from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). To add an exercise, edit its `CURATED` list and run it on the dataset's [`dist/exercises.json`](https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json).
-- `npm run icons` re-renders the app icons.
+- `npm run icons` re-renders the app icons, and `npm run drawings` the drawings of the exercises the dataset has no photos for.
 
 ## Documentation
 

@@ -208,8 +208,8 @@ const CURATED = [
     aliases: ['Rope Pull-Through'],
     look: 'Facing away from a low pulley with a rope between your legs. Hinge at the hips, then stand up tall, squeezing your glutes.' },
   // The glute staples of most programs. The two machines aren't in the dataset, so they're written here
-  // in full, without photos; brands differ, so the look says what to find.
-  { src: null, id: 'Hip_Thrust_Machine', primary: ['Glutes'], secondary: ['Hamstrings'], pattern: 'hinge', name: 'Hip Thrust Machine', group: 'Glutes', equipment: 'Machine',
+  // in full, with drawings; brands differ, so the look says what to find.
+  { src: null, id: 'Hip_Thrust_Machine', photos: 2, primary: ['Glutes'], secondary: ['Hamstrings'], pattern: 'hinge', name: 'Hip Thrust Machine', group: 'Glutes', equipment: 'Machine',
     aliases: ['Glute Drive', 'Glute Bridge Machine', 'Hip Thrust (machine)', 'Máquina de hip thrust', 'Empuje de cadera en máquina'],
     look: 'You sit low with your upper back against a pad and a padded belt or bar across your hips, feet flat in front of you, and drive your hips up until your body is flat from knees to shoulders. Often sold as a Glute Drive. The weight is plates on horns or a pin stack.',
     instructions: [
@@ -219,7 +219,7 @@ const CURATED = [
       'Pause for a second at the top without arching your lower back, then lower under control until your hips nearly touch down.',
       'Feel it in your hamstrings more than your glutes? Bring your feet a little closer. In the front of your thighs? Move them a little further away.',
     ] },
-  { src: null, id: 'Glute_Kickback_Machine', primary: ['Glutes'], secondary: ['Hamstrings'], name: 'Glute Kickback Machine', group: 'Glutes', equipment: 'Machine',
+  { src: null, id: 'Glute_Kickback_Machine', photos: 2, primary: ['Glutes'], secondary: ['Hamstrings'], name: 'Glute Kickback Machine', group: 'Glutes', equipment: 'Machine',
     aliases: ['Glute Machine', 'Rear Kick Machine', 'Glute Isolator', 'Máquina de patada de glúteo', 'Patada de glúteo en máquina'],
     look: 'You lean onto a chest pad (kneeling or standing) and push a foot plate or leg pad back and up with one leg, against a pin stack. Log the weight and the reps for one leg.',
     instructions: [
@@ -357,8 +357,8 @@ const CURATED = [
   { src: 'Stiff-Legged_Dumbbell_Deadlift', primary: ['Hamstrings', 'Glutes'], secondary: ['Lower Back'], pattern: 'hinge', name: 'Dumbbell Romanian Deadlift', group: 'Legs', equipment: 'Dumbbell', loadFactor: 2,
     aliases: ['Dumbbell RDL', 'Stiff-Leg Deadlift', 'DB Deadlift'],
     look: 'Standing with dumbbells in front of your thighs. Push your hips back and lower the dumbbells along your legs with a flat back, then stand up squeezing your glutes.' },
-  // Not in the dataset (it only has the one-legged and clean versions), so written here in full.
-  { src: null, id: 'Kettlebell_Deadlift', primary: ['Glutes', 'Hamstrings'], secondary: ['Quadriceps', 'Lower Back', 'Forearms'], pattern: 'hinge', name: 'Kettlebell Deadlift', group: 'Legs', equipment: 'Kettlebell',
+  // Not in the dataset (it only has the one-legged and clean versions), so written here in full, with drawings.
+  { src: null, id: 'Kettlebell_Deadlift', photos: 2, primary: ['Glutes', 'Hamstrings'], secondary: ['Quadriceps', 'Lower Back', 'Forearms'], pattern: 'hinge', name: 'Kettlebell Deadlift', group: 'Legs', equipment: 'Kettlebell',
     aliases: ['Single Kettlebell Deadlift', 'KB Deadlift', 'Kettlebell Sumo Deadlift', 'Peso muerto con kettlebell', 'Peso muerto con pesa rusa'],
     look: 'One kettlebell on the floor between your feet, held by the handle with both hands. You push your hips back to reach it with a flat back, then stand up tall. The first deadlift most people learn. Log the one kettlebell.',
     instructions: [
@@ -457,7 +457,7 @@ const CURATED = [
   { src: 'Incline_Push-Up', primary: ['Chest'], secondary: ['Front Delts', 'Triceps'], pattern: 'h-push', name: 'Incline Push-up', group: 'Chest', equipment: 'Bodyweight', bwFactor: 0.45,
     aliases: ['Bench Push-up', 'Hands-Elevated Push-up', 'Flexiones inclinadas', 'Flexiones en banco'],
     look: 'A push-up with your hands on a bench or box, so you lift less of your weight. The higher the hands, the easier. A good way to build up to full push-ups.' },
-  { src: null, id: 'Knee_Push-Up', primary: ['Chest'], secondary: ['Front Delts', 'Triceps'], pattern: 'h-push', name: 'Knee Push-up', group: 'Chest', equipment: 'Bodyweight', bwFactor: 0.49,
+  { src: null, id: 'Knee_Push-Up', photos: 2, primary: ['Chest'], secondary: ['Front Delts', 'Triceps'], pattern: 'h-push', name: 'Knee Push-up', group: 'Chest', equipment: 'Bodyweight', bwFactor: 0.49,
     aliases: ['Kneeling Push-up', 'Modified Push-up', 'Flexiones de rodillas', 'Flexiones apoyando rodillas'],
     look: 'A push-up from your knees instead of your toes, body straight from knees to head. You lift about half your weight, against about two-thirds in a full push-up.',
     instructions: [
@@ -549,9 +549,9 @@ const CURATED = [
       'Stop before your grip gives out, then set the weights down the way you picked them up: knees bent, back straight.',
       'In Bro, log the weight of one dumbbell and how many seconds you walked. To progress, walk longer or go heavier.',
     ] },
-  // Not in the dataset, so these two are written here in full and have no photos. The load is in front
-  // of you, like carrying a person, which a farmer's walk doesn't train.
-  { src: null, id: 'Front_Carry', primary: ['Abdominals', 'Middle Back'], secondary: ['Biceps', 'Front Delts', 'Traps'], pattern: 'carry', name: 'Front Carry', group: 'Core', equipment: 'Free weight', hold: true,
+  // Not in the dataset, so these two are written here in full: Front Carry with drawings, Goblet Carry with a
+  // photo. The load is in front of you, like carrying a person, which a farmer's walk doesn't train.
+  { src: null, id: 'Front_Carry', photos: 2, primary: ['Abdominals', 'Middle Back'], secondary: ['Biceps', 'Front Delts', 'Traps'], pattern: 'carry', name: 'Front Carry', group: 'Core', equipment: 'Free weight', hold: true,
     aliases: ['Bear Hug Carry', 'Sandbag Carry', 'Front Rack Carry', 'Zercher Carry', 'Plate Hug Carry', 'Caminata con peso al frente', 'Caminata abrazando la bolsa'],
     look: 'You hold one heavy load in front of your chest, hugged in both arms, and walk tall: a sandbag in a bear hug, a weight plate hugged against you, or two kettlebells resting on your forearms. It trains your upper back, arms and core to hold a load in front, the way you would carry a person. Log the total weight and the seconds you walked. With one dumbbell at your chest, log a Goblet Carry instead.',
     instructions: [
@@ -620,17 +620,21 @@ function edited(steps, edits, id) {
 }
 const out = [];
 for (const c of CURATED) {
-  // `src: null` is an exercise written here in full, with its own id, muscles and instructions, and no photos.
+  // `src: null` is an exercise written here in full, with its own id, muscles and instructions, and no dataset photos.
   const src = c.src === null ? { images: [], primaryMuscles: [], secondaryMuscles: [], instructions: [] } : byId.get(c.src);
   if (!src) throw new Error(`Missing dataset id ${c.src}`);
   if (c.src === null && !(c.id && c.primary && c.secondary && c.instructions)) throw new Error(`${c.name}: an exercise without src needs id, primary, secondary and instructions`);
   const id = c.id ?? c.src;
   const images = [];
-  // A hand-written exercise can have photos of its own: `photos: n` expects public/ex/<id>/0.jpg … n-1.jpg.
+  // A hand-written exercise can have pictures of its own: `photos: n` expects public/ex/<id>/0 … n-1, each a .jpg
+  // photo or a .svg drawing from scripts/make-drawings.mjs.
   for (let i = 0; i < (c.photos ?? 0); i++) {
-    const rel = `ex/${id}/${i}.jpg`;
-    try { await fs.access(path.join(ROOT, 'public', rel)); } catch { throw new Error(`${id}: photo ${rel} is missing`); }
-    images.push(rel);
+    const found = [];
+    for (const ext of ['jpg', 'svg']) {
+      try { await fs.access(path.join(ROOT, 'public', `ex/${id}/${i}.${ext}`)); found.push(`ex/${id}/${i}.${ext}`); } catch { /* not this one */ }
+    }
+    if (found.length !== 1) throw new Error(`${id}: picture ${i} ${found.length ? 'is there as both .jpg and .svg' : 'is missing'}`);
+    images.push(found[0]);
   }
   for (let i = 0; i < src.images.length && i < 2; i++) {
     const rel = `ex/${id}/${i}.jpg`;

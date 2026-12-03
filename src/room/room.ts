@@ -45,6 +45,28 @@ export const STATIONS: { id: StationId; name: string; what: string }[] = [
   { id: 'mat', name: 'Floor mat', what: 'a bodyweight exercise' },
 ];
 
+// ---------- Zones: a real gym keeps its areas apart ----------
+
+/** An area of the gym, marked by a word painted on the floor. A new machine arrives beside the word for its
+ *  zone, if you've painted one; nothing already placed is ever moved. */
+export type Zone = 'legs' | 'push' | 'pull' | 'core' | 'cardio';
+export const ZONES: Record<Zone, { word: string; blurb: string }> = {
+  legs: { word: 'LEGS', blurb: 'New leg machines arrive beside it' },
+  push: { word: 'PUSH', blurb: 'New pressing machines arrive beside it' },
+  pull: { word: 'PULL', blurb: 'New pulling machines arrive beside it' },
+  core: { word: 'CORE', blurb: 'A new floor mat arrives beside it' },
+  cardio: { word: 'CARDIO', blurb: 'A new bike, treadmill or rower arrives beside it' },
+};
+
+/** Each machine's zone, by the movement it trains. The cable tower, dumbbells and kettlebells do a bit of
+ *  everything, so they have none and keep to the walls. */
+const STATION_ZONE: Partial<Record<StationId, Zone>> = {
+  rack: 'legs', platform: 'legs', legpress: 'legs', legext: 'legs', legcurl: 'legs', hip: 'legs', calf: 'legs', legs: 'legs',
+  bench: 'push', dbbench: 'push', press: 'push', pecdeck: 'push',
+  pulldown: 'pull', row: 'pull', pullup: 'pull',
+  mat: 'core',
+};
+
 /** Which station in the room an exercise belongs to, or null if none fits (benchmarks, odd custom gear).
  *  Custom exercises have made-up ids, so the name is read too. */
 export function stationFor(ex: Exercise): StationId | null {
@@ -206,9 +228,11 @@ export const nextRoom = (level: number) => ROOM_SIZES.find((r) => r.minLevel > l
 
 // ---------- The catalog ----------
 
-export type Mount = 'floor' | 'rug' | 'wall' | 'wear' | 'wallpaper' | 'flooring';
+/** Where a thing goes. On the floor there are three layers, each colliding only with itself: things that
+ *  stand (`floor`), rugs and floor pieces under them (`rug`), and words painted on top of either (`paint`). */
+export type Mount = 'floor' | 'rug' | 'paint' | 'wall' | 'wear' | 'wallpaper' | 'flooring';
 export type Slot = 'head' | 'face' | 'hands' | 'waist';
-export type Section = 'Plants' | 'Furniture' | 'Fun' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
+export type Section = 'Plants' | 'Furniture' | 'Zones' | 'Extras' | 'Fun' | 'Argentina' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
 
 export type Earn =
   | { station: StationId }
@@ -232,6 +256,7 @@ export interface ItemDef {
   earn?: Earn; // earned by training, never bought
   starter?: boolean; // in the room from day one
   season?: string; // seasonal decor: out only in its season (SEASONS), packed away in its spot the rest of the year
+  zone?: Zone; // a machine's area, or the area a painted word marks
   blurb?: string;
 }
 
@@ -315,8 +340,16 @@ const FOOTPRINT: Record<StationId, [number, number]> = {
 
 const station = ({ id, name }: { id: StationId; name: string }): ItemDef => {
   const [w, d] = FOOTPRINT[id];
-  return { id: `station-${id}`, name, mount: 'floor', section: 'Machines', w, d, price: 0, colors: PADS, earn: { station: id } };
+  return { id: `station-${id}`, name, mount: 'floor', section: 'Machines', w, d, price: 0, colors: PADS, earn: { station: id }, ...(STATION_ZONE[id] ? { zone: STATION_ZONE[id] } : {}) };
 };
+
+/** A floor piece: machines and furniture stand on it, as on a rug. */
+const piece = (id: string, name: string, w: number, d: number, price: number, colors: string[], blurb: string): ItemDef =>
+  ({ id, name, mount: 'rug', section: 'Zones', w, d, price, colors, blurb });
+const PAINT = ['#f3efe8', '#c3f73a', '#ffd166', '#ff8f7a'];
+/** A zone's word, painted on the floor, three tiles long. The id is `paint-` and the zone; never rename one. */
+const painted = (z: Zone): ItemDef =>
+  ({ id: `paint-${z}`, name: `Painted ${ZONES[z].word}`, mount: 'paint', section: 'Zones', w: 3, d: 1, price: 15, colors: PAINT, zone: z, blurb: ZONES[z].blurb });
 
 export const ITEMS: ItemDef[] = [
   // Bro lives here.
@@ -341,20 +374,41 @@ export const ITEMS: ItemDef[] = [
   // Furniture.
   { id: 'rug-round', name: 'Round rug', mount: 'rug', section: 'Furniture', w: 2, d: 2, price: 20, colors: ['#5d6b7d', '#f2b5a0', '#a8d5c2', '#c9b8f0', '#f6d98b'], starter: true },
   { id: 'rug-stripe', name: 'Striped rug', mount: 'rug', section: 'Furniture', w: 3, d: 2, price: 30, colors: ['#7cc6ff', '#ff9fb2', '#c3f73a', '#ffd166'] },
+  { id: 'rug-big', name: 'Big rug', mount: 'rug', section: 'Furniture', w: 4, d: 3, price: 40, colors: ['#5d6b7d', '#b4574a', '#5f8f7a', '#c9a45c'] },
   floor('beanbag', 'Beanbag', 'Furniture', 1, 1, 25, SOFT),
   floor('bench', 'Wooden bench', 'Furniture', 2, 1, 35, ['#c89263', '#e3b98a', '#8a5a3b']),
   floor('lamp', 'Floor lamp', 'Furniture', 1, 1, 30, ['#ffe2a8', '#ffb8c4', '#c9f0ff']),
-  floor('cooler', 'Water cooler', 'Furniture', 1, 1, 45, ['#7cc6ff', '#a8e6cf']),
   floor('fridge', 'Smoothie fridge', 'Furniture', 1, 1, 60, ['#f3efe8', '#ff9fb2', '#a8d5c2', '#3a3d44']),
 
   floor('lockers', 'Lockers', 'Furniture', 1, 1, 50, ['#3d6fd8', '#3a3d44', '#e5484d', '#8fb59a']),
+
+  // Zones: floor pieces that say what an area is for, and words painted on the floor.
+  // Grey first: the room starts on black rubber, and tiles the same colour wouldn't mark anything out.
+  piece('zone-rubber', 'Rubber tiles', 3, 3, 40, ['#565b63', '#303339', '#2f4f7d', '#7d3434'], 'Heavy tiles for the free weights'),
+  piece('zone-platform', 'Lifting platform', 3, 3, 60, ['#d8a774', '#b07a4c', '#e6c99c'], 'Boards down the middle and rubber either side, for a rack or a bar'),
+  piece('zone-turf', 'Turf lane', 2, 5, 55, ['#4f9f49', '#2f6e3a', '#3a3d44', '#b8453a'], 'For carries and sled pushes, with a line every metre'),
+  piece('zone-track', 'Cardio corner', 3, 3, 45, ['#c4553b', '#3d6fd8', '#3a3d44'], 'A bend of running track that fits a corner'),
+  ...(Object.keys(ZONES) as Zone[]).map(painted),
+
+  // Gym extras. Cardio machines are decor, not machines: they hold no medals, since cardio only counts
+  // through watch minutes. They belong to the cardio zone, so once CARDIO is painted they arrive beside it.
+  { ...floor('spin-bike', 'Spin bike', 'Extras', 1, 1, 50, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44']), zone: 'cardio' },
+  { ...floor('treadmill', 'Treadmill', 'Extras', 1, 2, 70, ['#3d6fd8', '#e5484d', '#c3f73a', '#9aa3ad']), zone: 'cardio' },
+  { ...floor('rower', 'Rowing machine', 'Extras', 1, 2, 60, ['#3a3d44', '#c89263', '#3d6fd8']), zone: 'cardio' },
+  floor('shakes', 'Shake station', 'Extras', 1, 1, 25, ['#3a3d44', '#e5484d', '#7cc6ff', '#c3f73a'], 'A tub of protein and a shaker or two'),
+  floor('cooler', 'Water cooler', 'Extras', 1, 1, 45, ['#7cc6ff', '#a8e6cf']),
+  floor('bag', 'Punching bag', 'Extras', 1, 1, 70, ['#e5484d', '#3a3d44', '#7cc6ff']),
 
   // Fun.
   floor('ball', 'Gym ball', 'Fun', 1, 1, 15, SOFT),
   floor('plyo', 'Plyo boxes', 'Fun', 1, 1, 30, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44']),
   floor('speaker', 'Speaker', 'Fun', 1, 1, 40, ['#3a3d44', '#f3efe8', '#ff8f7a']),
   floor('ropes', 'Battle ropes', 'Fun', 1, 2, 45, ['#3d6fd8', '#2a2c31', '#e5484d']),
-  floor('bag', 'Punching bag', 'Fun', 1, 1, 70, ['#e5484d', '#3a3d44', '#7cc6ff']),
+
+  // An Argentine corner. No club crests, logos or brand names, here or anywhere in the room.
+  floor('mate', 'Mate and thermos', 'Argentina', 1, 1, 35, ['#c8ccd2', '#2f8f4e', '#e5484d', '#3a3d44'], 'A mate with its bombilla, and hot water for the next round'),
+  { ...wall('flag', 'Argentine flag', 2, 1.5, 40, ['#74acdf']), section: 'Argentina' },
+  { ...wall('scarf', 'Football scarf', 2, 1.8, 25, ['#74acdf', '#e5484d', '#3d6fd8', '#2f8f4e', '#3a3d44']), section: 'Argentina', blurb: 'In plain colours, so it backs whoever you back' },
 
   // On the walls.
   { ...wall('window', 'Window', 2, 1.45, 40, ['#f3efe8', '#c89263', '#3a3d44']), starter: true },
@@ -622,10 +676,10 @@ export function owned(r: RoomData, e: Earned): Copy[] {
 export const has = (r: RoomData, e: Earned, id: string) =>
   e.owned.has(id) || !!ITEM.get(id)?.starter || r.purchases.some((p) => p.item === id);
 
-/** Owned but not in the room. */
+/** Owned but not in the room. Something only a newer build knows stays out of it. */
 export function stored(r: RoomData, e: Earned): Copy[] {
   const placed = new Set(r.placed.map((p) => p.uid));
-  return owned(r, e).filter((c) => !placed.has(c.uid) && ITEM.get(c.item)?.mount !== 'wear' && inSeason(c.item, e.season));
+  return owned(r, e).filter((c) => !placed.has(c.uid) && ITEM.has(c.item) && ITEM.get(c.item)?.mount !== 'wear' && inSeason(c.item, e.season));
 }
 
 // ---------- The floor plan ----------
@@ -651,8 +705,16 @@ export const footprint = (it: ItemDef, rot: number): [number, number] => (rot % 
  *  quarter turns, so its footprint stays on the grid. */
 export const turnStep = (it: ItemDef) => (it.mount === 'floor' && it.w === 1 && it.d === 1 ? 0.5 : 1);
 
-/** Whether a placement is inside the room and clear of everything else. Rugs only collide with rugs,
- *  so furniture can stand on them; wall items only with wall items on the same wall. */
+/** Whether two things on the floor share a tile. */
+const overlap = (a: Placed, b: Placed) => {
+  const [aw, ad] = footprint(def(a.item), a.rot);
+  const [bw, bd] = footprint(def(b.item), b.rot);
+  return a.x < b.x + bw && b.x < a.x + aw && a.z < b.z + bd && b.z < a.z + ad;
+};
+
+/** Whether a placement is inside the room and clear of everything else. On the floor each layer only
+ *  collides with itself, so furniture stands on rugs and words are painted under both; wall items only
+ *  collide with wall items on the same wall. */
 export function fits(p: Placed, all: Placed[], size: number): boolean {
   const it = def(p.item);
   if (it.mount === 'wall') {
@@ -665,20 +727,45 @@ export function fits(p: Placed, all: Placed[], size: number): boolean {
   }
   const [w, d] = footprint(it, p.rot);
   if (p.x < 0 || p.z < 0 || p.x + w > size || p.z + d > size) return false;
-  const rug = it.mount === 'rug';
-  return all.every((o) => {
-    const oi = def(o.item);
-    if (o.uid === p.uid || oi.mount === 'wall' || (oi.mount === 'rug') !== rug) return true;
-    const [ow, od] = footprint(oi, o.rot);
-    return p.x + w <= o.x || o.x + ow <= p.x || p.z + d <= o.z || o.z + od <= p.z;
-  });
+  return all.every((o) => o.uid === p.uid || def(o.item).mount !== it.mount || !overlap(p, o));
 }
 
-/** A free spot for something new. Machines line the walls, the way you'd fill a real gym, starting with
- *  the left one so the back wall stays free for pictures. Bro and rugs start in the middle, decor in the
- *  corner by the window. */
+/** The free spot nearest a painted word, never on it, preferring the side its letters point to, so the word
+ *  stays in front where you can read it. The machine faces the word. Nothing more than a few tiles away. */
+function besideWord(uid: string, item: string, word: Placed, all: Placed[], size: number): Placed | null {
+  const it = def(item);
+  const [ww, wd] = footprint(def(word.item), word.rot);
+  const cx = word.x + ww / 2, cz = word.z + wd / 2;
+  const a = (word.rot * Math.PI) / 2;
+  const up = [-Math.sin(a), -Math.cos(a)]; // the way the tops of the letters point
+  const words = all.filter((p) => def(p.item).mount === 'paint');
+  const facing = Math.round(word.rot) % 4;
+  const tries: { p: Placed; score: number }[] = [];
+  for (const rot of [facing, (facing + 1) % 4]) {
+    const [w, d] = footprint(it, rot);
+    for (let x = 0; x + w <= size; x++) for (let z = 0; z + d <= size; z++) {
+      const dx = x + w / 2 - cx, dz = z + d / 2 - cz;
+      const dist = Math.hypot(dx, dz);
+      if (dist > 4) continue;
+      tries.push({ p: { uid, item, color: 0, rot, x, z }, score: dist - 0.6 * (dx * up[0] + dz * up[1]) + (rot === facing ? 0 : 0.3) });
+    }
+  }
+  tries.sort((m, n) => m.score - n.score);
+  return tries.find(({ p }) => fits(p, all, size) && !words.some((w) => overlap(p, w)))?.p ?? null;
+}
+
+/** A free spot for something new. A machine goes beside the word for its zone, if you've painted one;
+ *  otherwise machines line the walls, the way you'd fill a real gym, starting with the left one so the back
+ *  wall stays free for pictures. Bro, rugs and painted words start in the middle, decor in the corner by
+ *  the window. */
 export function findSpot(uid: string, item: string, all: Placed[], size: number): Placed | null {
   const it = def(item);
+  if (it.zone && it.mount !== 'paint') {
+    for (const word of all.filter((p) => def(p.item).mount === 'paint' && def(p.item).zone === it.zone)) {
+      const spot = besideWord(uid, item, word, all, size);
+      if (spot) return spot;
+    }
+  }
   if (it.mount === 'wall') {
     // Pictures fill the back wall from its far end, since machines fill it from the corner.
     for (const w of [0, 3, 1, 2]) {
@@ -701,8 +788,8 @@ export function findSpot(uid: string, item: string, all: Placed[], size: number)
       tries.push({ uid, item, color: 0, rot: 2, x: i, z: size - d2 }); // front
     }
   }
-  // Bro and rugs start in the middle; decor starts in the corner by the window and spreads from there.
-  const middle = item === 'bro' || it.mount === 'rug' || along;
+  // Bro, rugs and words start in the middle; decor starts in the corner by the window and spreads from there.
+  const middle = item === 'bro' || it.mount === 'rug' || it.mount === 'paint' || along;
   const [cx, cz] = middle ? [(size - 1) / 2, (size - 1) / 2] : [size - 1, 0];
   const cells: [number, number][] = [];
   for (let x = 0; x < size; x++) for (let z = 0; z < size; z++) cells.push([x, z]);
@@ -715,7 +802,10 @@ export function findSpot(uid: string, item: string, all: Placed[], size: number)
  *  that no longer fits (a smaller room after a rules change) and drops what you no longer own. */
 export function syncRoom(r: RoomData, e: Earned): RoomData {
   const mine = new Set(owned(r, e).map((c) => c.uid));
-  let placed = r.placed.filter((p) => mine.has(p.uid));
+  // Something a newer build added, which this one doesn't know, stays exactly where it was put and takes no
+  // space here: this build can't tell how big it is or whether it's still yours.
+  const unknown = r.placed.filter((p) => !ITEM.has(p.item));
+  let placed = r.placed.filter((p) => ITEM.has(p.item) && mine.has(p.uid));
   // Seasonal decor out of its season is packed away: it keeps its spot in the saved room, but takes no space
   // and isn't drawn. When the season comes back it goes back there, or somewhere else if that's been taken.
   const away = placed.filter((p) => !inSeason(p.item, e.season));
@@ -733,9 +823,10 @@ export function syncRoom(r: RoomData, e: Earned): RoomData {
     if (spot) out.push({ ...spot, color: p.color, ...(p.off ? { off: true } : {}) });
   }
   placed = out;
-  // Bro first, in the middle, then machines along the walls and the torch in the corner, then the rest.
+  // Bro first, in the middle, then machines (beside their zone's word, or along the walls) and the torch in
+  // the corner, then the rest.
   // A seasonal gift first comes out in its season, so out of season it isn't marked as seen yet.
-  const fresh = owned(r, e).filter((c) => !seen.has(c.uid) && !placed.some((p) => p.uid === c.uid) && inSeason(c.item, e.season));
+  const fresh = owned(r, e).filter((c) => ITEM.has(c.item) && !seen.has(c.uid) && !placed.some((p) => p.uid === c.uid) && inSeason(c.item, e.season));
   const rankOf = (c: Copy) => (c.item === 'bro' ? 0 : def(c.item).section === 'Machines' || c.item === 'torch' ? 1 : def(c.item).mount === 'wall' ? 2 : 3);
   fresh.sort((a, b) => rankOf(a) - rankOf(b));
   // Posters wait in storage, except the newest: unlocking six at once shouldn't paper the walls.
@@ -746,9 +837,12 @@ export function syncRoom(r: RoomData, e: Earned): RoomData {
     const spot = findSpot(c.uid, c.item, placed, e.size);
     if (spot) placed = [...placed, spot];
   }
-  return { ...r, placed: [...placed, ...away], seen: [...seen] };
+  // In the order they were saved, new things last, so a room that hasn't changed saves nothing.
+  const at = new Map(r.placed.map((p, i) => [p.uid, i]));
+  const all = [...placed, ...away, ...unknown].sort((a, b) => (at.get(a.uid) ?? r.placed.length) - (at.get(b.uid) ?? r.placed.length));
+  return { ...r, placed: all, seen: [...seen] };
 }
 
-/** What's out in the room now: the saved room less seasonal decor outside its season. Placement checks
- *  (fits, findSpot) take this, so packed-away things never block a tile. */
-export const outNow = (placed: Placed[], e: Earned) => placed.filter((p) => inSeason(p.item, e.season));
+/** What's out in the room now: the saved room less seasonal decor outside its season, and less anything
+ *  only a newer build knows. Placement checks (fits, findSpot) take this, so neither ever blocks a tile. */
+export const outNow = (placed: Placed[], e: Earned) => placed.filter((p) => ITEM.has(p.item) && inSeason(p.item, e.season));

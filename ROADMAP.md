@@ -13,7 +13,7 @@ A step keeps its id for life, and ids are never reused. When a step merges, tick
 
 ## Where things stand
 
-*As of 3 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done but for U.5's pictures, and the gym had Christmas, day and night, switches and new posters. [Up next](#up-next) has the order. The public launch has no date and no target.
+*As of 3 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done, U.5's pictures included, and the gym had Christmas, day and night, switches, new posters, floor zones with painted words, cardio machines and an Argentine corner. [Up next](#up-next) has the order. The public launch has no date and no target.
 
 **Open checks, all for the owner:**
 - [ ] **On an iPhone,** log a workout afterwards and confirm "Add time" shows and opens the picker (step 1.1).
@@ -25,11 +25,8 @@ A step keeps its id for life, and ids are never reused. When a step merges, tick
 
 One step at a time, in this order. [Why this order](#why-this-order) explains it.
 
-1. **[R.8](#r8-floors-and-zones--m)** Floors and zones: legs, upper body, cardio
-2. **[R.9](#r9-more-to-buy-gym-extras-and-an-argentine-corner--m)** More to buy: gym extras and an Argentine corner
-3. **[U.5](#u5-pictures-for-the-five-exercises-without-one--s)** Pictures for the five exercises without one, once the pictures exist
-4. **R.4** The frame rate on an older phone, after R.6 and R.9 add the most to draw
-5. **[Phase 4](#phase-4-spanish),** Spanish
+1. **R.4** The frame rate on an older phone, now that R.6 and R.9 have added the most to draw
+2. **[Phase 4](#phase-4-spanish),** Spanish
 
 **These go ahead of the list when they're due:** [S.3](#s3-her-setup--s) on the day she's ready; A.7 once the account has run a week or two without trouble (it started on 23 November); and whatever the playtest (2.5) turns up.
 
@@ -47,7 +44,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **U.2** One name for trophies, and their 3D figures on Career · M
 - [x] **U.3** Less text on screen: an ⓘ for the details · M
 - [x] **U.4** Bro's gym in the tab bar · S
-- [ ] **U.5** Pictures for the five exercises without one · S
+- [x] **U.5** Pictures for the five exercises without one · S
 
 **Phase 1: Fix daily friction**
 - [ ] **1.1** Start time always visible on iOS · S · *live, needs an iPhone check*
@@ -102,8 +99,8 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **R.5** Christmas in the gym, and seasonal decor after it · M
 - [x] **R.6** Day and night, and lights you switch · M
 - [x] **R.7** Turn things at an angle · S
-- [ ] **R.8** Floors and zones · M
-- [ ] **R.9** More to buy: gym extras and an Argentine corner · M
+- [x] **R.8** Floors and zones · M
+- [x] **R.9** More to buy: gym extras and an Argentine corner · M
 - [x] **R.10** Funny Bro posters · S
 
 **Phase 6: Public launch** (last, no date and no target)
@@ -155,7 +152,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 10. **Then effort against reward,** at the owner's request: small steps felt at once go first, and a step that makes others easier goes before them. U.1 and R.7 are small. U.4 puts the gym one tap away for every gym step after it. R.6 builds the glow and the on-off switch that R.5's tree and lights reuse.
 11. **Christmas has a date.** It has to ship by mid-December or wait a year, so if anything before it drags, it moves up.
 12. **The text pass before Spanish.** U.3 rewrites text across the app, and U.2's renaming goes in the same pass, so Spanish translates the final words, and fewer of them.
-13. **Then more to see:** the figures, posters, floors and things to buy. U.5 waits for its pictures, and R.4's frame-rate check comes after the steps that add the most to draw. Spanish follows, unless she needs it sooner (S.4).
+13. **Then more to see:** the figures, posters, floors and things to buy. U.5 waited for its pictures, which became drawings, and R.4's frame-rate check comes after the steps that add the most to draw. Spanish follows, unless she needs it sooner (S.4).
 14. **Leaderboards and the name wait.** Leaderboards need friends on the app (S.6) and a server feature. The name only matters before strangers see the app (Phase 6).
 
 ## Working rules
@@ -296,6 +293,8 @@ The owner picks from screenshots. If six don't fit, the owner's choice is a menu
 **Where they could come from:**
 - the owner's photos of the two machines;
 - simple drawings in the app's style for the three movements.
+
+**Shipped, December 2026.** All five are drawings, the machines too, so they look alike and nothing waits on a photo. `scripts/make-drawings.mjs` draws them as SVG from code, with no dependencies, the way the app icon is drawn: one faceless figure, side on, at the start and the end of the movement, in the app's dark greys and Bro's cast iron, with a lime arrow for the way it moves. The machines are generic, with no brand. The importer now takes a `.svg` as well as a `.jpg`, and a test checks that every exercise in the catalog has a picture. If the owner takes photos of the two machines, they can replace the drawings: same ids, `.jpg` in place of `.svg`.
 
 ---
 
@@ -488,6 +487,8 @@ Make the floor say what each area is for, as a real gym does:
 
 **To decide in the step:** whether training should also place each new machine in its zone (legs, push, pull), as `findSpot()` places it today, or leave arranging to you.
 
+**Shipped, December 2026.** A new Zones and markings section of the shop sells four floor pieces, 3×3 unless noted: rubber tiles (grey by default, so they stand out on the black floor), a lifting platform with boards down the middle and rubber either side, a 2×5 turf lane with a line every metre, and a cardio corner, a bend of running track that fits a corner of the room. They're ★40–60, and a big 4×3 rug joined Furniture. Five words can be painted on the floor for ★15 each: LEGS, PUSH, PULL, CORE and CARDIO, in block capitals, a little worn. The floor now has three layers, each colliding only with itself: things that stand, rugs and floor pieces under them, and paint on top of either, so a word can go on bare floor or on the turf, under a machine. **Decided:** a new machine goes beside the word for its zone if you've painted one, facing it, on the side the letters point to, and otherwise along the walls as before. Nothing already placed ever moves. Each machine's zone follows the movement it trains (`STATION_ZONE` in `room.ts`); the cable tower, dumbbells and kettlebells do a bit of everything, so they have none. CARDIO is for R.9's bike, treadmill and rower. The room also now keeps anything only a newer build knows exactly where it is, taking no space, so from now on a phone that hasn't updated can't move a newer build's things about. (A phone still on a build from before R.8 treats an item it doesn't know as Bro, as before.)
+
 ### R.9 More to buy: gym extras and an Argentine corner · M
 
 **Gym extras:** a spin bike, a treadmill, a rower, a protein shaker and tub, a water cooler, a punching bag. They're decor you buy, not machines. They hold no medals, because cardio only counts through watch minutes.
@@ -495,6 +496,8 @@ Make the floor say what each area is for, as a real gym does:
 **An Argentine corner:** a mate with its bombilla, a thermos, a flag, and a football scarf in plain colours.
 
 **Rules:** no club crests, logos or brand names, here or anywhere in the room. Prices come from R.2's bands until the owner settles them.
+
+**Shipped, December 2026.** A Gym extras section sells a spin bike (★50), a treadmill (★70), a rowing machine (★60) and a shake station (★25), a cart with a tub of protein and two shakers, unlabelled. The water cooler and punching bag were already for sale and moved into it. The three cardio machines are decor: no medals, and they belong to the cardio zone, so once CARDIO is painted they arrive beside it. An Argentine corner sells a mate and thermos on a little stool (★35), the flag with the Sun of May (★40) and a football scarf in plain colours that says VAMOS BRO (★25).
 
 ### R.10 Funny Bro posters · S
 
@@ -616,20 +619,20 @@ Each request in the owner's words, shortened, and the step that answers it.
 | que la app funcione para ella: cada cálculo de salud y medidas según el sexo | S.1 ✓ |
 | más ejercicios de glúteos y los más usados por mujeres | S.2 ✓ |
 | ella es la próxima usuaria, antes del español y del lanzamiento | Phase A, S.3–S.5 |
-| review all the docs so they match the app as it is now; remove old sections, keep what matters for development and decisions | D.1 |
-| put the week torch at an angle in the 3D gym | R.7 |
-| show the new 3D trophies in the app's trophies section; one name for achievements, trophies and awards | U.2 |
-| bigger rugs, floor options, ways to set legs apart from upper body, like a real gym | R.8 |
-| lamps and signs with lights you can toggle | R.6 |
-| seasonal decor, like Christmas | R.5 |
-| Argentine decor, like a mate | R.9 |
-| day or night, depending on when you open the app | R.6 |
-| decor like bicycles, treadmills, protein shakes | R.9 |
-| funny posters of Bro with a six-pack or lifting a ton | R.10 |
-| less text: long explanations and disclaimers behind an "i" (routine check, strength goal, Body) | U.3 |
-| a toggle to show or hide the muscles worked on a workout page | U.1 |
-| the 3D gym as its own icon in the navigation | U.4 |
-| pictures for exercises that don't have one | U.5 |
+| review all the docs so they match the app as it is now; remove old sections, keep what matters for development and decisions | D.1 ✓ |
+| put the week torch at an angle in the 3D gym | R.7 ✓ |
+| show the new 3D trophies in the app's trophies section; one name for achievements, trophies and awards | U.2 ✓ |
+| bigger rugs, floor options, ways to set legs apart from upper body, like a real gym | R.8 ✓ |
+| lamps and signs with lights you can toggle | R.6 ✓ |
+| seasonal decor, like Christmas | R.5 ✓ |
+| Argentine decor, like a mate | R.9 ✓ |
+| day or night, depending on when you open the app | R.6 ✓ |
+| decor like bicycles, treadmills, protein shakes | R.9 ✓ |
+| funny posters of Bro with a six-pack or lifting a ton | R.10 ✓ |
+| less text: long explanations and disclaimers behind an "i" (routine check, strength goal, Body) | U.3 ✓ |
+| a toggle to show or hide the muscles worked on a workout page | U.1 ✓ |
+| the 3D gym as its own icon in the navigation | U.4 ✓ |
+| pictures for exercises that don't have one | U.5 ✓ |
 | leaderboards with friends, optional: absolute, and relative by sex, height and weight | B.1 |
 | cool names for the app, keeping Bro as the mascot | B.2 |
 | keep track of all this and future requests, and decide the order | [How requests are tracked](#bro-roadmap), [Up next](#up-next) |

@@ -37,8 +37,8 @@ export function picture(build: () => THREE.Object3D): string {
   const obj = build();
   scene.add(obj);
   const sphere = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
-  // Bro is seen nearly face on; everything else from a little to the right and above.
-  const dir = (obj.userData.parts ? new THREE.Vector3(0.3, 0.32, 1) : new THREE.Vector3(0.75, 0.55, 1)).normalize();
+  // Bro is seen nearly face on, flat things from well above, everything else from a little to the right and above.
+  const dir = (obj.userData.parts ? new THREE.Vector3(0.3, 0.32, 1) : obj.userData.flat ? new THREE.Vector3(0.35, 1.5, 1) : new THREE.Vector3(0.75, 0.55, 1)).normalize();
   const dist = (sphere.radius / Math.sin(THREE.MathUtils.degToRad(12))) * 1.02;
   cam.position.copy(sphere.center).addScaledVector(dir, dist);
   cam.lookAt(sphere.center);

@@ -27,7 +27,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { e1rm } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, type Placed, type RoomData } from '../room/room';
+import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -1008,6 +1008,11 @@ describe('exercise search', () => {
     const r = searchExercises(BUILTIN, 'bench press').map((e) => e.name);
     expect(r.indexOf('Barbell Bench Press')).toBeLessThan(r.indexOf('Chest Press Machine'));
     expect(r[0]).toMatch(/Bench Press/);
+  });
+
+  it('has a picture of every exercise', () => {
+    expect(BUILTIN.filter((e) => !e.images.length).map((e) => e.id)).toEqual([]);
+    expect(BUILTIN.filter((e) => e.images.some((src) => !/^ex\/[^/]+\/\d\.(jpg|svg)$/.test(src))).map((e) => e.id)).toEqual([]);
   });
 });
 
@@ -2054,7 +2059,7 @@ describe('lift goal', () => {
 
   it('has its exercises in the catalog', () => {
     const exMap = exerciseMap(emptyData());
-    expect(exMap.get('Front_Carry')).toMatchObject({ hold: true, pattern: 'carry', group: 'Core', images: [] });
+    expect(exMap.get('Front_Carry')).toMatchObject({ hold: true, pattern: 'carry', group: 'Core', images: ['ex/Front_Carry/0.svg', 'ex/Front_Carry/1.svg'] });
     expect(exMap.get('Front_Carry')!.loadFactor).toBeUndefined(); // one load, logged as the total
     expect(exMap.get('Goblet_Squat')).toMatchObject({ pattern: 'squat', group: 'Legs', primaryMuscles: ['Quadriceps', 'Glutes'] });
     expect(exMap.get('Goblet_Squat')!.loadFactor).toBeUndefined();
@@ -2062,7 +2067,7 @@ describe('lift goal', () => {
     expect(exMap.get('Goblet_Carry')!.loadFactor).toBeUndefined(); // one dumbbell, logged as itself
     expect(searchExercises(allExercises(emptyData()), 'mancuerna al pecho')[0].id).toBe('Goblet_Carry');
     expect(searchExercises(allExercises(emptyData()), 'goblet carry')[0].id).toBe('Goblet_Carry');
-    expect(exMap.get('Kettlebell_Deadlift')).toMatchObject({ pattern: 'hinge', group: 'Legs', equipment: 'Kettlebell', primaryMuscles: ['Glutes', 'Hamstrings'], images: [] });
+    expect(exMap.get('Kettlebell_Deadlift')).toMatchObject({ pattern: 'hinge', group: 'Legs', equipment: 'Kettlebell', primaryMuscles: ['Glutes', 'Hamstrings'], images: ['ex/Kettlebell_Deadlift/0.svg', 'ex/Kettlebell_Deadlift/1.svg'] });
     expect(exMap.get('Kettlebell_Deadlift')!.loadFactor).toBeUndefined(); // one kettlebell, logged as itself
     for (const q of ['kettlebell deadlift', 'single kettlebell deadlift', 'peso muerto con kettlebell', 'peso muerto con pesa rusa']) {
       expect(searchExercises(allExercises(emptyData()), q)[0].id).toBe('Kettlebell_Deadlift');
@@ -2147,7 +2152,7 @@ describe('glutes and lower body', () => {
     expect(exMap.get('Plie_Dumbbell_Squat')!.loadFactor).toBeUndefined(); // one dumbbell held between the legs
     expect(exMap.get('Sumo_Deadlift')).toMatchObject({ barKg: 20, pattern: 'hinge' });
     expect(exMap.get('Butt_Lift_Bridge')).toMatchObject({ bwFactor: 0.4, pattern: 'hinge' });
-    expect(exMap.get('Hip_Thrust_Machine')).toMatchObject({ pattern: 'hinge', images: [] });
+    expect(exMap.get('Hip_Thrust_Machine')).toMatchObject({ pattern: 'hinge', images: ['ex/Hip_Thrust_Machine/0.svg', 'ex/Hip_Thrust_Machine/1.svg'] });
     expect(exMap.get('Knee_Push-Up')).toMatchObject({ bwFactor: 0.49, pattern: 'h-push' }); // Ebben et al. 2011
     expect(exMap.get('Incline_Push-Up')).toMatchObject({ bwFactor: 0.45, pattern: 'h-push' });
   });
@@ -2395,6 +2400,72 @@ describe("Bro's gym (prototype)", () => {
     for (let i = 0; i < 4; i++) add(d, `2026-01-0${i + 1}`, [ex('Wide-Grip_Lat_Pulldown', 40 + i * 5, 10), ex('Face_Pull', 15, 10)]);
     return d;
   };
+
+  it('lays floor pieces, paint and machines in layers that only collide with themselves', () => {
+    const tiles: Placed = { uid: 'r', item: 'zone-rubber', color: 0, rot: 0, x: 0, z: 0 };
+    const word: Placed = { uid: 'w', item: 'paint-legs', color: 0, rot: 0, x: 0, z: 1 };
+    const rack: Placed = { uid: 'k', item: 'station-rack', color: 0, rot: 0, x: 0, z: 0 };
+    expect(fits(word, [tiles, rack], 10)).toBe(true); // painted on the tiles, under the rack
+    expect(fits(rack, [tiles, word], 10)).toBe(true);
+    expect(fits({ ...word, uid: 'w2', x: 2 }, [word], 10)).toBe(false);
+    expect(fits({ ...word, uid: 'w2', z: 2 }, [word], 10)).toBe(true);
+    expect(fits({ ...tiles, uid: 'r2', x: 2 }, [tiles], 10)).toBe(false);
+    expect(fits({ ...word, rot: 1, x: 9, z: 7 }, [], 10)).toBe(true); // turned, a word is a tile wide
+    // Every zone has its word in the shop, and every machine's zone has one.
+    for (const z of Object.keys(ZONES)) expect(def(`paint-${z}`)).toMatchObject({ mount: 'paint', zone: z, section: 'Zones' });
+    for (const i of ITEMS.filter((x) => x.zone)) expect(ZONES[i.zone!]).toBeDefined();
+    expect(def('station-legpress').zone).toBe('legs');
+    expect(def('station-cable').zone).toBeUndefined();
+  });
+
+  it('brings a new machine in beside the word for its zone, facing it, and never moves what is placed', () => {
+    const d = latDays(); // earns the lat pulldown, a pull machine
+    const e = earnedFrom(game(d), exerciseMap(d));
+    const withWord = (word: Placed) => syncRoom({ ...emptyRoom(), purchases: [{ id: word.uid, item: word.item, price: 15 }], placed: [word], seen: [word.uid] }, e);
+    // With no word, machines line the walls.
+    expect(syncRoom(emptyRoom(), e).placed.find((p) => p.item === 'station-pulldown')).toMatchObject({ x: 0, rot: 1 });
+    // A PULL word reading from the front: the machine stands behind it, over the letters, and faces it.
+    const pull: Placed = { uid: 'w', item: 'paint-pull', color: 0, rot: 0, x: 1, z: 7 };
+    let r = withWord(pull);
+    let m = r.placed.find((p) => p.item === 'station-pulldown')!;
+    expect(m.rot).toBe(0);
+    expect(m.z + 2).toBeLessThanOrEqual(pull.z);
+    expect(m.x).toBeGreaterThanOrEqual(pull.x);
+    expect(m.x).toBeLessThan(pull.x + 3);
+    expect(r.placed.find((p) => p.uid === 'w')).toEqual(pull);
+    // Turned a quarter, the letters point left, so the machine stands to its left, turned the same way.
+    const turned: Placed = { ...pull, rot: 1, x: 6, z: 2 };
+    r = withWord(turned);
+    m = r.placed.find((p) => p.item === 'station-pulldown')!;
+    expect(m.rot).toBe(1);
+    expect(m.x + 2).toBeLessThanOrEqual(turned.x);
+    // A word for another zone changes nothing.
+    r = withWord({ ...pull, item: 'paint-legs' });
+    expect(r.placed.find((p) => p.item === 'station-pulldown')).toMatchObject({ x: 0, rot: 1 });
+    // Bought cardio machines go to CARDIO the same way, and without it to the corner by the window, as decor does.
+    const cardio: Placed = { uid: 'c', item: 'paint-cardio', color: 0, rot: 0, x: 2, z: 6 };
+    const tread = findSpot('t', 'treadmill', [cardio], 10)!;
+    expect(tread.z + 2).toBeLessThanOrEqual(cardio.z);
+    expect([tread.x >= 2, tread.x <= 4]).toEqual([true, true]);
+    expect(findSpot('t', 'treadmill', [], 10)).toMatchObject({ x: 9, z: 0 });
+    expect(def('treadmill').earn).toBeUndefined(); // decor you buy: no medals for cardio
+  });
+
+  it('keeps something only a newer build knows exactly where it is, taking no space', () => {
+    const d = latDays();
+    const e = earnedFrom(game(d), exerciseMap(d));
+    const bought: Placed = { uid: 'g', item: 'zone-sauna', color: 1, rot: 0, x: 0, z: 0 };
+    const earnedLater: Placed = { uid: 'station-sled', item: 'station-sled', color: 0, rot: 2, x: 0, z: 1 };
+    const r = syncRoom({ ...emptyRoom(), purchases: [{ id: 'g', item: 'zone-sauna', price: 30 }], placed: [bought, earnedLater], seen: ['g', 'station-sled'] }, e);
+    expect(r.placed.find((p) => p.uid === 'g')).toEqual(bought);
+    expect(r.placed.find((p) => p.uid === 'station-sled')).toEqual(earnedLater);
+    expect(outNow(r.placed, e).some((p) => p.uid === 'g' || p.uid === 'station-sled')).toBe(false);
+    expect(stored(r, e).some((c) => c.uid === 'g')).toBe(false);
+    // Its tiles are free here: the pulldown takes the first spot on the left wall.
+    expect(r.placed.find((p) => p.item === 'station-pulldown')).toMatchObject({ x: 0, z: 0 });
+    // Synced again, nothing changes, so nothing is saved.
+    expect(sameRoom(syncRoom(r, e), r)).toBe(true);
+  });
 
   it('turns one-tile things by eighths and everything else by quarters', () => {
     expect(turnStep(def('torch'))).toBe(0.5);

@@ -282,7 +282,15 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     kick(60);
   }
 
-  // The lime outline under whatever you've picked up, on the floor or on its wall.
+  /** Rugs, floor pieces and paint: things that lie on the floor rather than stand on it. */
+  function isFlat(uid: string) {
+    const p = view?.placed.find((x) => x.uid === uid);
+    const m = p && def(p.item).mount;
+    return m === 'rug' || m === 'paint';
+  }
+
+  // The lime outline under whatever you've picked up, on the floor or on its wall. Something flat covers its
+  // own outline, so its outline floats just over it.
   function updateOutline() {
     const v = view;
     const p = v?.editing && v.selected ? v.placed.find((x) => x.uid === v.selected) : undefined;
@@ -315,7 +323,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       outline.rotation.set(0, ry, 0);
       outline.visible = wallShown[p.wall ?? 0];
     } else {
-      outline.position.set(p.x + w / 2 - h, 0.02, p.z + d / 2 - h);
+      outline.position.set(p.x + w / 2 - h, isFlat(p.uid) ? 0.13 : 0.02, p.z + d / 2 - h);
       outline.rotation.set(-Math.PI / 2, 0, 0);
       outline.visible = true;
     }
@@ -339,33 +347,30 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   }
 
   /** What's under a finger: first whatever it actually touches, then whatever's outline it's inside (so a
-   *  tap between a machine's posts still finds the machine), and a rug only when nothing stands over it. */
+   *  tap between a machine's posts still finds the machine), and something flat (paint over a rug) only when
+   *  nothing stands over it. */
   function pick(cx: number, cy: number): string | null {
     setRay(cx, cy);
-    const isRug = (uid: string) => {
-      const p = view?.placed.find((x) => x.uid === uid);
-      return !!p && def(p.item).mount === 'rug';
-    };
     const roots = [...items.values()].map((e) => e.obj).filter(shown);
-    let rug: string | null = null;
+    let low: string | null = null;
     for (const h of ray.intersectObjects(roots, true)) {
       if (!shown(h.object)) continue;
       let uid: string | null = null;
       for (let o: THREE.Object3D | null = h.object; o && !uid; o = o.parent) uid = (o.userData.uid as string) ?? null;
       if (!uid) continue;
-      if (!isRug(uid)) return uid;
-      rug ??= uid;
+      if (!isFlat(uid)) return uid;
+      low ??= uid;
     }
     let best: { uid: string; d: number } | null = null;
     const box = new THREE.Box3();
     const hit = new THREE.Vector3();
     for (const [uid, { obj }] of items) {
-      if (!shown(obj) || isRug(uid)) continue;
+      if (!shown(obj) || isFlat(uid)) continue;
       if (!ray.ray.intersectBox(box.setFromObject(obj), hit)) continue;
       const d = hit.distanceTo(ray.ray.origin);
       if (!best || d < best.d) best = { uid, d };
     }
-    return best?.uid ?? rug;
+    return best?.uid ?? low;
   }
 
   const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

@@ -20,8 +20,10 @@ import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
 const trophies = (n: number) => `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
-const SHOP: Section[] = ['Plants', 'Furniture', 'Fun', 'Walls', 'Posters', 'Room', 'Wardrobe'];
-const SECTION_TITLES: Partial<Record<Section, string>> = { Room: 'Walls and floors', Walls: 'On the walls', Posters: 'Bro posters', Wardrobe: 'Bro’s wardrobe', Christmas: 'Christmas' };
+const SHOP: Section[] = ['Plants', 'Furniture', 'Zones', 'Extras', 'Fun', 'Argentina', 'Walls', 'Posters', 'Room', 'Wardrobe'];
+const SECTION_TITLES: Partial<Record<Section, string>> = {
+  Zones: 'Zones and markings', Extras: 'Gym extras', Argentina: 'An Argentine corner', Room: 'Walls and floors', Walls: 'On the walls', Posters: 'Bro posters', Wardrobe: 'Bro’s wardrobe', Christmas: 'Christmas',
+};
 const ROOM_LINES = ['Best gym in town. And it’s ours.', 'Nice place. The plants were a good call.', 'I’d train here every week. Oh wait, we do.'];
 const WEAR_SLOTS: Slot[] = ['head', 'face', 'hands', 'waist'];
 
@@ -478,7 +480,7 @@ function InfoCard({ uid, earned, line, onLook, onSwitch, onClose }: {
   if (!p) return null;
   const it = def(p.item);
   let title: ReactNode = it.name;
-  let body: ReactNode = <span className="dim">Tap Decorate to move it.</span>;
+  let body: ReactNode = <span className="dim">{it.blurb ? `${it.blurb}. ` : ''}Tap Decorate to move it.</span>;
   let link: [string, string] | null = null;
   if (p.item === 'bro') {
     title = 'Bro';

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Rarity } from '../lib/trophies';
-import { CABINET_SLOTS, POSTERS, RARITY_COLORS, type CabinetShelf, type DayTime, type StationId, type StationLook, type TrophyShape } from './room';
+import { CABINET_SLOTS, ITEM, POSTERS, RARITY_COLORS, ZONES, type CabinetShelf, type DayTime, type StationId, type StationLook, type TrophyShape, type Zone } from './room';
 
 // ---------- Kit ----------
 
@@ -643,6 +643,198 @@ function stripeRug(c: string): THREE.Group {
   return g;
 }
 
+// ---------- Zones: floor pieces and painted words ----------
+
+/** Canvas pixels a metre on a floor piece, as on the floors. */
+const PX = 128;
+const BLOCK = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
+
+/** A floor piece: a thin slab, its top drawn on a canvas `w` × `d` tiles. The canvas's top edge is the
+ *  piece's back. Flat, so it casts no shadow, and thin, so whatever stands on it looks planted. */
+function floorPiece(w: number, d: number, edge: string, draw: (x: CanvasRenderingContext2D, W: number, H: number) => void, t = 0.028): THREE.Group {
+  const W = w * PX, H = d * PX;
+  const tex = canvasTex(W, H, (x) => draw(x, W, H));
+  const top = at(new THREE.Mesh(new THREE.PlaneGeometry(w - 0.04, d - 0.04), mat('#ffffff', { map: tex, rough: 0.85 })), 0, t + 0.001, 0, -Math.PI / 2);
+  top.receiveShadow = true;
+  const g = group(at(box(w - 0.02, t, d - 0.02, edge, 0.012, { rough: 0.9 }), 0, t / 2, 0), top);
+  g.traverse((o) => (o.castShadow = false));
+  return g;
+}
+
+/** Rubber speckle: `n` flecks a square metre, a shade either side of the base, and a few lighter ones. */
+function speckle(x: CanvasRenderingContext2D, W: number, H: number, c: string, seed: number, n = 700, accent?: string) {
+  const rnd = seeded(seed);
+  const tones = [shade(c, 0.05), shade(c, -0.05), shade(c, 0.2)];
+  for (let i = 0, k = Math.round((n * W * H) / (PX * PX)); i < k; i++) {
+    const r = rnd();
+    x.fillStyle = r < 0.45 ? tones[0] : r < 0.92 ? tones[1] : r < 0.99 || !accent ? tones[2] : accent;
+    x.fillRect(rnd() * W, rnd() * H, 1.6, 1.6);
+  }
+}
+
+/** Heavy rubber tiles half a metre square, flecked like the gym floor. */
+function rubberTiles(c: string): THREE.Group {
+  return floorPiece(3, 3, shade(c, -0.08), (x, W, H) => {
+    x.fillStyle = c;
+    x.fillRect(0, 0, W, H);
+    speckle(x, W, H, c, 41, 700, '#c3f73a');
+    x.fillStyle = shade(c, -0.1);
+    for (let i = 1; i < 6; i++) {
+      x.fillRect((i * PX) / 2 - 1, 0, 2, H);
+      x.fillRect(0, (i * PX) / 2 - 1, W, 2);
+    }
+  });
+}
+
+/** An Olympic lifting platform: boards down the middle where you stand, rubber either side where the
+ *  plates land, and a steel edge round it all. The colour is the wood. */
+function liftingPlatform(c: string): THREE.Group {
+  return floorPiece(3, 3, '#5d636c', (x, W, H) => {
+    x.fillStyle = '#2b2e33';
+    x.fillRect(0, 0, W, H);
+    speckle(x, W, H, '#2b2e33', 43);
+    const rnd = seeded(44);
+    const x0 = W * 0.3, x1 = W * 0.7, planks = 5, pw = (x1 - x0) / planks;
+    for (let i = 0; i < planks; i++) {
+      x.fillStyle = shade(c, (rnd() - 0.5) * 0.07);
+      x.fillRect(x0 + i * pw, 0, pw, H);
+      x.fillStyle = 'rgba(90,50,20,0.16)';
+      for (let k = 0; k < 5; k++) x.fillRect(x0 + i * pw + 4 + rnd() * (pw - 8), 0, 1.2, H);
+      x.fillStyle = 'rgba(60,30,10,0.45)';
+      x.fillRect(x0 + i * pw, 0, 1.5, H);
+    }
+    x.fillStyle = 'rgba(0,0,0,0.35)';
+    x.fillRect(x0 - 2, 0, 3, H);
+    x.fillRect(x1 - 1, 0, 3, H);
+    x.strokeStyle = '#9aa1aa';
+    x.lineWidth = 7;
+    x.strokeRect(3.5, 3.5, W - 7, H - 7);
+  });
+}
+
+/** Sled turf, mown a metre at a time, with white lines down the sides and across every metre, numbered
+ *  from the front. */
+function turfLane(c: string): THREE.Group {
+  return floorPiece(2, 5, shade(c, -0.12), (x, W, H) => {
+    const rnd = seeded(47);
+    for (let i = 0; i < H / PX; i++) {
+      x.fillStyle = i % 2 ? shade(c, 0.04) : c;
+      x.fillRect(0, i * PX, W, PX);
+    }
+    for (let i = 0; i < (W * H) / 30; i++) {
+      x.fillStyle = rnd() < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(0,30,0,0.12)';
+      x.fillRect(rnd() * W, rnd() * H, 1.2, 3);
+    }
+    x.fillStyle = 'rgba(255,255,255,0.9)';
+    x.fillRect(12, 0, 5, H);
+    x.fillRect(W - 17, 0, 5, H);
+    x.font = `900 24px ${BLOCK}`;
+    x.textAlign = 'left';
+    x.textBaseline = 'bottom';
+    for (let m = 1; m < H / PX; m++) {
+      const y = H - m * PX;
+      x.fillRect(12, y - 2, W - 24, 4);
+      x.fillText(String(m), 26, y - 6);
+    }
+  });
+}
+
+/** A bend of running track: four lanes round the front right corner, which holds a little infield. Turned
+ *  to suit, it fills a corner of the room. */
+function trackCorner(c: string): THREE.Group {
+  return floorPiece(3, 3, shade(c, -0.15), (x, W, H) => {
+    x.fillStyle = c;
+    x.fillRect(0, 0, W, H);
+    speckle(x, W, H, c, 53, 500);
+    const r0 = 1.15 * PX, lane = 0.42 * PX, lanes = 4;
+    x.fillStyle = '#4f9f49';
+    x.beginPath();
+    x.moveTo(W, H);
+    x.arc(W, H, r0 - 4, Math.PI, 1.5 * Math.PI);
+    x.closePath();
+    x.fill();
+    x.strokeStyle = 'rgba(255,255,255,0.92)';
+    x.lineWidth = 4;
+    for (let i = 0; i <= lanes; i++) {
+      x.beginPath();
+      x.arc(W, H, r0 + i * lane, Math.PI, 1.5 * Math.PI);
+      x.stroke();
+    }
+    // Lane numbers where the lanes leave the piece, at the front and the right.
+    x.fillStyle = 'rgba(255,255,255,0.92)';
+    x.font = `900 26px ${BLOCK}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    for (let i = 0; i < lanes; i++) {
+      const r = r0 + (i + 0.5) * lane;
+      x.fillText(String(i + 1), W - r, H - 22);
+      x.save();
+      x.translate(W - 22, H - r);
+      x.rotate(-Math.PI / 2);
+      x.fillText(String(i + 1), 0, 0);
+      x.restore();
+    }
+  });
+}
+
+/** A big rug with a border, a fringe at each end and rows of diamonds. */
+function bigRug(c: string): THREE.Group {
+  return floorPiece(4, 3, shade(c, -0.12), (x, W, H) => {
+    x.fillStyle = shade(c, -0.12);
+    x.fillRect(0, 0, W, H);
+    x.fillStyle = c;
+    x.fillRect(28, 22, W - 56, H - 44);
+    x.strokeStyle = shade(c, 0.28);
+    x.lineWidth = 5;
+    x.strokeRect(40, 34, W - 80, H - 68);
+    x.fillStyle = shade(c, 0.14);
+    for (let i = 0; i < 7; i++) for (let j = 0; j < 4; j++) {
+      const cx = 92 + i * ((W - 184) / 6), cy = 90 + j * ((H - 180) / 3), s = 20;
+      x.beginPath();
+      x.moveTo(cx, cy - s);
+      x.lineTo(cx + s, cy);
+      x.lineTo(cx, cy + s);
+      x.lineTo(cx - s, cy);
+      x.closePath();
+      x.fill();
+    }
+    // The fringe at the two short ends.
+    x.fillStyle = shade(c, 0.32);
+    for (let y = 26; y < H - 26; y += 7) {
+      x.fillRect(0, y, 22, 2.5);
+      x.fillRect(W - 22, y, 22, 2.5);
+    }
+  }, 0.02);
+}
+
+/** A zone's word painted on the floor in block capitals, a little worn where feet and plates have been.
+ *  It sits just above any floor piece, under whatever stands on it. The colour is the paint. */
+function paintedWord(word: string, c: string): THREE.Group {
+  const W = 768, H = 256;
+  const tex = canvasTex(W, H, (x) => {
+    x.fillStyle = '#ffffff';
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.font = `900 180px ${BLOCK}`;
+    const size = Math.min(180, (180 * W * 0.84) / x.measureText(word).width);
+    x.font = `900 ${size}px ${BLOCK}`;
+    x.fillText(word, W / 2, H / 2 + 6);
+    x.fillRect(W * 0.08, 14, W * 0.84, 10);
+    x.fillRect(W * 0.08, H - 24, W * 0.84, 10);
+    // Scuffs, where the paint has worn through.
+    const rnd = seeded(word.charCodeAt(0) * 7 + word.length);
+    x.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 1400; i++) {
+      x.globalAlpha = 0.25 + rnd() * 0.75;
+      x.fillRect(rnd() * W, rnd() * H, 1 + rnd() * 4, 1 + rnd() * 2);
+    }
+  });
+  const m = new THREE.MeshStandardMaterial({ map: tex, color: c, transparent: true, depthWrite: false, roughness: 0.6 });
+  const paint = at(new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.97), m), 0, 0.034, 0, -Math.PI / 2);
+  paint.receiveShadow = true;
+  return group(paint);
+}
+
 function beanbag(c: string): THREE.Group {
   const seat = at(ball(0.42, c, { rough: 0.9 }, 28), 0, 0.27, 0.05);
   seat.scale.set(1, 0.62, 1);
@@ -798,6 +990,179 @@ function battleRopes(c: string): THREE.Group {
     const end = pts[pts.length - 1];
     g.add(at(cyl(0.048, 0.048, 0.2, GRIP), end[0], end[1], end[2] + 0.06, Math.PI / 2));
   }
+  return g;
+}
+
+// ---------- Gym extras ----------
+
+/** A spin bike: a heavy flywheel up front, the saddle and bars up high. The colour is the frame. */
+function spinBike(c: string): THREE.Group {
+  return group(
+    at(box(0.5, 0.05, 0.08, FRAME), 0, 0.025, -0.34),
+    at(box(0.5, 0.05, 0.08, FRAME), 0, 0.025, 0.34),
+    tube([[0, 0.05, -0.34], [0, 0.3, -0.22], [0, 0.44, 0], [0, 0.34, 0.24], [0, 0.05, 0.34]], 0.035, c, IRONY),
+    at(box(0.05, 0.5, 0.05, c, 0.015, IRONY), 0, 0.64, -0.17, -0.2),
+    at(box(0.17, 0.06, 0.28, GRIP, 0.03), 0, 0.9, -0.23),
+    at(box(0.05, 0.62, 0.05, c, 0.015, IRONY), 0, 0.7, 0.2, 0.22),
+    at(rodX(0.024, 0.46, GRIP), 0, 1.0, 0.29),
+    at(box(0.14, 0.09, 0.03, '#1e2025', 0.01), 0, 1.04, 0.25, 0.6),
+    at(rodX(0.2, 0.05, CHROME, SHINY, 28), 0, 0.3, 0.22),
+    at(rodX(0.21, 0.02, c, IRONY, 28), 0.04, 0.3, 0.22),
+    at(rodX(0.05, 0.16, '#2a2c31'), 0, 0.42, 0),
+    at(box(0.1, 0.025, 0.07, GRIP, 0.008), 0.12, 0.52, 0.05),
+    at(box(0.1, 0.025, 0.07, GRIP, 0.008), -0.12, 0.32, -0.05),
+  );
+}
+
+/** A treadmill: the belt runs back from the motor, under the handrails and a console tilted to the runner. */
+function treadmill(c: string): THREE.Group {
+  const g = group(
+    at(box(0.8, 0.14, 1.66, '#2a2c31', 0.04), 0, 0.09, -0.12),
+    at(box(0.6, 0.02, 1.5, '#17181b', 0.008, { rough: 0.95 }), 0, 0.165, -0.14),
+    at(box(0.86, 0.18, 0.3, c, 0.06, { rough: 0.4 }), 0, 0.11, 0.72),
+    at(box(0.66, 0.3, 0.08, '#1e2025', 0.03), 0, 1.3, 0.78, 0.5),
+    at(box(0.32, 0.13, 0.01, '#7cc6ff', 0.004, { glow: '#7cc6ff', gi: 0.7 }), 0, 1.32, 0.735, 0.5),
+    at(box(0.6, 0.05, 0.05, c, 0.015, { rough: 0.4 }), 0, 1.12, 0.74),
+  );
+  for (const s of [-1, 1]) {
+    g.add(at(box(0.05, 0.03, 1.5, c, 0.01, { rough: 0.4 }), s * 0.355, 0.175, -0.14));
+    g.add(at(box(0.06, 1.16, 0.06, FRAME, 0.02, IRONY), s * 0.37, 0.7, 0.76, -0.1));
+    g.add(at(box(0.05, 0.05, 0.46, GRIP, 0.02), s * 0.37, 1.08, 0.5));
+  }
+  return g;
+}
+
+/** A rowing machine: the flywheel's housing up front, the seat on a long rail, and the handle waiting. */
+function rower(c: string): THREE.Group {
+  return group(
+    at(box(0.12, 0.05, 1.66, CHROME, 0.015, SHINY), 0, 0.3, -0.1),
+    at(box(0.42, 0.05, 0.08, FRAME), 0, 0.025, -0.92),
+    at(box(0.06, 0.26, 0.06, FRAME), 0, 0.15, -0.9),
+    at(box(0.5, 0.05, 0.1, FRAME), 0, 0.025, 0.74),
+    at(rodX(0.26, 0.17, c, { rough: 0.35, metal: 0.3 }, 32), 0, 0.33, 0.72),
+    at(rodX(0.12, 0.18, '#2a2c31', undefined, 24), 0, 0.33, 0.72),
+    at(box(0.25, 0.08, 0.3, GRIP, 0.035), 0, 0.38, -0.36),
+    at(box(0.12, 0.03, 0.26, '#2a2c31', 0.01), -0.1, 0.36, 0.36, -0.8),
+    at(box(0.12, 0.03, 0.26, '#2a2c31', 0.01), 0.1, 0.36, 0.36, -0.8),
+    at(rodX(0.02, 0.42, GRIP), 0, 0.46, 0.53),
+    at(box(0.03, 0.42, 0.03, FRAME), 0, 0.6, 0.64, 0.45),
+    at(box(0.17, 0.12, 0.03, '#1e2025', 0.01), 0, 0.8, 0.55, 0.45),
+  );
+}
+
+/** A little cart with a tub of protein and two shakers on it, and a spare tub below. No labels: no brands
+ *  anywhere in the room. The colour is the tubs. */
+function shakeStation(c: string): THREE.Group {
+  const g = group(
+    at(box(0.6, 0.04, 0.42, WOOD, 0.015), 0, 0.7, 0),
+    at(box(0.56, 0.03, 0.38, shade(WOOD, -0.08), 0.01), 0, 0.22, 0),
+    at(cyl(0.12, 0.12, 0.26, c, { rough: 0.45 }), -0.13, 0.85, -0.02),
+    at(cyl(0.122, 0.122, 0.09, WHITE, { rough: 0.6 }), -0.13, 0.84, -0.02),
+    at(cyl(0.125, 0.125, 0.05, shade(c, -0.08), { rough: 0.45 }), -0.13, 1.0, -0.02),
+    at(cyl(0.1, 0.1, 0.22, c, { rough: 0.45 }), 0.12, 0.35, 0),
+    at(cyl(0.102, 0.102, 0.07, WHITE, { rough: 0.6 }), 0.12, 0.34, 0),
+  );
+  for (const [x, z, cap] of [[0.1, 0.07, '#c3f73a'], [0.2, -0.08, '#ff6fb5']] as const) {
+    g.add(at(cyl(0.045, 0.04, 0.2, '#e9eef2', { rough: 0.25, opacity: 0.8 }), x, 0.82, z));
+    g.add(at(cyl(0.048, 0.048, 0.05, cap, { rough: 0.4 }), x, 0.945, z));
+    g.add(at(cyl(0.012, 0.016, 0.04, cap), x + 0.02, 0.99, z));
+  }
+  for (const [x, z] of [[-0.26, -0.17], [0.26, -0.17], [-0.26, 0.17], [0.26, 0.17]]) g.add(at(box(0.04, 0.7, 0.04, FRAME, 0.012), x, 0.35, z));
+  return g;
+}
+
+// ---------- An Argentine corner ----------
+
+/** A low wooden stool with a mate, its bombilla in, and a thermos of hot water for the next round. The
+ *  colour is the thermos. Toy-sized up, so it reads from across the room. */
+function mateSet(c: string): THREE.Group {
+  const g = group(at(cyl(0.25, 0.25, 0.05, WOOD, undefined, 28), 0, 0.46, 0));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.4;
+    g.add(at(cyl(0.025, 0.03, 0.46, '#8a5a3b', undefined, 10), Math.sin(a) * 0.16, 0.23, Math.cos(a) * 0.16));
+  }
+  // The gourd, with a silver rim, the yerba heaped up and the bombilla leaning in.
+  const gourd = at(ball(0.1, '#7a4a2a', { rough: 0.6 }, 22), 0.08, 0.58, 0.06);
+  gourd.scale.set(1, 1.1, 1);
+  g.add(gourd);
+  g.add(at(cyl(0.068, 0.072, 0.05, '#6a3f22', { rough: 0.6 }), 0.08, 0.68, 0.06));
+  g.add(at(ring(0.068, 0.009, CHROME, Math.PI * 2, SHINY), 0.08, 0.705, 0.06, Math.PI / 2));
+  g.add(at(cyl(0.06, 0.064, 0.02, '#8aa23e', { rough: 0.95 }), 0.08, 0.705, 0.06));
+  g.add(at(cyl(0.007, 0.007, 0.24, CHROME, SHINY, 8), 0.12, 0.79, 0.06, 0, 0, -0.35));
+  g.add(at(box(0.02, 0.012, 0.012, CHROME, 0.004, SHINY), 0.16, 0.905, 0.06, 0, 0, -0.35));
+  // The thermos: a tall body, a dark cap and its pouring spout.
+  g.add(at(cyl(0.07, 0.07, 0.36, c, { rough: 0.3, metal: 0.5 }), -0.1, 0.67, -0.06));
+  g.add(at(cyl(0.055, 0.066, 0.07, '#2a2c31'), -0.1, 0.885, -0.06));
+  g.add(at(box(0.05, 0.025, 0.035, '#2a2c31', 0.008), -0.1, 0.9, 0.0));
+  g.add(at(ring(0.045, 0.012, '#2a2c31', Math.PI), -0.18, 0.76, -0.06, 0, 0, Math.PI / 2));
+  return g;
+}
+
+/** Argentina's flag: sky blue, white and sky blue, with the Sun of May in the middle. */
+function argentineFlag(c: string): THREE.Group {
+  const w = 1.5, h = 0.96;
+  const g = picture(w, h, null, (x, W, H) => {
+    x.fillStyle = c;
+    x.fillRect(0, 0, W, H);
+    x.fillStyle = '#ffffff';
+    x.fillRect(0, H / 3, W, H / 3);
+    const cx = W / 2, cy = H / 2, r = H * 0.075;
+    x.fillStyle = '#f6b40e';
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2;
+      const long = i % 2 === 0 ? r * 2.1 : r * 1.75;
+      x.beginPath();
+      x.moveTo(cx + Math.cos(a - 0.09) * r * 0.9, cy + Math.sin(a - 0.09) * r * 0.9);
+      x.lineTo(cx + Math.cos(a) * long, cy + Math.sin(a) * long);
+      x.lineTo(cx + Math.cos(a + 0.09) * r * 0.9, cy + Math.sin(a + 0.09) * r * 0.9);
+      x.fill();
+    }
+    x.beginPath();
+    x.arc(cx, cy, r, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = '#85340a';
+    for (const s of [-1, 1]) {
+      x.beginPath();
+      x.arc(cx + s * r * 0.36, cy - r * 0.15, r * 0.11, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.strokeStyle = '#85340a';
+    x.lineWidth = 1.4;
+    x.beginPath();
+    x.arc(cx, cy + r * 0.1, r * 0.4, 0.2 * Math.PI, 0.8 * Math.PI);
+    x.stroke();
+  });
+  // It hangs from a wooden rod on two hooks.
+  g.add(at(rodX(0.018, w + 0.16, WOOD), 0, h / 2 + 0.01, 0.03));
+  for (const s of [-1, 1]) g.add(at(ball(0.026, WOOD), s * (w / 2 + 0.09), h / 2 + 0.01, 0.03));
+  return g;
+}
+
+/** A football scarf stretched along the wall on two pegs: stripes at the ends, VAMOS BRO in the middle and a
+ *  fringe each end. Plain colours, so it backs whoever you back. */
+function footballScarf(c: string): THREE.Group {
+  const w = 1.7, h = 0.22;
+  const W = 512, H = Math.round((W * h) / w);
+  const tex = canvasTex(W, H, (x) => {
+    const F = 18; // fringe
+    x.fillStyle = c;
+    x.fillRect(F, 0, W - 2 * F, H);
+    x.fillStyle = '#ffffff';
+    for (const s of [0, 1]) for (let i = 0; i < 3; i++) x.fillRect(s ? W - F - 18 - i * 26 - 10 : F + 18 + i * 26, 0, 10, H);
+    x.font = `900 ${Math.round(H * 0.6)}px ${BLOCK}`;
+    x.textAlign = 'center';
+    x.textBaseline = 'middle';
+    x.fillText('VAMOS BRO', W / 2, H / 2 + 2, W - 2 * F - 190);
+    x.fillStyle = c;
+    for (let y = 2; y < H - 2; y += 6) {
+      x.fillRect(0, y, F, 2.5);
+      x.fillRect(W - F, y, F, 2.5);
+    }
+  });
+  const cloth = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, transparent: true, alphaTest: 0.3, roughness: 0.95 }));
+  cloth.receiveShadow = true;
+  const g = group(at(cloth, 0, 0, 0.02));
+  for (const s of [-1, 1]) g.add(at(discZ(0.022, 0.05, WOOD), s * 0.62, h / 2 - 0.02, 0.03));
   return g;
 }
 
@@ -2797,7 +3162,9 @@ const STATION_MODELS: Record<StationId, (c: string, t: Trim, l: StationLook) => 
 
 const MODELS: Record<string, (c: string) => THREE.Group> = {
   'plant-cactus': cactus, 'plant-monstera': monstera, 'plant-tree': fluffyTree,
-  'rug-round': roundRug, 'rug-stripe': stripeRug, beanbag, bench: woodBench, lamp: floorLamp, cooler: waterCooler, fridge,
+  'rug-round': roundRug, 'rug-stripe': stripeRug, 'rug-big': bigRug, beanbag, bench: woodBench, lamp: floorLamp, cooler: waterCooler, fridge,
+  'zone-rubber': rubberTiles, 'zone-platform': liftingPlatform, 'zone-turf': turfLane, 'zone-track': trackCorner,
+  'spin-bike': spinBike, treadmill, rower, shakes: shakeStation, mate: mateSet, flag: argentineFlag, scarf: footballScarf,
   ball: gymBall, speaker, bag: punchingBag, plyo: plyoBoxes, lockers, ropes: battleRopes,
   window: windowFrame, clock: wallClock, poster, painting, 'plant-shelf': plantShelf, neon: neonBolt, mirror,
   'xmas-tree': christmasTree, gifts: (c) => presents(c), wreath,
@@ -2807,6 +3174,15 @@ const MODELS: Record<string, (c: string) => THREE.Group> = {
  *  banner your rank, the torch your best streak, and each machine its best medal (the frame) and your
  *  heaviest set on it (the plates). A machine you haven't earned shows a bronze frame and no load. */
 export function buildItem(id: string, color: string, ctx: ItemCtx, on = true): THREE.Group {
+  const g = buildModel(id, color, ctx, on);
+  // Rugs, floor pieces and paint lie flat: their pictures look down on them, so a word can be read.
+  const mount = ITEM.get(id)?.mount;
+  if (mount === 'rug' || mount === 'paint') g.userData.flat = true;
+  return g;
+}
+
+function buildModel(id: string, color: string, ctx: ItemCtx, on: boolean): THREE.Group {
+  if (id.startsWith('paint-')) return paintedWord(ZONES[id.slice(6) as Zone]?.word ?? '', color);
   if (id.startsWith('station-')) {
     const s = id.slice(8) as StationId;
     const l = ctx.stations[s] ?? { tier: 0 };

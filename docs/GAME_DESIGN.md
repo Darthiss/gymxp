@@ -607,13 +607,16 @@ A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner
 
 **Christmas comes out every year,** from 1 December to 6 January. A Christmas tree and a Santa hat for Bro are free; a grand tree with lights you can switch, a pile of presents, string lights and a wreath are for sale, all year round. Nothing in it is snowy, so it suits a summer Christmas in Argentina as well as a winter one. On 7 January it all goes into storage, and next December it comes back in the same spot. The same system can bring other seasons later.
 
-**Stars buy the rest**: plants, furniture, gym things (lockers, plyo boxes, battle ropes, a punching bag), wall pictures, nine walls, seven floors and Bro's clothes (hats, a horned helmet, sunglasses, a visor, a moustache, gloves, wraps, a lifting belt). The room starts as a gym, in painted block and black rubber. You can try anything before buying it: decor appears in your room ready to drag, walls and floors go up, and Bro puts clothes on, all without spending a star until you tap Buy.
+**Zones, like a real gym.** Floor pieces mark out areas: rubber tiles for the free weights, a lifting platform, a turf lane for carries and a cardio corner, a bend of running track. Words painted on the floor (LEGS, PUSH, PULL, CORE, CARDIO) name them, on bare floor or on a piece. Each machine belongs to a zone by the movement it trains, and once you've painted a zone's word, new machines for it arrive beside the word, facing it. A spin bike, treadmill or rower you buy goes beside CARDIO the same way; they're decor, with no medals, since cardio only counts through watch minutes. Training never moves what you've already placed: arranging stays yours, and the words only decide where new things land.
+
+**Stars buy the rest**: plants, furniture, rugs, floor pieces and painted words, gym things (lockers, plyo boxes, battle ropes, a punching bag), cardio machines (a spin bike, a treadmill, a rower), a shake station, an Argentine corner (a mate and thermos, the flag, a football scarf in plain colours), wall pictures, nine walls, seven floors and Bro's clothes (hats, a horned helmet, sunglasses, a visor, a moustache, gloves, wraps, a lifting belt). The room starts as a gym, in painted block and black rubber. You can try anything before buying it: decor appears in your room ready to drag, walls and floors go up, and Bro puts clothes on, all without spending a star until you tap Buy.
 
 **The rules, so it never fights the game:**
 - **Spending never lowers your level.** Levels count every star ever earned; the shop spends what's left over. If a rules change ever re-scores the log below what's been spent, the balance stops at 0 and everything bought stays.
 - **Nothing is taken away and nothing decays.** No plants that wilt, no mess when you rest. On rest weeks Bro is just glad to see you.
 - **No limited-time items, no daily shop.** Both are the fake urgency the rest of the design avoids. A new item each Monday that then stays for good would fit "something new every Monday". Seasonal decor, such as Christmas, comes out in its season and is packed away after it, kept for next year: some of it free, the best bought, and whatever is for sale stays for sale all year.
 - **Nothing that protects a streak is for sale.**
+- **No brands.** No club crests, logos or brand names anywhere in the room: the football scarf comes in plain colours, and the protein tubs have no labels.
 - One currency: stars. No gems.
 
 ## Later: when there are other players

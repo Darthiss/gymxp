@@ -1545,7 +1545,10 @@
    "Pause for a second at the top without arching your lower back, then lower under control until your hips nearly touch down.",
    "Feel it in your hamstrings more than your glutes? Bring your feet a little closer. In the front of your thighs? Move them a little further away."
   ],
-  "images": [],
+  "images": [
+   "ex/Hip_Thrust_Machine/0.svg",
+   "ex/Hip_Thrust_Machine/1.svg"
+  ],
   "pattern": "hinge"
  },
  {
@@ -1573,7 +1576,10 @@
    "Push the working leg back and up by squeezing your glute, until your hip is straight. Keep your lower back still: the movement comes from the hip, not from arching.",
    "Return slowly until your knee is under your hip. Do all the reps on one leg, then switch."
   ],
-  "images": []
+  "images": [
+   "ex/Glute_Kickback_Machine/0.svg",
+   "ex/Glute_Kickback_Machine/1.svg"
+  ]
  },
  {
   "id": "Butt_Lift_Bridge",
@@ -2480,7 +2486,10 @@
    "Drive through your whole foot and stand up by bringing your hips forward, until you are tall with your glutes squeezed. Don't lean back at the top.",
    "Lower it the same way, hips first, keeping your back flat, and set it down between your feet. Touch the floor lightly each rep."
   ],
-  "images": [],
+  "images": [
+   "ex/Kettlebell_Deadlift/0.svg",
+   "ex/Kettlebell_Deadlift/1.svg"
+  ],
   "pattern": "hinge"
  },
  {
@@ -3247,7 +3256,10 @@
    "Brace your abs and lower your chest to about a fist above the floor, elbows about 45° from your body.",
    "Push back up to straight arms without letting your hips sag or pike. When 15 come easily, try incline or full push-ups."
   ],
-  "images": [],
+  "images": [
+   "ex/Knee_Push-Up/0.svg",
+   "ex/Knee_Push-Up/1.svg"
+  ],
   "bwFactor": 0.49,
   "pattern": "h-push"
  },
@@ -3699,7 +3711,10 @@
    "Stop while your posture is still good, and set it down the way you picked it up: knees bent, back flat.",
    "In Bro, log the total weight you carried and how many seconds you walked. To progress, walk longer, then go heavier."
   ],
-  "images": [],
+  "images": [
+   "ex/Front_Carry/0.svg",
+   "ex/Front_Carry/1.svg"
+  ],
   "hold": true,
   "pattern": "carry"
  },
