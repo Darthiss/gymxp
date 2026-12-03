@@ -12,16 +12,16 @@ import { Icon } from '../components/Icon';
 import { Bro } from '../components/Bro';
 import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
 import {
-  balance, closestTrophy, def, findSpot, fits, has, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, posterOf, RARITY_COLORS, STATIONS, stationLook, stored,
-  type Earned, type ItemDef, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
+  balance, closestTrophy, dayTime, def, findSpot, fits, has, howToEarn, inSeason, ITEMS, loadLine, nextPoster, nextRoom, outNow, posterOf, RARITY_COLORS, seasonOf, STATIONS, stationLook, stored, switched, SWITCHABLE, turnStep,
+  type DayTime, type Earned, type ItemDef, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
 } from '../room/room';
 import { keepRoom, setRoom, useRoom } from '../room/store';
 import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
 const trophies = (n: number) => `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
-const SHOP: Section[] = ['Plants', 'Furniture', 'Fun', 'Walls', 'Room', 'Wardrobe'];
-const SECTION_TITLES: Partial<Record<Section, string>> = { Room: 'Walls and floors', Walls: 'On the walls', Wardrobe: 'Bro’s wardrobe' };
+const SHOP: Section[] = ['Plants', 'Furniture', 'Fun', 'Walls', 'Posters', 'Room', 'Wardrobe'];
+const SECTION_TITLES: Partial<Record<Section, string>> = { Room: 'Walls and floors', Walls: 'On the walls', Posters: 'Bro posters', Wardrobe: 'Bro’s wardrobe', Christmas: 'Christmas' };
 const ROOM_LINES = ['Best gym in town. And it’s ours.', 'Nice place. The plants were a good call.', 'I’d train here every week. Oh wait, we do.'];
 const WEAR_SLOTS: Slot[] = ['head', 'face', 'hands', 'waist'];
 
@@ -68,11 +68,17 @@ export default function Room() {
   const { data, status, dirty } = useStore();
   const [g, earned] = useEarned();
   const room = useRoom(earned);
+  const out = outNow(room.placed, earned); // what's out now: seasonal decor waits for its season
   const left = balance(g, room);
   const edit = (f: (r: RoomData) => RoomData, message?: string) => setRoom(earned, f, message);
   const host = useRef<HTMLDivElement>(null);
   const [ctrl, setCtrl] = useState<RoomController | null>(null);
   const [failed, setFailed] = useState(false);
+  // The light follows the clock when the room opens. In development, ?time=night (or dusk, day) picks one.
+  const [time] = useState<DayTime>(() => {
+    const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get('time') : null;
+    return asked === 'day' || asked === 'dusk' || asked === 'night' ? asked : dayTime(new Date().getHours());
+  });
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [panel, setPanel] = useState<null | 'shop' | 'bro'>(null);
@@ -101,7 +107,7 @@ export default function Room() {
   const look: BroLook = { band: colorOf('band'), mood };
   for (const s of WEAR_SLOTS) {
     const id = room.wear[s];
-    if (id) look[s] = [id, colorOf(id)];
+    if (id && inSeason(id, earned.season)) look[s] = [id, colorOf(id)];
   }
   // In the wardrobe Bro looks his best, and wears whatever you're looking at.
   const shown: BroLook = panel !== 'bro' ? look : tryOn ? wearing({ ...look, mood: 'happy' }, tryOn.item, tryOn.color) : { ...look, mood: 'happy' };
@@ -114,7 +120,8 @@ export default function Room() {
     flameTier: FLAMES.indexOf(earned.flame),
     bestStreak: earned.bestStreak,
     stations: Object.fromEntries([...earned.stations].map(([k, s]) => [k, stationLook(s)])) as Partial<Record<StationId, StationLook>>,
-  }), [earned]);
+    time,
+  }), [earned, time]);
 
   // The scene talks back through events; a ref keeps the handler current without rebuilding the scene.
   const onEvent = useRef<(e: RoomEvent) => void>(() => {});
@@ -159,7 +166,7 @@ export default function Room() {
   }, []);
 
   const tdef = trial ? def(trial.item) : null;
-  const placed = drag ? room.placed.map((p) => (p.uid === drag.uid ? drag : p)) : room.placed;
+  const placed = drag ? out.map((p) => (p.uid === drag.uid ? drag : p)) : out;
   const view: RoomView = {
     size: earned.size,
     wallpaper: tdef?.mount === 'wallpaper' ? tdef.id : room.wallpaper,
@@ -188,16 +195,16 @@ export default function Room() {
     setCard(null);
   };
 
-  /** A quarter turn, nudging it over a tile if that's what it takes to fit. */
+  /** A quarter turn (an eighth for one-tile things), nudging it over a tile if that's what it takes to fit. */
   const turnIn = (p: Placed, all: Placed[], apply: (next: Placed) => void) => {
-    const rot = (p.rot + 1) % 4;
+    const rot = (p.rot + turnStep(def(p.item))) % 4;
     for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1]]) {
       const next = { ...p, rot, x: p.x + dx, z: p.z + dz };
       if (fits(next, all, earned.size)) return apply(next);
     }
     toast('No room to turn it here. Move it somewhere roomier first.');
   };
-  const turn = () => sel && turnIn(sel, room.placed, (next) => edit((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? next : p)) })));
+  const turn = () => sel && turnIn(sel, out, (next) => edit((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? next : p)) })));
 
   const recolor = () => {
     if (!sel || !selDef) return;
@@ -214,12 +221,19 @@ export default function Room() {
   /** Puts a copy in the room (just bought, or out of storage) and picks it up, ready to move. `also` is
    *  saved in the same go, such as the purchase itself. With no room for it, it waits in storage. */
   const bringOut = (uidOf: string, item: string, color = 0, also: (r: RoomData) => RoomData = (r) => r): boolean => {
-    const spot = findSpot(uidOf, item, room.placed, earned.size);
+    const spot = findSpot(uidOf, item, out, earned.size);
     edit((r0) => {
       const r = also(r0);
       const seen = r.seen.includes(uidOf) ? r.seen : [...r.seen, uidOf];
       return { ...r, seen, placed: spot ? [...r.placed, { ...spot, color }] : r.placed };
     });
+    // Bought out of its season, it waits, packed away, until the season comes round.
+    const season = seasonOf(item);
+    if (spot && !inSeason(item, earned.season) && season) {
+      toast(`${def(item).name} comes out for ${season.name}, from ${season.when}.`);
+      setPanel(null);
+      return false;
+    }
     if (!spot) {
       toast('The room is full. Put something away to make space.');
       return false;
@@ -267,7 +281,7 @@ export default function Room() {
       setTrial({ item: it.id, color });
       return;
     }
-    const spot = findSpot(TRIAL, it.id, room.placed, earned.size);
+    const spot = findSpot(TRIAL, it.id, out, earned.size);
     if (!spot) {
       toast('The room is full. Put something away to try this.');
       return;
@@ -317,7 +331,8 @@ export default function Room() {
 
       {card && !editing && !trial && panel === null && (
         <div className="room-card glass" key={card + line}>
-          <InfoCard uid={card} earned={earned} line={line} onLook={setCloseup} onClose={() => setCard(null)} />
+          <InfoCard uid={card} earned={earned} line={line} onLook={setCloseup} onClose={() => setCard(null)}
+            onSwitch={(p) => edit((r) => ({ ...r, placed: r.placed.map((x) => (x.uid === p.uid ? switched(x) : x)) }), 'Switch a light in the gym')} />
         </div>
       )}
 
@@ -404,7 +419,7 @@ function PosterCloseup({ ctrl, p, onClose }: { ctrl: RoomController; p: Placed; 
     <Sheet onClose={onClose} title={it.name}>
       <div className="stack" style={{ gap: 12 }}>
         <img className="poster-big" src={src} alt={`${poster.title.join(' ')}. ${poster.caption}`} draggable={false} style={{ borderColor: it.colors[p.color] ?? it.colors[0] }} />
-        <div className="small dim center">Unlocked at {plural(poster.visits, 'gym visit')}.</div>
+        {poster.visits !== undefined && <div className="small dim center">Unlocked at {plural(poster.visits, 'gym visit')}.</div>}
       </div>
     </Sheet>
   );
@@ -454,7 +469,9 @@ function CabinetCloseup({ ctrl, earned, onClose }: { ctrl: RoomController; earne
   );
 }
 
-function InfoCard({ uid, earned, line, onLook, onClose }: { uid: string; earned: Earned; line: string; onLook: (p: Placed) => void; onClose: () => void }) {
+function InfoCard({ uid, earned, line, onLook, onSwitch, onClose }: {
+  uid: string; earned: Earned; line: string; onLook: (p: Placed) => void; onSwitch: (p: Placed) => void; onClose: () => void;
+}) {
   const g = useGame();
   const room = useRoom(earned);
   const p = room.placed.find((x) => x.uid === uid);
@@ -505,12 +522,22 @@ function InfoCard({ uid, earned, line, onLook, onClose }: { uid: string; earned:
     link = ['#/awards', 'See them all in Career'];
   } else if (posterOf(p.item)) {
     const nx = nextPoster(earned.visits);
+    const at = posterOf(p.item)!.visits;
     body = (
       <div className="stack" style={{ gap: 4 }}>
-        <div>Unlocked at {plural(posterOf(p.item)!.visits, 'gym visit')}.</div>
-        <div className="small dim">{nx ? `Your next poster comes at ${nx.visits} visits. You're at ${earned.visits}.` : 'That was the last one. Legendary.'}</div>
+        {at !== undefined && <div>Unlocked at {plural(at, 'gym visit')}.</div>}
+        {at !== undefined && <div className="small dim">{nx ? `Your next poster comes at ${nx.visits} visits. You're at ${earned.visits}.` : 'That was the last one. Legendary.'}</div>}
         <button className="btn sm tint" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => onLook(p)}>
           <Icon name="search" size={16} /> Look closer
+        </button>
+      </div>
+    );
+  } else if (SWITCHABLE.has(p.item)) {
+    body = (
+      <div className="stack" style={{ gap: 6 }}>
+        <div className="dim">{p.off ? "It's switched off." : 'It glows brightest after dark.'} Tap Decorate to move it.</div>
+        <button className="btn sm tint" style={{ alignSelf: 'flex-start' }} onClick={() => onSwitch(p)}>
+          <Icon name="bolt" size={16} /> {p.off ? 'Switch it on' : 'Switch it off'}
         </button>
       </div>
     );
@@ -561,7 +588,7 @@ type Tab = 'shop' | 'earned' | 'storage';
 /** What an earned thing shows under its picture: what it is now, or how to get it. */
 function earnedNote(it: ItemDef, earned: Earned): string {
   const poster = posterOf(it.id);
-  if (poster) return earned.owned.has(it.id) ? 'Unlocked' : `At ${plural(poster.visits, 'visit')}`;
+  if (poster?.visits !== undefined) return earned.owned.has(it.id) ? 'Unlocked' : `At ${plural(poster.visits, 'visit')}`;
   if (!earned.owned.has(it.id)) return howToEarn(it);
   const st = it.id.startsWith('station-') ? earned.stations.get(it.id.slice(8) as StationId) : undefined;
   if (st) return `${MEDALS[st.best.tier].icon} ${MEDALS[st.best.tier].name} frame`;
@@ -637,9 +664,9 @@ function Shop({ room, earned, left, look, ctx, onBuy, onTry, onPlace, onClose }:
     <Sheet onClose={onClose} full title={<span>Shop <span className="gold" style={{ fontSize: '0.95rem', marginLeft: 6 }}>★ {left} to spend</span></span>}>
       <Segmented value={tab} onChange={setTab} options={[['shop', 'Shop'], ['earned', 'Earned'], ['storage', `Storage${box.length ? ` · ${box.length}` : ''}`]]} />
       <div className="stack" style={{ marginTop: 14, overflow: 'auto', flex: 1 }}>
-        {tab === 'shop' && SHOP.map((sec) => (
+        {tab === 'shop' && (earned.season ? ['Christmas' as Section, ...SHOP] : [...SHOP, 'Christmas' as Section]).map((sec) => (
           <div key={sec} className="stack" style={{ gap: 8 }}>
-            <div className="section-title">{SECTION_TITLES[sec] ?? sec}</div>
+            <div className="section-title">{SECTION_TITLES[sec] ?? sec}{sec === 'Christmas' && earned.season !== 'xmas' ? ' · out from 1 December' : ''}</div>
             <div className="room-grid">
               {ITEMS.filter((i) => i.section === sec && !i.earn).map((it) => {
                 const using = room.wallpaper === it.id || room.flooring === it.id || Object.values(room.wear).includes(it.id);
@@ -686,7 +713,7 @@ function Shop({ room, earned, left, look, ctx, onBuy, onTry, onPlace, onClose }:
                 <div className="small dim">A new one every so many gym visits, starring Bro. {nextPoster(earned.visits) ? `Next at ${nextPoster(earned.visits)!.visits} visits; you're at ${earned.visits}.` : 'You have them all.'}</div>
               </div>
             </div>
-            {earnedGrid((i) => !!posterOf(i.id))}
+            {earnedGrid((i) => posterOf(i.id)?.visits !== undefined)}
             <div className="bold" style={{ padding: '4px 4px 0' }}>And more</div>
             {earnedGrid((i) => i.section !== 'Machines' && !posterOf(i.id) && i.id !== 'bro' && i.id !== 'band')}
           </>
@@ -734,7 +761,7 @@ function Wardrobe({ room, earned, left, look, ctrl, tryOn, setTryOn, startSlot, 
     if (on && strip.current) strip.current.scrollLeft = on.offsetLeft - (strip.current.clientWidth - on.offsetWidth) / 2;
   }, [slot]);
   const worn = slot === 'band' ? 'band' : room.wear[slot];
-  const options = slot === 'band' ? [] : ITEMS.filter((i) => i.slot === slot && i.id !== 'band');
+  const options = slot === 'band' ? [] : ITEMS.filter((i) => i.slot === slot && i.id !== 'band' && inSeason(i.id, earned.season));
   const trying = tryOn ? def(tryOn.item) : null;
   const locked = !!trying?.earn && !has(room, earned, trying.id);
 

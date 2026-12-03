@@ -4,9 +4,16 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 
 **Sizes:** S = one focused change. M = several files, one sitting. L = several sittings.
 
+**How requests are tracked.** Everything lives in this file, so the plan, its order and its reasons are in one place that every session reads first. A new request goes in on the day it arrives:
+1. The owner's words, shortened, as a row in [Requests](#requests), with the step that answers it.
+2. A step in the phase it belongs to, with a size and a short section saying what done looks like. If it isn't going to be scheduled yet, it becomes a line in [Backlog](#backlog-not-scheduled) (B.1, B.2…) instead, and moves into a phase when its turn comes.
+3. A place in [Up next](#up-next), if it changes the order, with the reason added to [Why this order](#why-this-order).
+
+A step keeps its id for life, and ids are never reused. When a step merges, tick it here and give it a short paragraph under Shipped.
+
 ## Where things stand
 
-*As of 23 November 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Next:** [S.3](#s3-her-setup--s), the second user's setup, whenever she's ready. After a week or two on the account, A.7 takes the GitHub path out of the app. Then [Phase 4](#phase-4-spanish), Spanish. The public launch has no date and no target.
+*As of 3 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done but for U.5's pictures, and the gym had Christmas, day and night, switches and new posters. [Up next](#up-next) has the order. The public launch has no date and no target.
 
 **Open checks, all for the owner:**
 - [ ] **On an iPhone,** log a workout afterwards and confirm "Add time" shows and opens the picker (step 1.1).
@@ -14,9 +21,33 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 - [ ] **From March 2027,** run the calibration again, when it has enough history to judge the third star (step 2.3).
 - [ ] **Body and strength goals:** after a month of use, check whether "Go up" filling in the heavier weight feels right at the gym, and whether the rate bands match how the gain actually looks in the photos.
 
+## Up next
+
+One step at a time, in this order. [Why this order](#why-this-order) explains it.
+
+1. **[R.8](#r8-floors-and-zones--m)** Floors and zones: legs, upper body, cardio
+2. **[R.9](#r9-more-to-buy-gym-extras-and-an-argentine-corner--m)** More to buy: gym extras and an Argentine corner
+3. **[U.5](#u5-pictures-for-the-five-exercises-without-one--s)** Pictures for the five exercises without one, once the pictures exist
+4. **R.4** The frame rate on an older phone, after R.6 and R.9 add the most to draw
+5. **[Phase 4](#phase-4-spanish),** Spanish
+
+**These go ahead of the list when they're due:** [S.3](#s3-her-setup--s) on the day she's ready; A.7 once the account has run a week or two without trouble (it started on 23 November); and whatever the playtest (2.5) turns up.
+
+**Later, not scheduled:** [B.1](#b1-leaderboards-with-friends--l), leaderboards with friends, once friends are on the app (S.6). [B.2](#b2-a-name-for-the-app--s), a name for the app, before Phase 6.
+
 ## Status
 
 - [x] **0** `CLAUDE.md`, this roadmap and the [game design](docs/GAME_DESIGN.md)
+
+**Phase D: Docs** (from the owner's backlog, December 2026)
+- [x] **D.1** Docs review: every doc matches the app as it is now · M
+
+**Phase U: A lighter app** (from the owner's backlog, December 2026)
+- [x] **U.1** Show or hide "Muscles worked" on a workout page · S
+- [x] **U.2** One name for trophies, and their 3D figures on Career · M
+- [x] **U.3** Less text on screen: an ⓘ for the details · M
+- [x] **U.4** Bro's gym in the tab bar · S
+- [ ] **U.5** Pictures for the five exercises without one · S
 
 **Phase 1: Fix daily friction**
 - [ ] **1.1** Start time always visible on iOS · S · *live, needs an iPhone check*
@@ -36,7 +67,7 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 - [x] **3.3** Legends rework · M
 - [x] **3.4** Balance review: ranks, rarity, long-term trophies · M
 
-**Phase A: Private accounts** (next)
+**Phase A: Private accounts** (live since November 2026; A.7 left)
 - [x] **A.1** Owner: create the two Supabase projects · S · *[owner's guide](docs/ACCOUNTS.md)*
 - [x] **A.2** A seam for sync, with GitHub still behind it · M
 - [x] **A.3** End-to-end encryption and the recovery key · M
@@ -45,7 +76,7 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 - [x] **A.6** Move the owner over · S
 - [ ] **A.7** Retire the GitHub path, after a week or two on the account · S
 
-**Phase S: A second user** (S.3 on, once Phase A is live)
+**Phase S: A second user** (S.3 when she's ready)
 - [x] **S.1** Sex-specific health review: every body and health formula checked for women · M
 - [x] **S.2** Glute and lower-body exercises, and the staples women train most · S
 - [ ] **S.3** Her setup: account, install, profile and routine · S
@@ -67,13 +98,23 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 - [x] **R.1** Prototype: the 3D room, nineteen machines loaded with your heaviest sets, decor, the wardrobe, and what training earns · L · *shipped December 2026*
 - [ ] **R.2** Owner: play with it on a phone (or in `?demo#/room`), then settle prices and the room sizes (earned versus bought is settled) · S
 - [x] **R.3** Save the room with the rest of the data, synced and end-to-end encrypted · M
-- [ ] **R.4** Polish on a real phone: framing, item details, more items · L
+- [ ] **R.4** Polish on a real phone: framing, item details, the frame rate on an older phone · L
+- [x] **R.5** Christmas in the gym, and seasonal decor after it · M
+- [x] **R.6** Day and night, and lights you switch · M
+- [x] **R.7** Turn things at an angle · S
+- [ ] **R.8** Floors and zones · M
+- [ ] **R.9** More to buy: gym extras and an Argentine corner · M
+- [x] **R.10** Funny Bro posters · S
 
 **Phase 6: Public launch** (last, no date and no target)
 - [ ] **6.1** Settle what can't change later · M
 - [ ] **6.2** Open sign-up to anyone · M
 - [ ] **6.3** Install flow and reminders · M
 - [ ] **6.4** Friends and leagues · L
+
+**Backlog** (wanted eventually, not scheduled)
+- [ ] **B.1** Leaderboards with friends, opt-in: absolute, and fair across sex and bodyweight · L · *once friends are on the app*
+- [ ] **B.2** A name for the app, with Bro staying the mascot · S · *before Phase 6*
 
 ## Decisions made
 
@@ -91,6 +132,10 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 | Privacy | End-to-end encrypted. Each phone locks the data before uploading it, so Supabase, the backups and the owner as admin see only emails, sync times and sizes. A forgotten password is fixed with the recovery key; losing both loses the data, by design |
 | Public launch | No date and no target. Private accounts first, then Spanish, then decide |
 | Next user | A second user, a woman, once Phase A is live and before Spanish. Health formulas follow the profile's sex wherever the science differs |
+| Training insights | Rule-based, not AI. An LLM would need a new CSP host, an API key in a client-only app, and training data sent to a third party, for checks that plain rules handle well |
+| Trophy naming | "Trophy" everywhere a person reads it (December 2026). The code keeps `ACHIEVEMENTS` and every trophy id |
+| Seasonal decor and new posters | Some free, the best bought with stars (December 2026). Whatever is for sale stays for sale all year, so nothing has to be bought before it disappears |
+| Tracking requests | All in this roadmap: steps in phases, unscheduled ideas in the Backlog, the owner's words in Requests. No issue tracker, so the order, the reasons and the decisions stay in the one file every session reads first (December 2026) |
 
 ## Open question
 
@@ -106,6 +151,12 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 6. **Private accounts before her,** because she has no GitHub account and the log is health data. Phase A is sized for seven people, not the public: one free Supabase setup, a guest list, end-to-end encryption. The owner moves over first, so the owner's long log tests it before anyone else's data is on it.
 7. **A second user before Spanish,** at the owner's request. One real person who isn't the owner, and the first woman, will show what the app gets wrong for someone else, and that's cheaper to learn now than after translating it. If she'd rather use it in Spanish, Phase 4 comes straight after.
 8. **Public launch last, with no date.** Phase A does the hard technical part. What's left is opening sign-up, and the responsibilities that come with strangers' data.
+9. **The owner's December backlog, docs first.** Every later step edits these docs, and a doc that's wrong misleads every session after it.
+10. **Then effort against reward,** at the owner's request: small steps felt at once go first, and a step that makes others easier goes before them. U.1 and R.7 are small. U.4 puts the gym one tap away for every gym step after it. R.6 builds the glow and the on-off switch that R.5's tree and lights reuse.
+11. **Christmas has a date.** It has to ship by mid-December or wait a year, so if anything before it drags, it moves up.
+12. **The text pass before Spanish.** U.3 rewrites text across the app, and U.2's renaming goes in the same pass, so Spanish translates the final words, and fewer of them.
+13. **Then more to see:** the figures, posters, floors and things to buy. U.5 waits for its pictures, and R.4's frame-rate check comes after the steps that add the most to draw. Spanish follows, unless she needs it sooner (S.4).
+14. **Leaderboards and the name wait.** Leaderboards need friends on the app (S.6) and a server feature. The name only matters before strangers see the app (Phase 6).
 
 ## Working rules
 
@@ -163,7 +214,88 @@ Shipped before Phase 4, at the owner's request.
 
 - **Routine days.** Routines are numbered as days of the rotation (1, 2, 3…) on the Routines tab, Today, the logger and the end screen, and "Reorder days" sets the order. Until then they keep their name order. "Up next" is still the routine done longest ago, so a missed day comes back; ties go to the earlier day.
 
+- **Docs review (D.1, December 2026).** The README, CLAUDE.md, the accounts guide, this roadmap and the design doc were checked against the app. Accounts are now described as the main way in, with GitHub as the path A.7 retires. Bro's gym is in the README, and the CSP's Supabase host is in CLAUDE.md. Plans for shipped work (Phase 5, Phase A) were cut down to what they decided. A new rule says how requests are tracked, and another says how app text should read.
+
 - **Farmer's Walk,** logged as weight per hand and seconds walked. Adding it made time records work on any timed exercise, and exercise pages show the longest time in place of an estimated 1RM.
+
+---
+
+## Phase D: Docs
+
+### D.1 Docs review · M
+
+Check every doc against the code and the live app: `README.md`, `CLAUDE.md`, this roadmap, `docs/GAME_DESIGN.md` and `docs/ACCOUNTS.md`.
+- **Fix** what's wrong.
+- **Add** a line for what shipped without one.
+- **Cut** what no longer helps. Plans for steps shipped long ago can shrink to their decisions: Phase 5's plan, for instance, repeats its summary under Shipped.
+
+**Keep:** every decision and its reason, every "never rename" rule, and anything a later step builds on. A.7 will rewrite the GitHub parts, so make those correct, not polished.
+
+**Done when** someone new to the code could build the next step from the docs alone, and nothing in them contradicts the app.
+
+## Phase U: A lighter app
+
+From the owner's backlog, December 2026: small things felt at every visit. Most of it changes text, so it comes before Spanish.
+
+### U.1 Show or hide "Muscles worked" · S
+
+The workout page's muscle map folds away with a tap on its heading. The phone remembers the choice in plain localStorage, as it does `logmode`: it isn't sensitive and doesn't need to sync.
+
+**Shipped, December 2026.** A tap on the heading hides the map and shows it again. Hidden, the section keeps one sentence, such as "Mostly abdominals, glutes and quadriceps." The choice is stored as `gymxp:musclemap`.
+
+### U.2 One name for trophies, and their 3D figures · M
+
+**The name: trophy,** everywhere a person reads it, decided in December 2026. One thing went by four names: the tab said Career, its segment Awards, the line under it Trophies, and the code achievements. Career keeps its name, for the whole tab, and Awards becomes Trophies. The code keeps `ACHIEVEMENTS` and every trophy id, which are never renamed. The renaming shipped with U.3, so this step is now the figures.
+
+**The figures.** Trophy cards and sheets show the trophy's 3D figure from the cabinet (`buildTrophy()`) in place of today's emoji. three.js loads only with the room today, about 165 KB compressed. Two ways to get the figures onto Career:
+- **Load three.js on Career too,** keeping the emoji until it's ready. The service worker caches it after the first visit.
+- **Make the figures into pictures ahead of time:** 20 shapes in 5 rarities, so 100 small images.
+
+Measure how long Career takes to show the figures on an iPhone, then pick.
+
+**Shipped, December 2026.** Trophy cards and ladder cards on Career show the cabinet's figure for their category, in the rarity's colour once won and as a ghost before, as the cabinet shows them. The first way won: three.js loads on Career the first time it's needed, from the same chunk the room uses (`room/thumbs.ts`, about 169 KB compressed), and the emoji shows until each figure is drawn. In a headless browser drawing on the CPU, the first figure took about a second (making the renderer and compiling its shaders) and each one after it about 5 ms, spread over several frames so scrolling stays smooth; a second visit shows them at once. Still to check on the iPhone: if the first visit feels slow there, pictures made ahead of time remain the fallback. The room's thumbnails moved into the same module, so the room and Career share one renderer for them.
+
+### U.3 Less text on screen · M
+
+**Less, not terse.** The aim is fewer big blocks of text, not clipped phrases. What stays on screen reads as a natural sentence, and the app should feel simple and obvious to use. Long explanations and disclaimers go behind a tap.
+
+**Add one primitive** to `components/ui.tsx`: a short line with an ⓘ, which opens the rest in a `Sheet`.
+
+**Then do one pass** over the wordiest screens: the routine check, the strength goal, the Body tab, and whatever else the pass turns up.
+
+**Two things stay on screen:**
+- The one-line "information, not medical advice" note next to every health number.
+- What a finding asks you to do, since that's the part you act on.
+
+**Shipped, December 2026.** `InfoLine` in `components/ui.tsx` is one sentence on screen with an ⓘ; a tap anywhere on it opens the rest in a sheet. The pass moved the long text behind it on the Body tab (the pace and how it's worked out, gain quality, the weight and body-composition notes, when and how to measure, which used to fill the open measurement form), the strength goal, the muscle-volume note, the 1-rep-max and relative-strength notes, Import's introduction and the profile in Settings. The logger's "Go up" line and the Apple Watch card got shorter. Every health card still ends with the "not medical advice" line, now the one with the ⓘ, and the check-ins that ask you to do something stay on screen. The routine check was already short and stayed as it was. U.2's renaming came with it: Career's second segment is now Trophies, and so are the docs.
+
+### U.4 Bro's gym in the tab bar · S
+
+**The problem:** the bar already holds five tabs (Today, Routines, Progress, Guide and Career) and the + button, so a sixth is tight on a phone.
+
+**Compare, at 390 px wide:**
+- six tabs;
+- the gym taking a tab's place, with that tab moving inside another.
+
+The owner picks from screenshots. If six don't fit, the owner's choice is a menu button (☰) holding the tabs used less often.
+
+**What stays the same:** the room still loads three.js only when it opens.
+
+**Do R.2 by then:** once the gym is in the bar it's a main feature, so R.2 (prices and room sizes) matters more.
+
+**Shipped, December 2026.** Six labelled tabs touched each other at 390 px wide and ran together at 375 px. So phones show Today, Routines, Progress, Career and **Gym**, with a ☰ at the start of the bar. It opens a short menu: the exercise guide, Import past workouts and Settings. The desktop sidebar has room, so it keeps Guide and shows no ☰. The bar's side margins are a little smaller, and on phones under 380 px wide the labels are slightly smaller too. The room still loads three.js only when it opens.
+
+### U.5 Pictures for the five exercises without one · S
+
+**The five:** Of 135 exercises, only Hip Thrust Machine, Glute Kickback Machine, Kettlebell Deadlift, Knee Push-up and Front Carry have no pictures. The dataset has none for them.
+
+**Adding them:** by hand, as Goblet Carry's were: `photos: n` in `CURATED`, and the files in `public/ex/<id>/`.
+
+**The rule:** the repo is public, so every picture must be free to publish and show nobody recognisable.
+
+**Where they could come from:**
+- the owner's photos of the two machines;
+- simple drawings in the app's style for the three movements.
 
 ---
 
@@ -178,44 +310,35 @@ For the owner, the second user and up to five friends, and nobody else yet. She 
 - **End-to-end encrypted.** The server stores a locked box per person. Merging already happens on the device, and `crypto.ts` already does AES-256-GCM with PBKDF2 at 600,000 iterations, so this costs little.
 - **The same data shape.** One sealed `data.json` per person, saved only if nobody else saved first, otherwise fetch, merge and retry, as GitHub's SHA check works today. App changes never need a database change, because the server can't read the shape.
 
-### A.1 Owner: create the two Supabase projects · S
+### Shipped, A.1 to A.6 (November 2026)
 
-No code: the account, both projects, the region, the sign-in settings, and each project's URL and publishable key. See [the guide](docs/ACCOUNTS.md#1-now-create-the-projects).
-
-### A.2 A seam for sync · M
-
-Put a `Remote` interface between `Store` and the network: load the data with its version, save it against the version it was loaded at (a `ConflictError` when someone saved first), and put and get a file. `github.ts` implements it first, with no change in behaviour. Test conflict, merge and retry against an in-memory fake.
-
-### A.3 End-to-end encryption and the recovery key · M
-
-- **The data key:** one random AES-256-GCM key per person seals everything uploaded, the data and photos alike.
-- **From the password,** PBKDF2 (salted with the email, as Bitwarden does, so it's known before sign-in) and then HKDF derive two separate things: the login secret Supabase checks, and the key that wraps the data key. Supabase never receives anything that can open the data.
-- **The recovery key** is random, shown once at sign-up to save in iPhone's Passwords app, and wraps the data key a second time. Both wrapped copies are stored with the account.
-- **On the phone,** the data key is kept as a non-extractable key in IndexedDB (wired up in A.4), so the app opens straight away without typing anything. Signing out deletes it and the cache.
-- **Changes:** a new password or email rewraps the key, after typing the current password, since the key on the phone can never be read back out. A forgotten password takes an emailed code plus the recovery key. Without both, nobody can open the data, and sign-up says so plainly.
-- **The PIN vault goes.** An optional app lock can come back later if anyone wants it.
-
-### A.4 Sign-up, sign-in, sync and photos on Supabase · L
-
-- **Database:** one row per person (the sealed data, its version and the wrapped keys), with Row Level Security so each account reaches only its own row. A save is a function that only writes when the version matches. Photos go in a private bucket, one folder per person, sealed before upload. The SQL lives in the repo, and the owner runs it once per project.
-- **Screens:** create account, sign in, forgot password and the recovery key, in the app's current style. Set `autocomplete` on every field, so iPhone offers a strong password and fills it later. Settings gets change password (which signs out other devices) and a new recovery key, in place of the token and PIN. Deleting a user also deletes their row and photos.
-- **Password reset:** the email carries a code typed into the app, not a link, so it never lands in Safari. On the free plan, [editing that email needs your own sender](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier), so the owner sets up a dedicated Gmail ([guide, step 2](docs/ACCOUNTS.md#2-with-a4-an-email-sender-for-password-resets)).
-- **Config:** each project's URL and publishable key in the repo, and the project's host added to the CSP's `connect-src`.
-- GitHub keeps working through A.2's seam until A.7.
-
-### A.5 Nightly backup, privacy page and account deletion · S
-
-- **Backup:** a GitHub Action in the owner's private data repo (template: `supabase/backup.yml`) exports the sealed rows, each person's email and the guest list every night, and keeps each copy 30 days as a workflow artifact. Artifacts rather than commits, because sealed data doesn't compress or diff, so daily commits would grow the repo by gigabytes a year. The copies are unreadable without each person's key, and the query counts as activity, so the project doesn't pause. Photos aren't backed up. Never run it from a public repo: the wrapped keys would be open to offline password guessing.
-- **Privacy page:** one screen saying what's stored, who can see it (nobody but you; the admin sees your email and when you synced), where it lives, and how to export or delete it.
-- **Delete account** in Settings, after typing the password: the app removes the photos through the Storage API (Supabase refuses SQL deletes there), then `delete_my_account()` deletes the user, and the vault goes with it. Export already exists.
-
-### A.6 Move the owner over · S
-
-Settings, in GitHub mode, gets **Move to a Bro account** (`moveToAccount()`): it creates the account (or signs in and merges), copies the custom exercise photos from the repo, saves the whole log as is, so `goalHistory`, tombstones and imported workouts come along untouched, then reads it back from the server and refuses to switch if anything's missing. Only after the recovery key is saved does **Switch this phone** remove the GitHub vault from the phone. The repo itself is never touched. Rehearsed on `bro-test` with the demo log first.
+- **A.1 The projects:** `bro` and `bro-test` on the free plan, set up by the owner ([guide](docs/ACCOUNTS.md#1-create-the-projects)).
+- **A.2 A seam for sync:** `Store` talks to a `Remote`, which loads the data with a version, saves against it (a `ConflictError` when someone saved first), and puts and gets files. GitHub went first, with no change in behaviour.
+- **A.3 Encryption:**
+  - One random AES-256-GCM data key per person seals the log and the photos.
+  - The password goes through PBKDF2, salted with the email (as Bitwarden does, so the salt is known before sign-in), then HKDF. That gives the login secret Supabase checks, and a separate key that wraps the data key.
+  - A random recovery key, shown once, wraps the data key a second time.
+  - The phone keeps the data key in IndexedDB, in a form that can't be read back out, so the app opens without typing anything. Signing out deletes it.
+  - A new password or email rewraps the data key, after you type the current password.
+  - A forgotten password takes an emailed code plus the recovery key. Without both nobody can open the data, and sign-up says so plainly.
+- **A.4 Accounts on Supabase:**
+  - Each person has one row (sealed data, version and wrapped keys), behind Row Level Security. A function saves it only when the version matches.
+  - Photos are sealed in a private bucket, one folder per person.
+  - Every field sets `autocomplete`, so iPhone offers a strong password and fills it later.
+  - The reset email carries a code, not a link, so it never lands in Safari. On the free plan that needs the owner's own sender, a dedicated Gmail ([guide, step 2](docs/ACCOUNTS.md#2-with-a4-an-email-sender-for-password-resets)).
+- **A.5 Backup, privacy and deletion:**
+  - A nightly GitHub Action in the owner's private data repo (template: `supabase/backup.yml`) keeps 30 days of sealed rows, emails and the guest list as workflow artifacts. It uses artifacts rather than commits, because sealed data doesn't compress or diff, so daily commits would add gigabytes a year.
+  - Photos aren't backed up.
+  - Never run the backup from a public repo: the wrapped keys would be open to offline password guessing.
+  - Settings has a privacy page and **Delete account**, which removes the photos through the Storage API first, because Supabase refuses SQL deletes there.
+- **A.6 The move:**
+  - **Move to a Bro account** copies the log as it is (goal history, tombstones and imported workouts untouched) and the custom exercise photos, then reads them back.
+  - It lets the phone switch only once nothing's missing and the recovery key is saved.
+  - The owner moved on 23 November 2026. The GitHub repo is untouched, as an archive.
 
 ### A.7 Retire the GitHub path · S
 
-After a week or two on the account: remove `github.ts`, the vault and PIN, the token and setup screens, the Move card, and "Use a GitHub repo instead". The old data repo stays as an archive, and as the backup's home.
+After a week or two on the account: remove `github.ts`, the vault and PIN, the token and setup screens, the Move card, and "Use a GitHub repo instead". The old data repo stays as an archive, and as the backup's home. An optional app lock can come back later, if anyone wants one. Update the README, CLAUDE.md and ACCOUNTS.md in the same change.
 
 ## Phase S: A second user
 
@@ -275,7 +398,7 @@ Nothing visible changes yet.
 
 ### 4.2 Translate the app and add the setting · L
 
-Move all text into the dictionaries: 11 screens, 11 components, engine text in `engine.ts`, `trophies.ts`, `today.ts`, `career.ts` and `legends.ts` (136 trophies, 18 ranks, the challenges, flames, season names, legend facts), errors in `vault.ts` and `github.ts`, and Phase 5's text and the health review's: `body.ts`, muscle names and bands in `muscles.ts`, every finding in `routineCheck.ts`, `screens/Muscles.tsx` and `components/RoutineCheck.tsx`. Muscle names are also catalog data, so translate them through a display map and keep the English names as the keys. Type the Spanish dictionary from the English one, so a missing key fails the build.
+Move all text into the dictionaries: every screen and component (15 and 18 today), engine text in `engine.ts`, `trophies.ts`, `today.ts`, `career.ts` and `legends.ts` (136 trophies, 18 ranks, the challenges, flames, season names, legend facts), errors in `vault.ts` and the account code (`github.ts` goes with A.7), the text of Bro's gym in `room.ts` (items, posters, the shop and the cabinet), and Phase 5's text and the health review's: `body.ts`, muscle names and bands in `muscles.ts`, every finding in `routineCheck.ts`, `screens/Muscles.tsx` and `components/RoutineCheck.tsx`. Muscle names are also catalog data, so translate them through a display map and keep the English names as the keys. Type the Spanish dictionary from the English one, so a missing key fails the build.
 
 **Leave in English:** Hero Physique while it's shelved, the calibration tool, and quotes such as Ronnie's "Yeah buddy! Light weight!". Feriado names are already in Spanish.
 
@@ -294,44 +417,6 @@ About 20,500 words, so ship in slices with English as the fallback:
 Use `src/data/exercises.es.json` keyed by id, loaded with a dynamic import only for Spanish. Search should match both languages, because people use English names at the gym too. **The owner should review the machine names:** real gym vocabulary ("polea al pecho", "camilla de femorales", "vuelos laterales") is what makes this feel native. Some of these terms are regional, so list synonyms as search aliases.
 
 **Done when.** The first slice is in, the setting is visible, and the whole app can be used in Spanish.
-
----
-
-## Phase 5: Training insights
-
-### 5.1 Muscle volume library · S
-
-**The data is already there.** All 117 exercises have primary muscles, across 16 distinct names. No schema change is needed.
-
-**Do.** Add a pure, tested `lib/muscles.ts` that returns weighted sets per muscle: primary counts as 1 set, secondary as 0.5. It must accept both logged sessions and a planned routine, since 5.2 and 5.3 both use it. Custom exercises have no muscle data, so map them from their `group`. Timed exercises count by sets like any other. Skip benchmarks. Don't reuse the engine's `weekMuscle`: it only exists for Hero, tracks 5 coarse groups and ignores Core.
-
-**Starting bands:** under 4 sets a week is low, 4–9 is building, 10–20 is the target, over 20 is high. The 10-set target already appears in `hero.ts`, citing Schoenfeld 2017.
-
-### 5.2 Body map · M
-
-A new "Muscles" tab in Progress: front and back figures as inline SVG (the CSP allows it), with 16 regions shaded by weekly sets.
-
-- Switch between this week and a 4-week average.
-- Tap a muscle to see its sets and the exercises behind them. Use `Sheet` for that.
-- Show a most-and-least-trained list too, so the information doesn't depend on color alone.
-
-**The art is the open question.** Either hand-draw simple shapes, or adapt an openly licensed SVG after checking its license. Avoid adding a runtime dependency for this.
-
-**A small "muscles hit" map** fits best on the workout page (`SessionView`). The end screen only just fits a phone now, so add it there only if something else makes room.
-
-### 5.3 Routine check: what's missing · M
-
-A short card on each routine and on your overall rotation: **at most 3 findings,** each with the reason and a suggested exercise you can add with one tap. Adding one must keep `exerciseIds` and `items` in sync.
-
-**Checks:**
-- Weekly sets per muscle: routine sets × (weekly goal ÷ number of routines). Use `goalAt()` or `g.weekGoal`, not `profile.weeklyGoal`.
-- Muscles with no work at all.
-- Push against pull, and quads against hamstrings.
-- Missing movement patterns: horizontal and vertical push and pull, squat, hinge, lunge, core, and carry for the Farmer's Walk. This needs a new `pattern` field in `CURATED`, then regenerating the catalog.
-
-Then compare with what you actually logged over the last 4 weeks, which catches a plan you aren't following.
-
-**Rule-based, not AI.** An LLM would need a new CSP host, an API key in a client-only app, and sending training data to a third party, for checks that plain rules handle well.
 
 ---
 
@@ -361,7 +446,68 @@ The room you see is the saved one brought up to date with your training (`syncRo
 
 ### R.4 Polish on a real phone · L
 
-First look on an iPhone 15, installed: it runs well, with an occasional dropped frame. Fixed since: a long press no longer selects text or shows the magnifier, the room starts at 10×10 (7×7 felt cramped), posters open up close, and a pinch zooms in further. The trophies became figures that say what they're for (a sneaker for visits, a torch for streaks, a barbell for strength, a globe for exploring: one per Awards category), standing at the front of each shelf where the shelf above can't hide them, and the cabinet opens up close with every trophy named. Still to do: the frame rate on an older phone, and more items.
+First look on an iPhone 15, installed: it runs well, with an occasional dropped frame. Fixed since: a long press no longer selects text or shows the magnifier, the room starts at 10×10 (7×7 felt cramped), posters open up close, and a pinch zooms in further. The trophies became figures that say what they're for (a sneaker for visits, a torch for streaks, a barbell for strength, a globe for exploring: one per Awards category), standing at the front of each shelf where the shelf above can't hide them, and the cabinet opens up close with every trophy named. Still to do: the frame rate on an older phone, best checked after R.6 and R.9. More items moved to their own steps, R.5 to R.10.
+
+### R.5 Christmas in the gym · M
+
+**It has a date:** live by mid-December, or it waits a year.
+
+**Add a small seasonal system** to `room.ts`. Each set has a date window and items that come out during it, such as a tree, string lights, a wreath and a Santa hat for Bro. In Argentina December is summer, so the set should suit a hot Christmas as much as a snowy one.
+
+**Decided:** some items free, the best bought with stars. Bought ones stay in the shop all year, as everything there does, so nothing has to be bought before it disappears. Every item, free or bought, comes out in its window and is packed away after it, kept rather than deleted, so next December the tree comes back where you left it.
+
+Prices follow R.2's bands until the owner settles them. The same system can serve later sets, such as New Year or the national holidays already in `holidays.ts`.
+
+**Shipped, December 2026.** Christmas runs from 1 December to 6 January (`SEASONS` in `room.ts`, a window that wraps the new year). A Christmas tree and a Santa hat are free every year; a grand tree (its lights switch like a lamp's), a pile of presents, string lights and a wreath are for sale, ★20–60, and stay in the shop all year, listed last out of season with when they come out. Out of season everything stays where it was placed but drops out of the room and Bro's look, and coming back it never moves what was placed meanwhile. Nothing is snowy, so it suits a hot Christmas.
+
+### R.6 Day and night, and lights you switch · M
+
+**Day and night:** the room's light follows the phone's clock when it opens: daylight, a warm evening, then a dark night where lamps and signs light the room.
+
+**Switches:** a tap on a lamp or a sign turns it on or off, and the room saves it with the item. That's an optional field on `Placed`: check that a save from an older build keeps it.
+
+**Frame rate:** keep to the scene's two real lights, and fake each lamp's glow with a glowing shade and a soft halo. Every extra real light costs every pixel, every frame.
+
+**Shipped, December 2026.** The room reads the clock when it opens (`dayTime()`: day from 7:00, dusk 18:00–21:00 and 5:00–7:00, night otherwise). It sets the scene's two real lights to match: warm daylight, a low orange sun, or dim blue moonlight. The window shows clouds, a sunset, or the moon and stars. Lamps and the neon sign glow through flat additive quads instead of real lights: a pool on the floor, a halo on the wall, and a glow around the shade after dark. The floor lamp's and the neon sign's cards switch them off and on, saved as `off: true`, which survives re-placing. In development, `?time=night` (or `dusk`, `day`) picks the light.
+
+### R.7 Turn things at an angle · S
+
+**Today:** items turn only in quarter turns (`Placed.rot`).
+
+**Do:** let one-tile floor items, the streak torch first, also turn by eighths, to stand diagonally in a corner. A one-tile item fills the same tile at any angle, so the floor plan doesn't change. Bigger items stay on quarter turns.
+
+**Check:** what an older build does with a `rot` of 0.5, before shipping.
+
+**Shipped, December 2026.** Turn moves one-tile floor items by an eighth (`turnStep()` in `room.ts`), so the torch can stand diagonally in a corner. Everything else still turns by quarters. An older build draws a half-way `rot` at the same angle and fits it in the same tile, so the change needs nothing from it.
+
+### R.8 Floors and zones · M
+
+Make the floor say what each area is for, as a real gym does:
+- **Bigger rugs and floor pieces,** sized for the 10×10 room: rubber tiles for free weights, a lifting platform, a strip of turf for carries, a cardio corner.
+- **Painted markings** such as LEGS, PUSH and PULL, drawn like the poster text.
+
+**To decide in the step:** whether training should also place each new machine in its zone (legs, push, pull), as `findSpot()` places it today, or leave arranging to you.
+
+### R.9 More to buy: gym extras and an Argentine corner · M
+
+**Gym extras:** a spin bike, a treadmill, a rower, a protein shaker and tub, a water cooler, a punching bag. They're decor you buy, not machines. They hold no medals, because cardio only counts through watch minutes.
+
+**An Argentine corner:** a mate with its bombilla, a thermos, a flag, and a football scarf in plain colours.
+
+**Rules:** no club crests, logos or brand names, here or anywhere in the room. Prices come from R.2's bands until the owner settles them.
+
+### R.10 Funny Bro posters · S
+
+**New posters** in the existing set (`POSTERS` and `POSTER_ART`), drawn with `drawBro()`, for example:
+- Bro with a six-pack;
+- Bro under a bar that bends with plates;
+- Bro flexing in a mirror.
+
+**Decided:** some free, the best bought. The free ones continue the visits ladder after the current twelve, so long-time members keep finding new ones.
+
+**Rule:** original jokes only. No parodies of real posters, films or brands.
+
+**Shipped, December 2026.** Eight new posters. Four continue the visits ladder: "Cardio" at 750 visits, "One thousand" at 1,000, "Inner peace" at 1,500 and "The long game" at 2,500. Four are sold for ★40 each in a new Bro posters section of the shop: "Six-pack" (a carton of eggs), "Heavy day" (the bar bends under the plates), "Form check" (flexing in the mirror) and "Spot me". A poster now has either `visits` or `price`, and only the visits ladder counts toward "your next poster".
 
 ## Phase 6: Public launch
 
@@ -411,7 +557,44 @@ The [design doc](docs/GAME_DESIGN.md#later-when-there-are-other-players) explain
 
 ---
 
-## Backlog traceability
+## Backlog (not scheduled)
+
+Things the owner wants eventually. Each moves into a phase, with a new step id, when its turn comes.
+
+### B.1 Leaderboards with friends · L
+
+Opt-in, and only among friends on the app, so after S.6. There are two kinds:
+
+- **Absolute:** everyone is scored on the same numbers, such as stars this week or this season. 6.4 already plans a weekly league on workout stars and Perfect Week stars only, so trophies and imported history can't swamp it.
+- **Relative:** strength compared fairly across sex and bodyweight. Powerlifting's scores (DOTS, IPF GL points) do this. None of the common ones adjusts for height, so leave height out unless a sound method turns up.
+
+**What has to hold:**
+- **Privacy:** the log is sealed, so each phone shares only the numbers its owner chooses, on purpose.
+- **Cheating:** scores are worked out on the phone, so they can be faked. That's fine among friends.
+- **The product rules:** nothing may reward maxing out or make anyone feel guilty.
+
+**Check against the design doc first:** this would be the first time Bro compares your lifts with another person's.
+
+**When:** it may merge into 6.4.
+
+### B.2 A name for the app · S
+
+Bro stays the mascot, and the app gets its own name.
+
+**It should:**
+- read well in English and Spanish;
+- be free as a domain and in app stores;
+- not clash with a gym brand's trademark.
+
+**Only the UI changes,** as it did from GymXP to Bro. The internal `gymxp` names stay (see CLAUDE.md, "The old name is load-bearing").
+
+**When:** before Phase 6, where strangers first see it.
+
+---
+
+## Requests
+
+Each request in the owner's words, shortened, and the step that answers it.
 
 | Original item | Step |
 |---|---|
@@ -433,3 +616,20 @@ The [design doc](docs/GAME_DESIGN.md#later-when-there-are-other-players) explain
 | que la app funcione para ella: cada cálculo de salud y medidas según el sexo | S.1 ✓ |
 | más ejercicios de glúteos y los más usados por mujeres | S.2 ✓ |
 | ella es la próxima usuaria, antes del español y del lanzamiento | Phase A, S.3–S.5 |
+| review all the docs so they match the app as it is now; remove old sections, keep what matters for development and decisions | D.1 |
+| put the week torch at an angle in the 3D gym | R.7 |
+| show the new 3D trophies in the app's trophies section; one name for achievements, trophies and awards | U.2 |
+| bigger rugs, floor options, ways to set legs apart from upper body, like a real gym | R.8 |
+| lamps and signs with lights you can toggle | R.6 |
+| seasonal decor, like Christmas | R.5 |
+| Argentine decor, like a mate | R.9 |
+| day or night, depending on when you open the app | R.6 |
+| decor like bicycles, treadmills, protein shakes | R.9 |
+| funny posters of Bro with a six-pack or lifting a ton | R.10 |
+| less text: long explanations and disclaimers behind an "i" (routine check, strength goal, Body) | U.3 |
+| a toggle to show or hide the muscles worked on a workout page | U.1 |
+| the 3D gym as its own icon in the navigation | U.4 |
+| pictures for exercises that don't have one | U.5 |
+| leaderboards with friends, optional: absolute, and relative by sex, height and weight | B.1 |
+| cool names for the app, keeping Bro as the mascot | B.2 |
+| keep track of all this and future requests, and decide the order | [How requests are tracked](#bro-roadmap), [Up next](#up-next) |

@@ -1,10 +1,12 @@
 # Accounts: the owner's guide
 
-What the owner does by hand for [Phase A](../ROADMAP.md#phase-a-private-accounts) and the people after it, in order. Everything else is code, built on branches as usual. Each section says when it's needed. Only step 1 is needed now.
+What the owner does by hand for [Phase A](../ROADMAP.md#phase-a-private-accounts) and the people after it, in order. Everything else is code, built on branches as usual. Each section says when it's needed.
+
+**Where this stands:** steps 1 to 5 were done in November 2026. They stay here in case a project ever has to be set up again. Step 6 is next, when she's ready.
 
 **Never paste into chat or commit:** the database passwords, a secret key (`sb_secret_…`) or the Gmail app password. The project URL and the publishable key (`sb_publishable_…`) are public by design. They only work within the database's rules, so they can go in the repo.
 
-## 1. Now: create the projects
+## 1. Create the projects
 
 1. Go to [supabase.com](https://supabase.com) and sign up. **Continue with GitHub** is quickest. When it asks for an organization, choose the **Free** plan.
 2. Create a **new project** named `Bro`:
@@ -20,7 +22,7 @@ What the owner does by hand for [Phase A](../ROADMAP.md#phase-a-private-accounts
    - Leave the password rules alone. The app checks the real password itself, and Supabase only ever sees a long derived secret.
 5. Copy each project's **Project URL** and **publishable key** and send them over. Both are under **Project Settings**: **Data API** for the URL, **API Keys** for the key. The app needs the URL without `/rest/v1`. Both projects are now recorded in `src/lib/supabaseConfig.ts`.
 
-Until the app uses them, the projects may pause after a week without activity. That's harmless: press **Restore** in the dashboard when we need them.
+A free project pauses after a week without activity. The nightly backup (step 4) keeps `Bro` awake, but `Bro test` can still pause. That's harmless: press **Restore** in the dashboard when it's needed.
 
 ## 2. With A.4: an email sender for password resets
 
@@ -42,7 +44,7 @@ Only **Forgot password** needs this. The reset email has to carry a code typed i
      <p>You'll also need your recovery key. The code works for one hour.</p>
      <p>If you didn't ask for this, ignore this email. Your account is safe.</p>
      ```
-5. Save. There's nothing to test yet: the reset screen arrives with A.4, and it gets tried on `Bro test` first.
+5. Save, then try **Forgot password** in the app against `Bro test` first.
 
 ## 3. With A.4: database setup and the guest list
 

@@ -6,11 +6,14 @@ const P: Record<string, string> = {
   // Bro as a glyph: kettlebell handle, body, two eyes. The Today tab.
   bro: 'M8.5 9.6V6.5A2.5 2.5 0 0 1 11 4h2a2.5 2.5 0 0 1 2.5 2.5v3.1 M10 9.5h4a6 6 0 0 1 6 6A5.5 5.5 0 0 1 14.5 21h-5A5.5 5.5 0 0 1 4 15.5a6 6 0 0 1 6-6z M9.6 15h.01 M14.4 15h.01',
   chart: 'M3 3v18h18 M7 15l4-4 3 3 6-7',
+  // Bro's gym: a room seen from above, two walls and the floor.
+  room: 'M3 15V9l9-4.5L21 9v6 M12 4.5v6 M3 15l9-4.5 9 4.5-9 4.5z',
   book: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5',
   trophy: 'M8 21h8 M12 17v4 M7 4h10v5a5 5 0 0 1-10 0z M17 5h3v2a3 3 0 0 1-3 3 M7 5H4v2a3 3 0 0 0 3 3',
   plus: 'M12 5v14 M5 12h14',
   minus: 'M5 12h14',
   x: 'M18 6 6 18 M6 6l12 12',
+  menu: 'M4 7h16 M4 12h16 M4 17h16',
   chevL: 'M15 18l-6-6 6-6',
   chevR: 'M9 18l6-6-6-6',
   chevD: 'M6 9l6 6 6-6',

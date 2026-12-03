@@ -24,7 +24,7 @@ function sampleData(): AppData {
   const r = rng(42);
   const t = today();
   d.profile = {
-    ...d.profile, name: 'Lucas', sex: 'male', heightCm: 173, birthYear: 1995, weeklyGoal: 3, goalWeightKg: 73, updatedAt: 1,
+    ...d.profile, name: 'Alex', sex: 'male', heightCm: 173, birthYear: 1995, weeklyGoal: 3, goalWeightKg: 73, updatedAt: 1,
     phases: [{ type: 'gain', start: addDays(t, -70) }], liftGoal: { name: 'Sam', kg: 55 },
   };
   const names = Object.keys(PLANS);

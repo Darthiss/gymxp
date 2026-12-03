@@ -264,7 +264,7 @@ export const ACHIEVEMENTS: AchievementDef[] = ALL
 
 export const ACH_BY_ID = new Map(ACHIEVEMENTS.map((a) => [a.id, a]));
 
-/** How the Awards tab groups trophies. Legend challenges live on the Legends tab. */
+/** How the Trophies tab (on Career) groups trophies. Legend challenges live on the Legends tab. */
 export const TROPHY_GROUPS: { name: string; categories: AchievementCategory[] }[] = [
   { name: 'Showing up', categories: ['Visits', 'Streaks', 'Perfect Weeks', 'Seasons', 'Habits'] },
   { name: 'Getting stronger', categories: ['All-Stars', 'Records', 'Stronger', 'Medals', 'Strength'] },

@@ -14,7 +14,7 @@ import type { AppData, Routine } from '../lib/types';
 import { activeRoutines, dayNumber, firstReps, routineItems } from '../lib/routines';
 import { buildSessions, freshImportDraft, PLAN_NAMES, type ImportDraft, type Plan, type PlanItem, type Row } from '../lib/backfill';
 import { ExercisePicker } from '../components/ExercisePicker';
-import { Confetti, DayNo, ExerciseThumb, LevelBadge, PageHead, Sheet, toast, ProgressBar } from '../components/ui';
+import { Confetti, DayNo, ExerciseThumb, InfoLine, LevelBadge, PageHead, Sheet, toast, ProgressBar } from '../components/ui';
 import { Icon } from '../components/Icon';
 
 const IMPORT_RANK = rankFor(levelForStars(RULES.importedStarCap)).title;
@@ -158,9 +158,15 @@ export function Backfill() {
   return (
     <div className="stack-lg">
       <PageHead title="Import past workouts" backTo="settings" />
-      <p className="small dim">
-        Been training before Bro? Add those days from memory. Estimates are fine: describe each kind of workout once, then list the days you went. The workouts get tagged <span className="tag">≈ estimated</span> and you can edit any of them later. They count toward your streak and trophies, and can earn stars up to {IMPORT_RANK}. Past that, stars come from workouts you log.
-      </p>
+      <div className="stack" style={{ gap: 6 }}>
+        <p className="small dim">Been training before Bro? Add those days from memory: describe each kind of workout once, then list the days you went.</p>
+        <InfoLine title="Imported workouts" more={<>
+          <p>Each imported workout is tagged <span className="tag">≈ estimated</span>, and you can edit any of them later.</p>
+          <p>They count toward your streak and trophies, and can earn stars up to {IMPORT_RANK}. Past that, stars come from workouts you log.</p>
+        </>}>
+          Estimates are fine, and you can edit them later.
+        </InfoLine>
+      </div>
 
       {/* ---------- 1. Workout plans ---------- */}
       <div className="stack">

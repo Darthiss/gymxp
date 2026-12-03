@@ -213,7 +213,7 @@ The weather and holiday bonuses keep their local charm but collapse from six XP 
 
 ### Trophies
 
-A big collection is part of the fun, including trophies you may never reach, so there are **136: 124 on the Awards tab and 12 legend challenges** (shelved for now, see [Legends](#legends)). Keep it large, and keep each one worth having.
+A big collection is part of the fun, including trophies you may never reach, so there are **136: 124 on the Trophies tab and 12 legend challenges** (shelved for now, see [Legends](#legends)). Keep it large, and keep each one worth having.
 
 | Rarity | Count | Pays | Takes a solid 3× lifter about | When you unlock it |
 |---|---|---|---|---|
@@ -260,6 +260,8 @@ For someone training on machines, the old score barely moved: Arnold was 1.6% af
 Six-Day Split is a one-off to brag about, not a schedule to keep: nothing else rewards training that often. Lift numbers stay labeled as commonly reported, training days are rough estimates, and no quotes or facts get invented.
 
 ## The screens
+
+Sketches from the design, November 2026. The live screens have moved on in the details (Bro, the gym card, the body map), but keep these priorities.
 
 ### Today: the habit comes first
 
@@ -348,7 +350,7 @@ The first thing it shows is what you did and how you got stronger, not a list of
 ### Career
 
 - **Overview:** your season medals, the rank ladder, your story, and lifetime stats.
-- **Awards:** a rarity summary and 4 groups (showing up, getting stronger, the work, just for fun). Each ladder is one card that opens to show all its tiers, and each group shows its 4 closest single trophies with "See all".
+- **Trophies:** a rarity summary and 4 groups (showing up, getting stronger, the work, just for fun). Each trophy shows its figure from the cabinet in Bro's gym, cast in its rarity's colour once won and a faint ghost before, so the two places look alike. Each ladder is one card that opens to show all its tiers, and each group shows its 4 closest single trophies with "See all".
 - **Legends:** four cards with the clock, the running total and the challenges.
 
 ### "How does this work?"
@@ -586,7 +588,7 @@ The next user is a woman, so every body and health formula was reviewed against 
 
 ## Bro's gym (prototype, December 2026)
 
-A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner's idea, live as a prototype from a card on Today since December 2026, and saved with the rest of your data, so it's where you left it.
+A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner's idea, live as a prototype since December 2026, with its own Gym tab, and saved with the rest of your data, so it's where you left it.
 
 **Earned things show progress; bought things are taste.** Training puts the gym itself in the room and makes it better. Almost all decoration and customisation is bought with stars, as the owner asked after the first look:
 
@@ -595,18 +597,22 @@ A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner
 | A machine's first medal (Bronze on any exercise it covers) | That machine. Nineteen machines cover the whole catalog except the benchmarks, with one of its own for each common machine lift: bench press, squat rack, deadlift platform, adjustable bench, pec deck, lat pulldown, seated row, leg press, leg extension, leg curl, hip machine, calf raise, glute machine and the rest |
 | Better medals | A better frame on that machine: plain iron with bronze fittings, then a whole frame of silver, gold, platinum, frosty diamond and a glowing master finish. The pads stay in the colour you pick |
 | Your heaviest set on it | Its load. Bars and the leg press carry the plates you'd really load, in competition colours (25 red, 20 blue, 15 yellow, 10 green, then smaller change plates), worked out from the logged weight less the bar. A weight stack is drawn mid-rep, with the plates your best pins (5 kg each) lifted off the rest. The adjustable bench has your heaviest pair of dumbbells, sized by weight. The squat rack shows your squat and the platform your deadlift, even if a shrug or hip thrust there went heavier. Assisted, timed and bodyweight-plus sets load nothing. It's the heaviest set ever, so like everything else it never goes down |
-| Trophies | The trophy cabinet: a shelf for each group on the Awards tab, each trophy a figure on a base, like a real one. The figure says what it's for, one per Awards category: a sneaker for visits, a torch for streaks, a calendar with a tick for Perfect Weeks, a laurel for seasons, a cup for habits, three stars for All-Stars, a podium for records, a rising chart for getting stronger, a medal for machine medals, a loaded bar for strength, a plate for volume, a kettlebell for sets, an hourglass for time, a flame for calories, a globe for exploring, an umbrella for weather, a gift for holidays, a bolt for specials and scales for the body. Its colour says the rarity (bronze, blue, purple, gold, pink), and legendary and mythic ones glow. A ladder of tiers stands once, as its best tier, a little bigger per tier. Empty spots show faint outlines of figures still to come, a gold bar along each shelf fills with that group, and a brass plate keeps the count. Its card shows each shelf's progress and the trophy you're closest to, and opens up close: every trophy drawn, named, with its category and tiers |
-| Gym visits | Motivational posters starring Bro, a new one at 1, 5, 10, 20, 30, 40, 50, 75, 100, 150, 250 and 500 visits: "Hang in there", "Rest is training too", "Leg day: Bro has no legs. Train yours." and so on. They cheer, joke or say rest, and never guilt. Only the newest goes up by itself; the rest wait in storage. Tap one to look at it up close. "Just do it" became "Just lift it", since the original is a brand's slogan |
+| Trophies | The trophy cabinet: a shelf for each group on the Trophies tab, each trophy a figure on a base, like a real one. The figure says what it's for, one per trophy category: a sneaker for visits, a torch for streaks, a calendar with a tick for Perfect Weeks, a laurel for seasons, a cup for habits, three stars for All-Stars, a podium for records, a rising chart for getting stronger, a medal for machine medals, a loaded bar for strength, a plate for volume, a kettlebell for sets, an hourglass for time, a flame for calories, a globe for exploring, an umbrella for weather, a gift for holidays, a bolt for specials and scales for the body. Its colour says the rarity (bronze, blue, purple, gold, pink), and legendary and mythic ones glow. A ladder of tiers stands once, as its best tier, a little bigger per tier. Empty spots show faint outlines of figures still to come, a gold bar along each shelf fills with that group, and a brass plate keeps the count. Its card shows each shelf's progress and the trophy you're closest to, and opens up close: every trophy drawn, named, with its category and tiers |
+| Gym visits | Motivational posters starring Bro, a new one at 1, 5, 10, 20, 30, 40, 50, 75, 100, 150, 250, 500, 750, 1,000, 1,500 and 2,500 visits: "Hang in there", "Rest is training too", "Leg day: Bro has no legs. Train yours.", "Cardio: Bro rolls. You run." and so on, so long-time members keep finding new ones. The best few are sold in the shop instead: Bro holding up a six-pack of eggs, a bar bending under its plates, a form check in the mirror and a spotter. They cheer, joke or say rest, and never guilt. Only the newest goes up by itself; the rest wait in storage. Tap one to look at it up close. "Just do it" became "Just lift it", since the original is a brand's slogan: the jokes are always our own |
 | Rank | The rank banner, and a bigger room: 10×10 at the start, 11×11 at Bronze Lifter, 12×12 at Gold Lifter and 13×13 at Diamond Lifter. It started at 7×7, which felt cramped on a phone with a few machines in it |
 | Your best streak | The streak torch, there from day one. It burns as big as your *best* streak's flame, from a Spark to an Eternal blue fire, shows your best streak in weeks, and never goes out |
 | Level 31, 70 and 125 | Bro's champion belt, crown and Olympian laurel: the only clothes that are earned, so they mean something when you see them |
+
+**The room keeps your hours.** It opens in daylight, in the warm low light of dawn and dusk, or at night, by the phone's clock. At night the room goes dark blue, the window shows the moon and stars, and lamps and signs light it. Each lamp and sign switches off and on from its card.
+
+**Christmas comes out every year,** from 1 December to 6 January. A Christmas tree and a Santa hat for Bro are free; a grand tree with lights you can switch, a pile of presents, string lights and a wreath are for sale, all year round. Nothing in it is snowy, so it suits a summer Christmas in Argentina as well as a winter one. On 7 January it all goes into storage, and next December it comes back in the same spot. The same system can bring other seasons later.
 
 **Stars buy the rest**: plants, furniture, gym things (lockers, plyo boxes, battle ropes, a punching bag), wall pictures, nine walls, seven floors and Bro's clothes (hats, a horned helmet, sunglasses, a visor, a moustache, gloves, wraps, a lifting belt). The room starts as a gym, in painted block and black rubber. You can try anything before buying it: decor appears in your room ready to drag, walls and floors go up, and Bro puts clothes on, all without spending a star until you tap Buy.
 
 **The rules, so it never fights the game:**
 - **Spending never lowers your level.** Levels count every star ever earned; the shop spends what's left over. If a rules change ever re-scores the log below what's been spent, the balance stops at 0 and everything bought stays.
 - **Nothing is taken away and nothing decays.** No plants that wilt, no mess when you rest. On rest weeks Bro is just glad to see you.
-- **No limited-time items, no daily shop.** Both are the fake urgency the rest of the design avoids. A new item each Monday that then stays for good would fit "something new every Monday".
+- **No limited-time items, no daily shop.** Both are the fake urgency the rest of the design avoids. A new item each Monday that then stays for good would fit "something new every Monday". Seasonal decor, such as Christmas, comes out in its season and is packed away after it, kept for next year: some of it free, the best bought, and whatever is for sale stays for sale all year.
 - **Nothing that protects a streak is for sale.**
 - One currency: stars. No gems.
 
@@ -616,7 +622,8 @@ Workout stars and Perfect Weeks suit friends and public leagues well, because th
 
 - **Weekly friend league, scored on those two only.** Trophies pay big one-offs and imported history could add a burst, either of which would swamp a weekly table. [Competition was the strongest gamified arm in a 602-person trial](https://www.healio.com/news/primary-care/20190909/gamification-may-improve-effectiveness-of-weight-loss-interventions), and it lasted after the game ended. But [leaderboards can push away less competitive people](https://pmc.ncbi.nlm.nih.gov/articles/PMC8916940), so make it opt-in and keep groups small.
 - **Friend streaks,** for two people keeping a streak together.
-- **Reminders.** Push needs a server, and on iOS it [only works for apps added to the Home Screen](https://documentation.onesignal.com/docs/en/web-push-for-ios). Accounts arrive in Phase A; reminders wait for Phase 6.3.
+- **Reminders.** Push needs a server, and on iOS it [only works for apps added to the Home Screen](https://documentation.onesignal.com/docs/en/web-push-for-ios). Accounts are live since Phase A; reminders wait for Phase 6.3.
+- **Leaderboards with friends** ([B.1 in the roadmap](../ROADMAP.md#b1-leaderboards-with-friends--l)): an absolute one on the stars above, and perhaps a relative strength one, adjusted for sex and bodyweight as powerlifting's DOTS score is. Comparing lifts between people is new ground for Bro, so that one needs its own design review against the lines above first.
 - **Rule changes affect everyone.** Scores derive from the log, so changing a rule or removing a trophy can lower a level someone earned. Settle what's frozen before launch: see [Phase 6.1](../ROADMAP.md#61-settle-what-cant-change-later--m).
 
 ## Alternatives rejected

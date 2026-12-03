@@ -5,9 +5,9 @@ import { getStore, useData } from '../lib/store';
 import { addDays, fmtDate, fmtNum, num, today, uid, weekKey } from '../lib/util';
 import { LineChart } from '../components/charts';
 import { Icon } from '../components/Icon';
-import { Cell, Empty, ProgressBar, Ring, Segmented, Sheet, toast } from '../components/ui';
+import { Cell, Empty, InfoLine, ProgressBar, Ring, Segmented, Sheet, toast } from '../components/ui';
 import {
-  ageOn, bmiApplies, bmiLabel, bmiOf, bodyFatBand, compositionAt, currentPhase, DISCLAIMER_SHORT, ffmiLabel, ffmiMarks, goalAllowed, latestMeasure,
+  ageOn, bmiApplies, bmiLabel, bmiOf, bodyFatBand, compositionAt, currentPhase, DISCLAIMER, DISCLAIMER_SHORT, ffmiLabel, ffmiMarks, goalAllowed, latestMeasure,
   liveWeights, MEASURE_DAYS, measureNear, measuresFor, PHASE_LABEL, phaseSummary, QUALITY_MIN_KG, QUALITY_MIN_WEEKS, qualityLabel, rateAdvice,
   rateBands, trendKg, weeklyAverages, WHTR_MAX, WHTR_MIN, whtrLabel, whtrOf, withPhase, type Composition, type Measure, type PhaseSummary,
 } from '../lib/body';
@@ -65,7 +65,7 @@ export function Body() {
   return (
     <div className="stack-lg">
       {!p.sex && entries.length > 0 && (
-        <div className="notice small">Set your sex in Settings: body fat, healthy ranges, the lean-gain pace and heart rate all use formulas that differ for women and men.</div>
+        <div className="notice small">Set your sex in Settings, so body fat, healthy ranges and your pace use the right formulas.</div>
       )}
       <PhaseCard s={summary} nowKg={week?.kg ?? 0} sex={p.sex} onEdit={() => setEditPhase(true)} />
       {entries.length > 0 && <WeightCard entries={entries} p={p} />}
@@ -107,10 +107,13 @@ function PhaseCard({ s, nowKg, sex, onEdit }: { s: PhaseSummary | null; nowKg: n
             <span className="tiny muted num">{signed(rate.pctPerMonth)}% of bodyweight</span>
           </div>
           <div className="small">{rateAdvice(phase.type, band)}</div>
-          {nowKg > 0 && <div className="tiny dim">{paceText(phase.type, nowKg, sex)}. Weekly averages, {short(rate.from.week)} → {short(rate.to.week)}.</div>}
+          <PaceLine s={s} nowKg={nowKg} sex={sex} />
         </div>
       ) : (
-        <p className="small dim" style={{ lineHeight: 1.45 }}>Your rate shows from about week 4, comparing weekly averages. Weigh in 3–4 mornings a week, after the bathroom and before eating.{nowKg > 0 ? ` ${paceText(phase.type, nowKg, sex)}.` : ''}</p>
+        <div className="stack" style={{ gap: 4 }}>
+          <p className="small dim">Your rate shows from about week 4.</p>
+          <PaceLine s={s} nowKg={nowKg} sex={sex} />
+        </div>
       )}
       {phase.type === 'cut' && sex === 'female' && (
         <div className="tiny muted" style={{ lineHeight: 1.45 }}>If your period becomes irregular or stops during a cut, eat more and see a doctor: it is the main sign of eating too little for your training (RED-S).</div>
@@ -132,12 +135,36 @@ function PhaseCard({ s, nowKg, sex, onEdit }: { s: PhaseSummary | null; nowKg: n
       )}
       {phase.type === 'gain' && (
         s.quality !== null ? (
-          <div className="small">Gain quality <b className="num">{fmtNum(s.quality, 2)}</b>: {qualityLabel(s.quality)}. That's lean mass gained ÷ weight gained, from your tape measurements. Around 0.5 or more is a good lean gain.</div>
+          <InfoLine className="small" title="Gain quality" more={<>
+            <p>Gain quality is the lean mass you've gained divided by all the weight you've gained, worked out from your tape measurements. Around 0.5 or more is a good lean gain.</p>
+            <p>It rests on the tape estimate of body fat, so read it as a trend over months rather than an exact number.</p>
+            <p>{DISCLAIMER_SHORT}</p>
+          </>}>
+            Gain quality <b className="num">{fmtNum(s.quality, 2)}</b>: {qualityLabel(s.quality)}.
+          </InfoLine>
         ) : (
-          <div className="tiny muted">Gain quality (how much of the gain is lean) shows from week {QUALITY_MIN_WEEKS} and {QUALITY_MIN_KG} kg gained, with your waist, neck{sex === 'female' ? ' and hips' : ''} measured near the start and since.</div>
+          <InfoLine title="Gain quality" more={<p>Gain quality shows how much of what you've gained is lean mass. It appears from week {QUALITY_MIN_WEEKS}, once you've gained {QUALITY_MIN_KG} kg and measured your waist, neck{sex === 'female' ? ' and hips' : ''} near the start and since.</p>}>
+            Gain quality, how much of the gain is lean, shows from week {QUALITY_MIN_WEEKS}.
+          </InfoLine>
         )
       )}
     </div>
+  );
+}
+
+/** The healthy pace for this phase on screen; how the rate is worked out, and how to eat for it, behind the ⓘ. */
+function PaceLine({ s, nowKg, sex }: { s: PhaseSummary; nowKg: number; sex: Sex | '' }) {
+  const { phase, rate } = s;
+  return (
+    <InfoLine title={PHASE_LABEL[phase.type]} more={<>
+      <p>{rate
+        ? `Bro compares your weekly averages, ${short(rate.from.week)} against ${short(rate.to.week)}, so one heavy or light morning doesn't move it.`
+        : "Bro compares weekly averages about 4 weeks apart, so one heavy or light morning doesn't move it."} Weigh in 3–4 mornings a week, after the bathroom and before eating.</p>
+      <p>{phaseHelp(phase.type, sex)}</p>
+      <p>{DISCLAIMER_SHORT} Calorie numbers are rough starting points: adjust them by what your weekly average does.</p>
+    </>}>
+      {nowKg > 0 ? `${paceText(phase.type, nowKg, sex)}.` : 'Weigh in 3–4 mornings a week to see your rate.'}
+    </InfoLine>
   );
 }
 
@@ -209,14 +236,18 @@ function WeightCard({ entries, p }: { entries: WeightEntry[]; p: Profile }) {
         <LineChart points={points} unit="kg" color="var(--info)" label={weeks.length >= 2 ? 'Bodyweight, weekly average' : 'Bodyweight'} refLine={goal ? { y: goal, label: `goal ${goal} kg` } : undefined} />
       )}
       <div className="stack tiny muted" style={{ gap: 6, lineHeight: 1.45 }}>
-        <p>One weigh-in swings a kilo either way with water, salt and food, so Bro reads the Monday–Sunday average. Weigh in 3–4 mornings a week, after the bathroom and before eating.</p>
-        {p.sex === 'female' && <p>Around your period, water retention can add about half a kilo or more for a few days. The rate compares weeks 4 weeks apart, which lines up with a typical cycle, so it mostly cancels out. A heavier week around your period isn't fat.</p>}
-        {goal && trend !== null && <p>Your goal weight is judged on the average of your last 3 weigh-ins: {fmtNum(trend, 1)} kg now.</p>}
-        {whtr !== null && <p>Waist ÷ height {whtr.toFixed(2)}: {whtrLabel(whtr)}. Under 0.5 is the commonly used healthy cut-off, and muscle doesn't distort it.</p>}
-        {bmi !== null && <p>BMI {fmtNum(bmi, 1)}: {bmiLabel(bmi)}. BMI can't tell muscle from fat, so people who lift often read high{whtr === null ? '. Add your waist below for a better guide' : ''}.</p>}
         {!p.heightCm && <p>Add your height in Settings to see BMI, waist ÷ height and body fat.</p>}
         {p.goalWeightKg && !goal && <p>Your goal weight is under a healthy weight for your height, so it isn't tracked. You can change it in Settings.</p>}
-        <p>{DISCLAIMER_SHORT}</p>
+        <InfoLine title="Your weight" more={<>
+          <p>One weigh-in swings a kilo either way with water, salt and food, so Bro reads the Monday–Sunday average. Weigh in 3–4 mornings a week, after the bathroom and before eating.</p>
+          {p.sex === 'female' && <p>Around your period, water retention can add about half a kilo or more for a few days. The rate compares weeks 4 weeks apart, which lines up with a typical cycle, so it mostly cancels out. A heavier week around your period isn't fat.</p>}
+          {goal && trend !== null && <p>Your goal weight is judged on the average of your last 3 weigh-ins: {fmtNum(trend, 1)} kg now.</p>}
+          {whtr !== null && <p><b>Waist ÷ height {whtr.toFixed(2)}:</b> {whtrLabel(whtr)}. Under 0.5 is the commonly used healthy cut-off, and muscle doesn't distort it.</p>}
+          {bmi !== null && <p><b>BMI {fmtNum(bmi, 1)}:</b> {bmiLabel(bmi)}. BMI can't tell muscle from fat, so people who lift often read high{whtr === null ? '. Add your waist below for a better guide' : ''}.</p>}
+          <p>{DISCLAIMER}</p>
+        </>}>
+          {DISCLAIMER_SHORT}
+        </InfoLine>
       </div>
     </div>
   );
@@ -272,13 +303,16 @@ function CompositionCard({ entries, p, comp, since }: { entries: WeightEntry[]; 
       {changed && (
         <div className="small">Since {short(changed.date)}: lean mass <b className="num">{signed(comp.leanKg - changed.leanKg)} kg</b>, fat <b className="num">{signed(comp.fatKg - changed.fatKg)} kg</b>.</div>
       )}
-      <div className="stack tiny muted" style={{ gap: 6, lineHeight: 1.45 }}>
+      <InfoLine title="Body composition" more={<>
         <p>Body fat comes from the US Navy tape formula (waist, neck{female ? ', hips' : ''} and height). It can be 3–4% off, but mostly in the same direction for the same person, so watch how it changes over months, not the exact number.</p>
         {female
           ? <p>FFMI is lean mass for your height. Active women average about 15–16 and female college athletes about 19 (Harty et al. 2019), so about {marks.trained} is a visibly trained, athletic physique; about {marks.top} is near the top even for athletes.</p>
           : <p>FFMI is lean mass for your height, adjusted to 1.80 m. About {marks.trained} is a visibly trained natural physique, and about {marks.top} is where natural lifters top out after many years (Kouri et al. 1995).</p>}
         {range && <p>Healthy ranges are Gallagher et al. (2000): the body fat that matches a healthy BMI at your age and sex. They're provisional, and your estimate is ±3–4% on top.</p>}
-      </div>
+        <p>{DISCLAIMER}</p>
+      </>}>
+        Watch the trend more than the exact number. {DISCLAIMER_SHORT}
+      </InfoLine>
     </div>
   );
 }
@@ -303,10 +337,22 @@ function MeasuresCard({ entries, p, since }: { entries: WeightEntry[]; p: Profil
           );
         })}
       </div>
-      <p className="tiny muted" style={{ padding: '0 4px', lineHeight: 1.45 }}>
-        Waist every 2 weeks, the rest monthly, on a weigh-in morning.{p.sex === 'female' ? ' Measure at the same point in your cycle each month, for example the week after your period: bloating peaks on its first day and can add a centimetre or two to your waist.' : ''} Once a month, take progress photos too: front, side and back, same light, same spot, same time of day. Keep them on your phone; Bro doesn't store photos.
-      </p>
+      <InfoLine title="How to measure" style={{ padding: '0 4px' }} more={<MeasureHelp p={p} />}>
+        Waist every 2 weeks, the rest monthly, on a weigh-in morning.
+      </InfoLine>
     </div>
+  );
+}
+
+/** When and how to take each measurement, and progress photos: behind an ⓘ on the card and in the form. */
+function MeasureHelp({ p }: { p: Profile }) {
+  return (
+    <>
+      <p>Measure your waist every 2 weeks and the rest once a month, on a weigh-in morning.{p.sex === 'female' ? ' Measure at the same point in your cycle each month, for example the week after your period: bloating peaks on its first day and can add a centimetre or two to your waist.' : ''}</p>
+      <p>Use a soft tape, snug but not pressing into the skin, and fill in only what you measured that day.</p>
+      {fieldsFor(p).map((m) => <p key={m.key}><b>{m.label}:</b> {m.how}</p>)}
+      <p>Once a month, take progress photos too: front, side and back, same light, same spot, same time of day. Keep them on your phone; Bro doesn't store photos.</p>
+    </>
   );
 }
 
@@ -370,10 +416,9 @@ function LogForm({ entries, p }: { entries: WeightEntry[]; p: Profile }) {
               </div>
             ))}
           </div>
-          <div className="stack tiny muted" style={{ gap: 4, lineHeight: 1.45 }}>
-            {fieldsFor(p).map((m) => <p key={m.key}><b style={{ color: 'var(--text-2)' }}>{m.label}:</b> {m.how}</p>)}
-            <p>Use a soft tape, snug but not pressing into the skin. Fill in only what you measured today.</p>
-          </div>
+          <InfoLine title="How to measure" more={<MeasureHelp p={p} />}>
+            Fill in only what you measured today.
+          </InfoLine>
         </div>
       )}
       <button className="btn primary block" onClick={add}><Icon name="check" size={18} stroke={2.8} /> {existing && !kg.trim() ? 'Add to this weigh-in' : 'Save'}</button>

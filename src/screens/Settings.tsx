@@ -8,7 +8,7 @@ import { RULES, withWeeklyGoal } from '../lib/engine';
 import { fmtDate, num, toISODate, today } from '../lib/util';
 import type { Profile, Sex } from '../lib/types';
 import { BMI_MAX, DISCLAIMER, goalAllowed, kgAtBmi, minGoalKg } from '../lib/body';
-import { CellIcon, PageHead, SyncBadge, toast } from '../components/ui';
+import { CellIcon, InfoLine, PageHead, SyncBadge, toast } from '../components/ui';
 import { Icon } from '../components/Icon';
 import { RecoveryKeyBox } from '../components/RecoveryKey';
 import { PrivacyText } from '../components/Privacy';
@@ -71,7 +71,13 @@ function ProfileCard() {
         <label className="field">Height (cm)<input className="input" inputMode="decimal" value={f.heightCm} onChange={(e) => setF({ ...f, heightCm: e.target.value })} /></label>
         <label className="field">Goal weight (kg)<input className="input" inputMode="decimal" value={f.goalWeightKg} onChange={(e) => setF({ ...f, goalWeightKg: e.target.value })} placeholder="optional" /></label>
       </div>
-      <p className="tiny muted">Sex and birth year pick the formulas that differ between women and men: body fat and its healthy range, FFMI, the lean-gain pace, which measurements to take, and max heart rate. With Other, Bro uses the ones that don't depend on sex.</p>
+      <InfoLine title="Why Bro asks" more={<>
+        <p>Sex and birth year pick the formulas that differ between women and men: body fat and its healthy range, FFMI, the lean-gain pace, which measurements to take, and max heart rate.</p>
+        <p>With Other, Bro uses the ones that don't depend on sex.</p>
+        <p>They stay in your own data, like the rest of your log.</p>
+      </>}>
+        Sex and birth year pick the right health formulas for you.
+      </InfoLine>
       {height && height > 100 && height < 250 && (
         <p className="tiny muted">For your height, {minGoalKg(height)}–{Math.floor(kgAtBmi(BMI_MAX, height))} kg is the range usually called healthy (BMI 18.5–25). Muscle can put you above it.</p>
       )}
@@ -104,7 +110,7 @@ function WatchCard() {
         <h2 className="row" style={{ gap: 10 }}><CellIcon name="watch" color="#30d158" />Apple Watch</h2>
         <button className="btn sm" onClick={() => setOpen((v) => !v)}>{open ? 'Hide' : 'Set up'}</button>
       </div>
-      <p className="small dim">Keep workout minutes and active calories with your stats. Enter them by hand, or build a one-tap iOS Shortcut that grabs your latest workout.</p>
+      <p className="small dim">Keep workout minutes and calories with your stats: type them in, or set up a one-tap Shortcut.</p>
       {open && (
         <div className="stack small">
           <ol className="steps-guide">

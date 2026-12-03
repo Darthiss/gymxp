@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useData } from '../lib/store';
 import { fmtBeat, fmtSet } from '../lib/exercises';
 import { useExerciseMap, useGame } from '../lib/game';
@@ -9,12 +10,25 @@ import { ExerciseThumb, PageHead, StarRating } from '../components/ui';
 import { BodyMap } from '../components/BodyMap';
 import { fmtSets, ranked, relativeBands, sessionEntries, volumeOf } from '../lib/muscles';
 
+// Whether a workout page shows its muscle map. Per phone, in plain localStorage like `logmode`:
+// it isn't sensitive and doesn't need to sync. Tests run in Node, so the reads are guarded.
+const MUSCLES_KEY = 'gymxp:musclemap';
+const musclesShown = () => {
+  try { return localStorage.getItem(MUSCLES_KEY) !== 'hide'; } catch { return true; }
+};
+const saveMusclesShown = (on: boolean) => {
+  try { if (on) localStorage.removeItem(MUSCLES_KEY); else localStorage.setItem(MUSCLES_KEY, 'hide'); } catch { /* private mode */ }
+};
+const listOf = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
 export function SessionView({ id }: { id: string }) {
   const data = useData();
   const g = useGame();
   const exMap = useExerciseMap();
   const s = data.sessions.find((x) => x.id === id && !x.deleted);
   const r = g.sessions.get(id);
+  const [showMuscles, setShowMuscles] = useState(musclesShown);
+  useEffect(() => saveMusclesShown(showMuscles), [showMuscles]);
   if (!s || !r) return <PageHead title="Workout not found" backTo="" />;
   const w = s.watch;
   const vol = volumeOf(sessionEntries(s, exMap), exMap).sets;
@@ -60,8 +74,12 @@ export function SessionView({ id }: { id: string }) {
 
       {hit.length > 0 && (
         <div className="stack">
-          <div className="section-title">Muscles worked</div>
-          <a className="card card-link row" href="#/progress?tab=muscles" style={{ gap: 14 }}>
+          <button className="section-title section-toggle" aria-expanded={showMuscles} onClick={() => setShowMuscles(!showMuscles)}>
+            Muscles worked
+            <span className="row" style={{ gap: 2 }}>{showMuscles ? 'Hide' : 'Show'}<Icon name={showMuscles ? 'chevU' : 'chevD'} size={15} stroke={2.4} /></span>
+          </button>
+          {!showMuscles && <div className="small dim" style={{ margin: '0 4px' }}>Mostly {listOf(hit.slice(0, 3).map((m) => m.toLowerCase()))}.</div>}
+          {showMuscles && <a className="card card-link row" href="#/progress?tab=muscles" style={{ gap: 14 }}>
             <BodyMap bands={shade} width={80} style={{ flex: 'none', width: 170 }} label={`Muscles worked: ${hit.map((m) => `${m} ${fmtSets(vol[m])} sets`).join(', ')}`} />
             <div className="grow stack" style={{ gap: 7, minWidth: 0 }} aria-hidden="true">
               {hit.slice(0, 6).map((m) => (
@@ -73,7 +91,7 @@ export function SessionView({ id }: { id: string }) {
               {hit.length > 6 && <div className="tiny muted">+{hit.length - 6} more</div>}
               <div className="tiny accent bold" style={{ marginTop: 2 }}>Your week by muscle</div>
             </div>
-          </a>
+          </a>}
         </div>
       )}
 

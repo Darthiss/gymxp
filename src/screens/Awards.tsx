@@ -10,6 +10,7 @@ import { fmtProgress } from '../lib/today';
 import { fmtDate, fmtKg, fmtNum, plural } from '../lib/util';
 import { navigate, type Route } from '../lib/router';
 import { Icon } from '../components/Icon';
+import { TrophyFigure } from '../components/TrophyFigure';
 import { Cell, LargeTitle, Ring, Segmented, SectionHead, Sheet, ProgressBar } from '../components/ui';
 
 type Tab = 'overview' | 'achievements' | 'legends';
@@ -30,7 +31,7 @@ export function Awards({ route }: { route: Route }) {
       <LevelCard g={g} />
       <Segmented<Tab>
         value={tab}
-        options={[['overview', 'Overview'], ['achievements', `Awards ${g.unlocked.length}`], ...(FEATURES.legends ? [['legends', 'Legends'] as [Tab, string]] : [])]}
+        options={[['overview', 'Overview'], ['achievements', `Trophies ${g.unlocked.length}`], ...(FEATURES.legends ? [['legends', 'Legends'] as [Tab, string]] : [])]}
         onChange={(t) => navigate(t === 'overview' ? 'awards' : `awards?tab=${t}`, true)}
       />
       {tab === 'overview' && <Overview />}
@@ -167,7 +168,7 @@ function TrophyCard({ a, u, prog }: { a: AchievementDef; u?: UnlockedAchievement
   return (
     <div className={`ach rar-${a.rarity} ${u ? 'unlocked' : 'locked'}`}>
       <span className="star-chip chip-corner gold">+{a.stars}★</span>
-      <div className="medal">{a.icon}</div>
+      <div className="medal fig"><TrophyFigure a={a} won={!!u} /></div>
       <div className="title">{a.title}</div>
       <div className="tiny dim" style={{ lineHeight: 1.35 }}>{a.desc}</div>
       {a.rarity !== 'common' && <div className="rarity">{cap(a.rarity)}</div>}
@@ -193,7 +194,7 @@ function FamilyCard({ name, tiers, onOpen }: { name: string; tiers: AchievementD
   const from = current?.target ?? 0;
   return (
     <button className={`family${current ? '' : ' none'}`} onClick={onOpen} aria-label={`${name}: ${done.length} of ${tiers.length}. See all`}>
-      <div className={`medal rar-${(current ?? tiers[0]).rarity}`}>{(current ?? tiers[0]).icon}</div>
+      <div className={`medal fig rar-${(current ?? tiers[0]).rarity}`}><TrophyFigure a={current ?? tiers[0]} won={!!current} /></div>
       <div className="grow stack" style={{ gap: 5, minWidth: 0 }}>
         <div className="row between" style={{ gap: 8 }}>
           <span className="bold ellipsis">{name}</span>

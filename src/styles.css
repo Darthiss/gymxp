@@ -130,11 +130,19 @@ p { margin: 0; }
 .section-head h2 { font-size: 1.32rem; font-weight: 800; }
 .section-head a, .section-head button { font-size: 0.9rem; font-weight: 600; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; }
 .section-title { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-2); font-weight: 650; margin: 6px 4px -4px; }
+/* The icon adds no width to its line (it sits in the padding), so it never wraps onto a line of its own. */
+.info-line { display: block; width: fit-content; max-width: 100%; background: none; border: 0; padding: 0 20px 0 0; text-align: left; line-height: 1.45; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.info-line .info-i { display: inline-block; vertical-align: -0.2em; margin: 0 -20px 0 5px; color: var(--accent); }
+.info-line:active { opacity: 0.6; }
+.info-more { display: flex; flex-direction: column; gap: 10px; font-size: 0.9rem; line-height: 1.55; color: var(--text-2); }
+.info-more b, .info-more h4 { color: var(--text); }
+.info-more h4 { margin: 6px 0 -4px; font-size: 0.95rem; }
+.section-toggle { display: flex; justify-content: space-between; align-items: center; background: none; border: 0; padding: 0; font-family: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 
 /* ---------- Tab bar (floating glass) ---------- */
 .tabbar {
   position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(12px + var(--safe-b));
-  display: flex; gap: 10px; justify-content: center; padding: 0 16px; pointer-events: none;
+  display: flex; gap: 8px; justify-content: center; padding: 0 12px; pointer-events: none;
 }
 .tabbar .pill {
   pointer-events: auto; flex: 1; max-width: 420px; height: var(--tab-h); border-radius: 999px; padding: 5px; display: flex;
@@ -156,7 +164,14 @@ p { margin: 0; }
 .tabbar .fab:active { transform: scale(0.92); }
 .app.focus .tabbar { display: none; }
 
-.tabbar .brand, .tabbar .fab .lbl { display: none; }
+.tabbar .brand, .tabbar .fab .lbl, .tabbar .pill a.wide-only { display: none; }
+.tabbar .pill .menu-tab {
+  flex: 0 0 34px; display: grid; place-items: center; border: 0; padding: 0; border-radius: 999px; background: none; color: var(--text-2);
+  font-family: inherit; cursor: pointer; transition: color 0.2s, background 0.25s var(--ease); -webkit-tap-highlight-color: transparent;
+}
+.tabbar .pill .menu-tab.active { color: var(--accent); background: rgba(255, 255, 255, 0.1); }
+.tabbar .pill .menu-tab:active { transform: scale(0.94); }
+@media (max-width: 380px) { .tabbar .pill a { font-size: 0.62rem; } }
 
 /* Desktop: a real sidebar (brand, New workout, roomy icon + label rows). */
 @media (min-width: 900px) {
@@ -175,6 +190,8 @@ p { margin: 0; }
   .tabbar .pill { order: 2; flex: none; flex-direction: column; height: auto; max-width: none; padding: 0; gap: 2px; border-radius: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
   .tabbar .pill a { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; height: 44px; padding: 0 14px; border-radius: 999px; font-size: 0.95rem; font-weight: 600; }
   .tabbar .pill a:hover { background: rgba(255, 255, 255, 0.05); color: var(--text); }
+  .tabbar .pill a.wide-only { display: flex; }
+  .tabbar .pill .menu-tab { display: none; }
   .tabbar .pill a.active { background: rgb(var(--accent-rgb) / 0.12); box-shadow: none; }
   .main { padding: calc(32px + var(--safe-t)) 40px 56px calc(240px + 40px); max-width: calc(720px + 240px + 80px); }
   .app.focus .main { padding-left: 40px; max-width: calc(720px + 80px); }
@@ -558,6 +575,10 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .family:active { transform: scale(0.985); }
 .family .medal { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 1.5rem; background: color-mix(in srgb, var(--rar) 16%, transparent); box-shadow: inset 0 0 0 1px var(--rar); }
 .family.none .medal { background: var(--fill); box-shadow: none; filter: grayscale(1); opacity: 0.45; }
+/* A trophy's 3D figure in place of its emoji: a little bigger, and a locked one's ghost is faint enough already. */
+.medal.fig { width: 54px; height: 54px; }
+.medal .trophy-fig { width: 48px; height: 48px; display: block; }
+.ach.locked .medal.fig:has(.trophy-fig), .family.none .medal.fig:has(.trophy-fig) { filter: none; opacity: 1; }
 
 /* Your story */
 .story-icon { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 1.05rem; background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--rar, currentColor); }

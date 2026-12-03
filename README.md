@@ -14,42 +14,44 @@ Records, 124 trophies, quarterly season medals and weekly challenges add to that
 ## What's in the app
 
 - **Workout logger:** log live at the gym or afterwards. It shows your stars as you go and what it takes to beat your last time, fills in the next weight once you've hit the top of your rep range, keeps warm-ups out of your stats, and lets you change the exercise order when a machine is taken.
-- **Routines:** save your coach's plan with sets and reps, and use it as a checklist at the gym.
+- **Routines:** save your coach's plan with sets and reps, numbered as the days of your rotation, and use it as a checklist at the gym. A short check points out what the rotation misses, such as a muscle with no work or more pushing than pulling, and adds a suggested exercise with one tap.
 - **Exercise guide:** 135 exercises, including the usual glute work, with a description of how to recognize each machine, almost all with photos, plus your own machines with your own photos.
-- **Progress:** history, charts for each exercise, machine medals, a "lift someone" strength goal, and your body: weekly-average weight against a lean-gain, cut or maintain pace, tape measurements, and estimated body fat, lean mass and FFMI.
+- **Progress:** history, charts for each exercise, a body map of the muscles you train each week, machine medals, a "lift someone" strength goal, and your body: weekly-average weight against a lean-gain, cut or maintain pace, tape measurements, and estimated body fat, lean mass and FFMI. Health numbers follow the profile's sex where the science differs.
 - **Career:** your level and rank, season medals, your story so far, and trophies.
+- **Bro's gym:** a 3D room that grows with your training. A machine appears with its first medal, loaded with your heaviest set, trophies fill a cabinet, and gym visits put up posters. Stars buy decor, walls, floors and clothes for Bro. It has its own tab, Gym.
 - **Extras:** import past workouts from memory, a bar and plates calculator, per-machine settings, and optional weather and Apple Watch data.
 
 ## How it's hosted and secured
 
 | Piece | Where | Public? |
 |---|---|---|
-| The app (this repo) | GitHub Pages | Yes. It's only code, with no data and no secrets. |
-| Your data (`data.json` + machine photos) | A **private** repo, e.g. `gymxp-data` | No |
-| Access to the data | A fine-grained GitHub token scoped to **that one repo**, with *Contents: read & write* only | Stored only on your devices |
+| The app (this repo) | GitHub Pages | Yes. It's only code, with no data and no secrets |
+| Your data and photos | A Bro account on Supabase, sealed on your phone before upload | No. The server only ever holds sealed data |
+| Who can sign up | A guest list kept by the owner | No |
 
-- The token is encrypted on each device with a key derived from your PIN (PBKDF2-SHA256, 600k iterations, then AES-256-GCM). The offline cache and the in-progress workout draft are encrypted the same way.
-- After 10 wrong PINs the device wipes its local copy. Your data stays safe in GitHub.
-- Auto-lock is configurable (default: 8 hours of inactivity).
-- A strict Content-Security-Policy only allows the app to talk to `api.github.com` and `api.open-meteo.com`.
-- Weather lookups (optional, only when you tap 📍) send a location rounded to ~10 km and the dates to Open-Meteo. No API key or account is involved, and you can always type the temperature by hand instead.
-- Setup refuses to use a data repo that is **public**.
-- Your real "2FA" is your GitHub account. Keep 2FA enabled on it. If a device is lost, revoke the token at <https://github.com/settings/personal-access-tokens> and create a new one.
-- Every save is a commit in the data repo, so you get full history and backups for free.
+- **End-to-end encrypted.** Your password is stretched on the phone (PBKDF2-SHA256, 600,000 rounds), then split into two unrelated values. One is a login secret, which is all Supabase ever checks. The other unlocks your data key: a random AES-256-GCM key, kept on the phone in a form that can't be read back out. Everything uploaded, the log and photos alike, is sealed with that key. The server, and the owner as its admin, see only your email, when you synced and how much you store.
+- **A recovery key,** shown once at sign-up, unlocks the data key too. A forgotten password takes an emailed code plus the recovery key. Losing both loses the data, by design.
+- **Backups:** every night the sealed data is copied to a private repo and kept for 30 days. Photos aren't backed up.
+- **Settings** can export everything or delete the account. Its privacy page says what's stored and who can see it.
+- **A strict Content-Security-Policy** lets the app talk only to its Supabase project, `api.github.com` and `api.open-meteo.com`.
+- **Weather lookups** are optional and happen only when you tap 📍. They send Open-Meteo a location rounded to about 10 km, and the dates. No API key or account is involved, and you can always type the temperature by hand instead.
 
-Using the app today needs a GitHub account. Normal sign-up without GitHub is planned as the last phase of the [roadmap](ROADMAP.md).
+**The GitHub path** works until [A.7](ROADMAP.md#a7-retire-the-github-path--s) retires it:
+- Your data lives in a private repo of your own, reached with a fine-grained token.
+- The token is sealed on each device with a key derived from your PIN.
+- 10 wrong PINs wipe the device's copy, and it locks itself after 8 hours by default.
+- Every save is a commit.
+- Setup refuses a public repo.
 
 ## Deploy (one time)
 
 1. Create a **public** repo for the app (e.g. `gymxp`) and push this folder to its `main` branch.
 2. In that repo: **Settings → Pages → Source: GitHub Actions**.
 3. The workflow in `.github/workflows/deploy.yml` tests, builds and publishes it to `https://<you>.github.io/gymxp/`. Every push to `main` deploys.
-4. Create a **private**, empty repo named `gymxp-data`.
-5. Create a [fine-grained token](https://github.com/settings/personal-access-tokens/new): *Only select repositories → gymxp-data*, *Permissions → Contents: Read and write*, expiry about 1 year.
-6. Open the site, enter your username, `gymxp-data`, the token and a PIN.
-7. On iPhone: open the site in Safari → Share → **Add to Home Screen**. Set it up once there too (each device stores its own encrypted token).
+4. Set up accounts as [docs/ACCOUNTS.md](docs/ACCOUNTS.md) describes: two Supabase projects (one live, one for testing), the database setup, the guest list and the nightly backup. Each project's URL and publishable key go in `src/lib/supabaseConfig.ts`, and the live project's host goes in the CSP in `vite.config.ts`.
+5. **On iPhone:** open the site in Safari, tap Share, then **Add to Home Screen**. Create the account inside the installed app, not in Safari, because the two keep separate storage.
 
-Other people can use a deployed site as it is. They only need steps 4 to 7, with their own repo and token.
+To let someone else in, add their email to the guest list ([docs/ACCOUNTS.md](docs/ACCOUNTS.md) has the steps).
 
 ## Apple Watch
 
@@ -61,18 +63,21 @@ Minutes and calories go into your stats and count toward a few trophies. 30+ log
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173  (add ?demo for sample data, no GitHub needed; ?demo&draft adds a workout in progress)
-npm test           # game engine, merge, crypto, parsing
+npm run dev        # http://localhost:5173: ?demo for sample data (no account needed), ?demo&draft adds a workout in progress, ?demo#/room opens Bro's gym
+npm test           # engine, trophies, merge, crypto, sync, parsing and the room
 npm run build      # type check, then production build
+npm run preview    # serve the build: the only local way to try the CSP and service worker
 npm run calibrate -- backup.json   # score a backup from Settings → Export against the design's targets
 ```
 
+- Local dev signs in to the test Supabase project, never the live one.
 - The rules live in `src/lib/engine.ts` and `src/lib/trophies.ts`. Everything is recomputed from the raw log, so changing the rules re-scores your whole history.
 - `scripts/import-exercises.mjs` regenerates `src/data/exercises.json` and the photos in `public/ex/` from [free-exercise-db](https://github.com/yuhonas/free-exercise-db) (public domain). To add an exercise, edit its `CURATED` list and run it on the dataset's [`dist/exercises.json`](https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json).
-- `scripts/make-icons.mjs` re-renders the app icons.
+- `npm run icons` re-renders the app icons.
 
 ## Documentation
 
-- [ROADMAP.md](ROADMAP.md): what's shipped, what's next, and why in that order.
-- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md): the progression system and the reasoning behind it.
+- [ROADMAP.md](ROADMAP.md): what's shipped, what's next and in what order, the backlog, and every request.
+- [docs/GAME_DESIGN.md](docs/GAME_DESIGN.md): the progression system, Bro's gym, and the reasoning and research behind them.
+- [docs/ACCOUNTS.md](docs/ACCOUNTS.md): the owner's manual steps for accounts, backups and adding people.
 - [CLAUDE.md](CLAUDE.md): architecture and gotchas, for Claude Code and anyone else working on the code.

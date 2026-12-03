@@ -7,7 +7,7 @@ import { averageVolume, bandLabel, BANDS, fmtSets, MAJOR_MUSCLES, MINOR_MUSCLES,
 import { DISCLAIMER_SHORT } from '../lib/body';
 import { navigate, type Route } from '../lib/router';
 import { BodyMap } from '../components/BodyMap';
-import { Cell, Empty, ExerciseThumb, Segmented, SectionHead, Sheet } from '../components/ui';
+import { Cell, Empty, ExerciseThumb, InfoLine, Segmented, SectionHead, Sheet } from '../components/ui';
 import type { CSSProperties } from 'react';
 import type { Exercise } from '../lib/types';
 import { plural } from '../lib/util';
@@ -71,9 +71,14 @@ export function Muscles({ route }: { route: Route }) {
         <div className="group">{minor.map(row)}</div>
       </div>
 
-      <p className="tiny muted" style={{ padding: '0 4px', lineHeight: 1.5 }}>
-        Only hard sets count: a warm-up, meaning a set under {Math.round(WARMUP_SHARE * 100)}% of your heaviest weight on that exercise that day, is left out. A set counts in full for the muscle an exercise mainly trains, and half for the muscles that help. 10–20 hard sets a week is the range commonly recommended for muscle growth; fewer still builds, more slowly. {DISCLAIMER_SHORT}
-      </p>
+      <InfoLine title="How sets are counted" style={{ padding: '0 4px' }} more={<>
+        <p>Only hard sets count: a warm-up, meaning a set under {Math.round(WARMUP_SHARE * 100)}% of your heaviest weight on that exercise that day, is left out.</p>
+        <p>A set counts in full for the muscle an exercise mainly trains, and half for the muscles that help.</p>
+        <p>10–20 hard sets a week is the range commonly recommended for muscle growth; fewer still builds, more slowly.</p>
+        <p>{DISCLAIMER_SHORT}</p>
+      </>}>
+        10–20 hard sets a week is the usual range for growth.
+      </InfoLine>
 
       {pick && <MuscleSheet muscle={pick} vol={vol} band={bands[pick]} span={span} exMap={exMap} onClose={() => setPick(null)} />}
     </div>

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Rarity } from '../lib/trophies';
-import { CABINET_SLOTS, POSTERS, RARITY_COLORS, type CabinetShelf, type StationId, type StationLook, type TrophyShape } from './room';
+import { CABINET_SLOTS, POSTERS, RARITY_COLORS, type CabinetShelf, type DayTime, type StationId, type StationLook, type TrophyShape } from './room';
 
 // ---------- Kit ----------
 
@@ -100,7 +100,8 @@ export function disposeTree(o: THREE.Object3D) {
     const list = Array.isArray(m.material) ? m.material : [m.material];
     for (const mt of list) {
       if (mt.userData.shared) continue;
-      (mt as THREE.MeshStandardMaterial).map?.dispose();
+      const map = (mt as THREE.MeshStandardMaterial).map;
+      if (map && !map.userData.shared) map.dispose();
       (mt as THREE.MeshStandardMaterial).emissiveMap?.dispose();
       mt.dispose();
     }
@@ -657,13 +658,52 @@ function woodBench(c: string): THREE.Group {
   return g;
 }
 
-function floorLamp(c: string): THREE.Group {
-  return group(
+// How strongly a light that's on shows, by the time of day: faint in daylight, plain after dark.
+const GLOW_BY_TIME: Record<DayTime, number> = { day: 0.12, dusk: 0.32, night: 0.5 };
+
+let glowTex: THREE.CanvasTexture | null = null;
+/** A soft radial glow, white so a material can tint it. Shared by every glow, so never disposed. */
+function glowTexture(): THREE.CanvasTexture {
+  if (glowTex) return glowTex;
+  glowTex = canvasTex(64, 64, (x) => {
+    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.35, 'rgba(255,255,255,0.5)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = g;
+    x.fillRect(0, 0, 64, 64);
+  });
+  glowTex.userData.shared = true;
+  return glowTex;
+}
+
+/** Light faked with a flat glow added on top of what's behind it: one quad, where a real light would cost
+ *  every pixel of the room, every frame. It never catches a tap, so taps reach the floor and the item. */
+function glow(size: number, color: string, opacity: number, facing: 'flat' | 'camera'): THREE.Object3D {
+  const opts = { map: glowTexture(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
+  const o = facing === 'camera' ? new THREE.Sprite(new THREE.SpriteMaterial(opts)) : new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial(opts));
+  o.scale.set(size, size, 1);
+  o.raycast = () => {};
+  o.renderOrder = 1;
+  return o;
+}
+
+/** A light that's off shows its colour, dimmed, with no glow. */
+const unlit = (c: string) => '#' + new THREE.Color(c).multiplyScalar(0.45).getHexString();
+
+function floorLamp(c: string, on = true, time: DayTime = 'day'): THREE.Group {
+  const g = group(
     at(cyl(0.16, 0.19, 0.05, FRAME), 0, 0.025, 0),
     at(cyl(0.018, 0.018, 1.3, CHROME, SHINY, 10), 0, 0.7, 0),
-    at(cyl(0.16, 0.24, 0.32, c, { glow: c, gi: 0.55, rough: 0.9 }, 28), 0, 1.45, 0),
-    at(ball(0.06, '#fff6d8', { glow: '#ffe9a8', gi: 1.2 }), 0, 1.34, 0),
+    at(cyl(0.16, 0.24, 0.32, on ? c : unlit(c), on ? { glow: c, gi: time === 'day' ? 0.55 : 0.9, rough: 0.9 } : { rough: 0.9 }, 28), 0, 1.45, 0),
+    at(ball(0.06, on ? '#fff6d8' : '#8a8780', on ? { glow: '#ffe9a8', gi: 1.2 } : {}), 0, 1.34, 0),
   );
+  if (on) {
+    const k = GLOW_BY_TIME[time];
+    g.add(at(glow(2.1, '#ffd79a', k, 'flat'), 0, 0.03, 0, -Math.PI / 2)); // a pool of light on the floor
+    if (time !== 'day') g.add(at(glow(1.3, c, k * 0.9, 'camera'), 0, 1.45, 0));
+  }
+  return g;
 }
 
 function waterCooler(c: string): THREE.Group {
@@ -763,21 +803,37 @@ function battleRopes(c: string): THREE.Group {
 
 // ---------- Walls ----------
 
-function windowFrame(c: string): THREE.Group {
-  const sky = canvasTex(128, 96, (x) => {
+/** The sky through the window: clouds by day, a low sun at dawn and dusk, the moon and stars at night. */
+function skyTexture(time: DayTime): THREE.CanvasTexture {
+  return canvasTex(128, 96, (x) => {
     const gr = x.createLinearGradient(0, 0, 0, 96);
-    gr.addColorStop(0, '#8fd0ff');
-    gr.addColorStop(1, '#e6f6ff');
+    const [top, bottom] = time === 'day' ? ['#8fd0ff', '#e6f6ff'] : time === 'dusk' ? ['#6f6fb8', '#ffb37a'] : ['#0c1330', '#26315e'];
+    gr.addColorStop(0, top);
+    gr.addColorStop(1, bottom);
     x.fillStyle = gr;
     x.fillRect(0, 0, 128, 96);
-    x.fillStyle = '#ffffff';
-    for (const [cx, cy, r] of [[30, 36, 11], [44, 32, 14], [58, 38, 10], [92, 62, 9], [104, 58, 12]]) {
+    const disc = (cx: number, cy: number, r: number, fill: string) => {
+      x.fillStyle = fill;
       x.beginPath();
       x.arc(cx, cy, r, 0, Math.PI * 2);
       x.fill();
+    };
+    if (time === 'day') for (const [cx, cy, r] of [[30, 36, 11], [44, 32, 14], [58, 38, 10], [92, 62, 9], [104, 58, 12]]) disc(cx, cy, r, '#ffffff');
+    if (time === 'dusk') {
+      disc(84, 84, 16, '#ffd27a');
+      for (const [cx, cy, r] of [[26, 30, 8], [38, 27, 10], [50, 31, 7]]) disc(cx, cy, r, '#f4b6c2');
+    }
+    if (time === 'night') {
+      for (const [cx, cy] of [[14, 14], [40, 22], [58, 10], [70, 40], [22, 52], [110, 18], [96, 50], [48, 70], [118, 76], [8, 84]]) disc(cx, cy, 1.3, '#f2f4ff');
+      disc(90, 28, 12, '#f6f1d8');
+      disc(85, 24, 11, '#1a2350'); // the shadow that makes it a crescent
     }
   });
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.94), new THREE.MeshStandardMaterial({ map: sky, emissive: '#ffffff', emissiveMap: sky, emissiveIntensity: 0.55, roughness: 0.2 }));
+}
+
+function windowFrame(c: string, time: DayTime = 'day'): THREE.Group {
+  const sky = skyTexture(time);
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.34, 0.94), new THREE.MeshStandardMaterial({ map: sky, emissive: '#ffffff', emissiveMap: sky, emissiveIntensity: time === 'night' ? 0.4 : 0.55, roughness: 0.2 }));
   return group(
     at(box(1.52, 1.12, 0.08, c, 0.03), 0, 0, 0.04),
     at(glass, 0, 0, 0.085),
@@ -872,15 +928,127 @@ function plantShelf(c: string): THREE.Group {
   return g;
 }
 
-function neonBolt(c: string): THREE.Group {
+function neonBolt(c: string, on = true, time: DayTime = 'day'): THREE.Group {
   const s = new THREE.Shape();
   const P: [number, number][] = [[0.06, 0.3], [-0.14, -0.02], [-0.01, -0.02], [-0.07, -0.3], [0.15, 0.06], [0.02, 0.06], [0.08, 0.3]];
   s.moveTo(...P[0]);
   for (const p of P.slice(1)) s.lineTo(...p);
   s.closePath();
-  const bolt = extrude(s, 0.03, c, { glow: c, gi: 2.2, rough: 0.3 }, 0.008);
+  const bolt = extrude(s, 0.03, on ? c : unlit(c), on ? { glow: c, gi: 2.2, rough: 0.3 } : { rough: 0.5 }, 0.008);
   bolt.castShadow = false;
-  return group(at(box(0.58, 0.76, 0.03, '#26282e', 0.02), 0, 0, 0.015), at(bolt, 0, 0, 0.035));
+  const g = group(at(box(0.58, 0.76, 0.03, '#26282e', 0.02), 0, 0, 0.015), at(bolt, 0, 0, 0.035));
+  if (on) g.add(at(glow(1.5, c, GLOW_BY_TIME[time] * 1.2, 'flat'), 0, 0, 0.034)); // on the wall around it
+  return g;
+}
+
+// ---------- Christmas ----------
+
+const BAUBLES = ['#e5484d', '#ffc43d', '#5fd3ff', '#ff6fb5', '#f3efe8'];
+const BULBS = ['#ff6b6b', '#ffd166', '#7bd389', '#5fd3ff', '#ff8fd0'];
+
+/** A tree of stacked cones, `tiers` of them up to `h`, with baubles on each tier and a star on top. */
+function treeOf(c: string, h: number, r: number, tiers: number, baubles: number): THREE.Group {
+  const g = group();
+  for (let i = 0; i < tiers; i++) {
+    const t = i / tiers;
+    const rr = r * (1 - t * 0.72);
+    const y = 0.22 + t * (h - 0.42);
+    g.add(at(cyl(0.004, rr, (h - 0.2) / tiers + 0.18, c, { rough: 0.85 }, 18), 0, y + 0.12, 0));
+    for (let k = 0; k < baubles; k++) {
+      const a = (k / baubles) * Math.PI * 2 + i * 0.7;
+      g.add(at(ball(0.035, BAUBLES[(i + k) % BAUBLES.length], SHINY, 10), Math.sin(a) * rr * 0.86, y + 0.02, Math.cos(a) * rr * 0.86));
+    }
+  }
+  return g;
+}
+
+/** A five-pointed gold star, standing up. */
+const treeStar = (size: number, gi: number) => plaque(starPts(size, size * 0.45), size * 0.35, '#ffc43d', { glow: '#ffb000', gi, rough: 0.3, metal: 0.4 });
+
+/** The free tree: small, in a wooden tub, with a few baubles and a star. */
+function christmasTree(c: string): THREE.Group {
+  return group(
+    at(cyl(0.17, 0.14, 0.2, WOOD, { rough: 0.8 }), 0, 0.1, 0),
+    at(cyl(0.05, 0.05, 0.12, '#6b4a35'), 0, 0.24, 0),
+    at(treeOf(c, 1.25, 0.42, 3, 5), 0, 0.12, 0),
+    at(treeStar(0.09, 0.6), 0, 1.47, 0),
+  );
+}
+
+/** The grand tree: tall and full, wrapped in lights that switch, a glowing star and presents underneath. */
+function grandTree(c: string, on = true, time: DayTime = 'day'): THREE.Group {
+  const h = 2.0, r = 0.5;
+  const g = group(
+    at(cyl(0.06, 0.07, 0.2, '#6b4a35'), 0, 0.1, 0),
+    at(treeOf(c, h, r, 4, 6), 0, 0.05, 0),
+    at(treeStar(0.14, on ? 1.4 : 0.15), 0, h + 0.2, 0),
+    at(presents('#e5484d', 0.55), 0.3, 0, 0.3, 0, 0.5),
+  );
+  // Lights spiral up the tree.
+  for (let i = 0; i < 26; i++) {
+    const t = i / 26;
+    const a = t * Math.PI * 7;
+    const rr = r * (1 - t * 0.75) * 0.95 + 0.02;
+    const col = BULBS[i % BULBS.length];
+    g.add(at(ball(0.028, on ? col : unlit(col), on ? { glow: col, gi: time === 'day' ? 1.2 : 2 } : { rough: 0.6 }, 8), Math.sin(a) * rr, 0.3 + t * (h - 0.45), Math.cos(a) * rr));
+  }
+  if (on && time !== 'day') g.add(at(glow(1.9, '#ffd79a', GLOW_BY_TIME[time] * 0.8, 'camera'), 0, 1.0, 0));
+  return g;
+}
+
+/** Three wrapped boxes with ribbons and bows, `k` times full size. */
+function presents(c: string, k = 1): THREE.Group {
+  const g = group();
+  const boxes: [number, number, number, number, number, string][] = [[0.36, 0.28, 0.32, -0.08, -0.04, c], [0.26, 0.22, 0.24, 0.17, 0.12, '#f3efe8'], [0.2, 0.18, 0.2, -0.04, 0.2, '#7bd389']];
+  boxes.forEach(([w, h, d, x, z, col], i) => {
+    const rib = i === 1 ? '#e5484d' : '#ffc43d';
+    g.add(
+      at(group(
+        at(box(w, h, d, col, 0.02, { rough: 0.6 }), 0, h / 2, 0),
+        at(box(w + 0.005, h + 0.005, 0.04, rib, 0.005, SHINY), 0, h / 2, 0),
+        at(box(0.04, h + 0.005, d + 0.005, rib, 0.005, SHINY), 0, h / 2, 0),
+        at(ring(0.04, 0.012, rib, Math.PI * 2, SHINY), -0.03, h + 0.025, 0, 0, 0, 0.6),
+        at(ring(0.04, 0.012, rib, Math.PI * 2, SHINY), 0.03, h + 0.025, 0, 0, 0, -0.6),
+      ), x, 0, z, 0, i * 0.5),
+    );
+  });
+  g.scale.setScalar(k);
+  return g;
+}
+
+/** A row of bulbs on a sagging wire across two tiles of wall: warm white, or every colour. */
+function stringLights(c: string, on = true, time: DayTime = 'day'): THREE.Group {
+  const g = group();
+  const n = 14, w = 1.8, sag = 0.12;
+  const pts: THREE.Vector3[] = [];
+  for (let i = 0; i <= 40; i++) {
+    const t = i / 40;
+    pts.push(new THREE.Vector3(-w / 2 + t * w, -sag * Math.sin(t * Math.PI), 0.04));
+  }
+  const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.006, 5), new THREE.MeshStandardMaterial({ color: '#2a2c31', roughness: 0.6 }));
+  g.add(wire);
+  for (let i = 0; i < n; i++) {
+    const t = (i + 0.5) / n;
+    const col = c === '#ffd27a' ? c : BULBS[i % BULBS.length];
+    const bulb = cyl(0.02, 0.028, 0.06, on ? col : unlit(col), on ? { glow: col, gi: time === 'day' ? 1.3 : 2.2 } : { rough: 0.5 }, 10);
+    g.add(at(bulb, -w / 2 + t * w, -sag * Math.sin(t * Math.PI) - 0.04, 0.05));
+    if (on) g.add(at(glow(0.36, col, GLOW_BY_TIME[time] * 1.3, 'flat'), -w / 2 + t * w, -sag * Math.sin(t * Math.PI) - 0.04, 0.02));
+  }
+  return g;
+}
+
+/** A wreath: a ring of greenery with berries and a red bow. */
+function wreath(c: string): THREE.Group {
+  const g = group(at(ring(0.22, 0.07, c === '#c89263' ? '#7a8f4a' : c, Math.PI * 2, { rough: 0.95 }), 0, 0, 0.07));
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    g.add(at(ball(0.03, i % 2 ? '#e5484d' : c === '#c89263' ? WOOD : '#256f3d', { rough: 0.5 }, 8), Math.sin(a) * 0.22, Math.cos(a) * 0.22, 0.13));
+  }
+  g.add(at(ring(0.05, 0.018, '#e5484d', Math.PI * 2, { rough: 0.5 }), -0.045, -0.24, 0.14, 0, 0, 0.5));
+  g.add(at(ring(0.05, 0.018, '#e5484d', Math.PI * 2, { rough: 0.5 }), 0.045, -0.24, 0.14, 0, 0, -0.5));
+  g.add(at(box(0.04, 0.14, 0.02, '#e5484d', 0.005), -0.03, -0.32, 0.13, 0, 0, 0.25));
+  g.add(at(box(0.04, 0.14, 0.02, '#e5484d', 0.005), 0.03, -0.32, 0.13, 0, 0, -0.25));
+  return g;
 }
 
 function mirror(c: string): THREE.Group {
@@ -1119,7 +1287,7 @@ export function buildTrophy(shape: TrophyShape, rarity: Rarity | null): THREE.Gr
   return g;
 }
 
-/** The trophy cabinet: a shelf for each group on the Awards tab, with your trophies in their rarity's
+/** The trophy cabinet: a shelf for each group on the Trophies tab, with your trophies in their rarity's
  *  colour, faint spots for the ones still to come, and a gold bar along each shelf's edge that fills as
  *  the group does. A brass plate up top keeps the count. */
 function trophyCabinet(c: string, shelves: CabinetShelf[]): THREE.Group {
@@ -1566,6 +1734,288 @@ const POSTER_ART: Record<string, (x: CanvasRenderingContext2D) => void> = {
     }
     drawBro(x, 110, 128, 100, 'hype', [ARM.upL, ARM.upR], { crown: true });
   },
+  cardio(x) {
+    sky(x, '#9be7d8', '#effcf8');
+    // A treadmill: the console on its post, then the belt with a roller at each end.
+    x.fillStyle = '#5c626e';
+    x.beginPath();
+    x.moveTo(180, 192);
+    x.lineTo(190, 192);
+    x.lineTo(202, 100);
+    x.lineTo(194, 98);
+    x.fill();
+    x.fillStyle = '#3a3d44';
+    x.beginPath();
+    x.roundRect(170, 80, 44, 24, 6);
+    x.fill();
+    x.fillStyle = '#c3f73a';
+    x.fillRect(178, 86, 28, 10);
+    x.fillStyle = '#2a2c31';
+    x.beginPath();
+    x.roundRect(14, 180, 182, 18, 9);
+    x.fill();
+    x.fillStyle = '#8a909b';
+    for (const cx of [24, 186]) {
+      x.beginPath();
+      x.arc(cx, 189, 6, 0, Math.PI * 2);
+      x.fill();
+    }
+    // Speed lines behind a rolling Bro.
+    x.strokeStyle = 'rgba(58,61,68,0.45)';
+    x.lineWidth = 4;
+    x.lineCap = 'round';
+    for (const [y, w] of [[96, 30], [118, 42], [140, 26]]) {
+      x.beginPath();
+      x.moveTo(14, y);
+      x.lineTo(14 + w, y);
+      x.stroke();
+    }
+    drawBro(x, 104, 128, 104, 'focus', [ARM.downL, ARM.upR], { tilt: 0.2 });
+  },
+  thousand(x) {
+    sky(x, '#ffc7e2', '#fff3f9');
+    const r = seeded(13);
+    for (let i = 0; i < 36; i++) {
+      x.fillStyle = ['#c3f73a', '#5fd3ff', '#ffd166', '#b99cff'][i % 4];
+      x.save();
+      x.translate(r() * P, r() * 120);
+      x.rotate(r() * Math.PI);
+      x.fillRect(-2, -4, 4, 8);
+      x.restore();
+    }
+    // Bro behind the cake, so the cake goes on top.
+    drawBro(x, 110, 92, 84, 'hype', [ARM.upL, ARM.upR]);
+    x.fillStyle = '#f39ac0';
+    x.beginPath();
+    x.roundRect(64, 120, 92, 34, 6);
+    x.fill();
+    x.fillStyle = '#ffe2b8';
+    x.beginPath();
+    x.roundRect(34, 150, 152, 56, 8);
+    x.fill();
+    x.fillStyle = '#ffffff';
+    for (const [x0, w, y] of [[64, 92, 120], [34, 152, 150]]) {
+      x.beginPath();
+      x.moveTo(x0, y + 4);
+      for (let i = 0; i <= 8; i++) x.quadraticCurveTo(x0 + (w * (i - 0.5)) / 8, y + 14, x0 + (w * i) / 8, y + 4);
+      x.lineTo(x0 + w, y);
+      x.lineTo(x0, y);
+      x.fill();
+    }
+    x.fillStyle = '#e5484d';
+    x.font = '900 28px ui-rounded, system-ui, sans-serif';
+    x.textAlign = 'center';
+    x.fillText('1000', 110, 194);
+  },
+  zen(x) {
+    const g = x.createRadialGradient(110, 104, 10, 110, 104, 150);
+    g.addColorStop(0, '#fff6e5');
+    g.addColorStop(1, '#c9b8ff');
+    x.fillStyle = g;
+    x.fillRect(0, 0, P, P);
+    x.strokeStyle = 'rgba(255,255,255,0.7)';
+    x.lineWidth = 2;
+    for (const rad of [64, 84, 104]) {
+      x.beginPath();
+      x.arc(110, 104, rad, 0, Math.PI * 2);
+      x.stroke();
+    }
+    // The shadow stays on the floor: Bro floats.
+    x.fillStyle = 'rgba(70,50,120,0.22)';
+    x.beginPath();
+    x.ellipse(110, 200, 46, 7, 0, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = '#ff9fb2';
+    for (const a of [-0.9, 0, 0.9]) {
+      x.save();
+      x.translate(110, 198);
+      x.rotate(a);
+      x.beginPath();
+      x.ellipse(0, -10, 6, 12, 0, 0, Math.PI * 2);
+      x.fill();
+      x.restore();
+    }
+    for (const [cx, cy, r] of [[36, 46, 7], [184, 58, 9], [176, 160, 6]]) sparkle(x, cx, cy, r);
+    drawBro(x, 110, 112, 108, 'sleep', [ARM.restL, ARM.restR]);
+  },
+  long(x) {
+    sky(x, '#ff9f7a', '#ffe7c4');
+    x.fillStyle = '#fff3c4';
+    x.beginPath();
+    x.arc(96, 122, 34, Math.PI, 0);
+    x.fill();
+    x.fillStyle = '#b3657a';
+    x.beginPath();
+    x.moveTo(0, 122);
+    x.lineTo(40, 92);
+    x.lineTo(78, 122);
+    x.lineTo(130, 84);
+    x.lineTo(176, 122);
+    x.lineTo(204, 100);
+    x.lineTo(P, 112);
+    x.lineTo(P, 122);
+    x.fill();
+    x.fillStyle = '#7a8b5e';
+    x.fillRect(0, 122, P, 98);
+    // The road, all the way to the horizon, with the app's lime down the middle.
+    x.fillStyle = '#4a4f59';
+    x.beginPath();
+    x.moveTo(-10, P);
+    x.lineTo(92, 122);
+    x.lineTo(100, 122);
+    x.lineTo(130, P);
+    x.fill();
+    x.fillStyle = '#c3f73a';
+    for (let i = 0; i < 6; i++) {
+      const t = i / 6, t2 = t + 0.07;
+      const ya = 122 + (P - 122) * t * t, yb = 122 + (P - 122) * t2 * t2;
+      const xa = 96 - 36 * t * t, xb = 96 - 36 * t2 * t2;
+      x.beginPath();
+      x.moveTo(xa - 1 - 2 * t, ya);
+      x.lineTo(xa + 1 + 2 * t, ya);
+      x.lineTo(xb + 1 + 2 * t2, yb);
+      x.lineTo(xb - 1 - 2 * t2, yb);
+      x.fill();
+    }
+    drawBro(x, 166, 160, 88, 'hype', [ARM.upL, ARM.upR]);
+  },
+  sixpack(x) {
+    // A kitchen: tiles, and a counter.
+    x.fillStyle = '#e8f3ff';
+    x.fillRect(0, 0, P, P);
+    x.strokeStyle = '#c9dcf0';
+    x.lineWidth = 2;
+    for (let i = 22; i < P; i += 22) {
+      x.beginPath();
+      x.moveTo(i, 0);
+      x.lineTo(i, 186);
+      x.moveTo(0, i);
+      x.lineTo(P, i);
+      x.stroke();
+    }
+    x.fillStyle = '#c89263';
+    x.fillRect(0, 186, P, 34);
+    x.fillStyle = '#a8764d';
+    x.fillRect(0, 186, P, 5);
+    drawBro(x, 84, 140, 106, 'hype', [ARM.downL, ARM.upR]);
+    // The six-pack: a carton of eggs, held up like a trophy.
+    const egg = (cx: number, cy: number) => {
+      x.fillStyle = '#fff8ec';
+      x.beginPath();
+      x.ellipse(cx, cy, 9, 11, 0, 0, Math.PI * 2);
+      x.fill();
+      x.fillStyle = 'rgba(0,0,0,0.08)';
+      x.beginPath();
+      x.ellipse(cx + 3, cy + 3, 5, 6, 0, 0, Math.PI * 2);
+      x.fill();
+    };
+    for (const cx of [146, 168, 190]) egg(cx, 92);
+    for (const cx of [140, 162, 184]) egg(cx, 100);
+    x.fillStyle = '#d9c3a0';
+    x.beginPath();
+    x.moveTo(126, 102);
+    for (let i = 0; i < 3; i++) x.quadraticCurveTo(137 + i * 22, 116, 148 + i * 22, 102);
+    x.lineTo(200, 102);
+    x.lineTo(196, 132);
+    x.lineTo(130, 132);
+    x.fill();
+    x.strokeStyle = '#b89f7a';
+    x.lineWidth = 2;
+    x.beginPath();
+    x.moveTo(130, 120);
+    x.lineTo(198, 120);
+    x.stroke();
+  },
+  heavy(x) {
+    sky(x, '#ffb199', '#ffe6c9');
+    drawBro(x, 110, 152, 104, 'focus', [ARM.highL, ARM.highR]);
+    // The bar bends under the plates: it's highest in Bro's hands and droops at both ends.
+    const y0 = 136, yc = 92;
+    x.strokeStyle = '#c9ced6';
+    x.lineWidth = 5;
+    x.lineCap = 'round';
+    x.beginPath();
+    x.moveTo(8, y0);
+    x.quadraticCurveTo(110, yc, 212, y0);
+    x.stroke();
+    const at = (t: number) => {
+      const px = (1 - t) * (1 - t) * 8 + 2 * t * (1 - t) * 110 + t * t * 212;
+      const py = (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * yc + t * t * y0;
+      const dx = 2 * (1 - t) * (110 - 8) + 2 * t * (212 - 110);
+      const dy = 2 * (1 - t) * (yc - y0) + 2 * t * (y0 - yc);
+      return [px, py, Math.atan2(dy, dx)] as const;
+    };
+    const plates: [number, number, string][] = [[0.03, 30, '#ffd166'], [0.07, 40, '#3d6fd8'], [0.11, 50, '#e5484d']];
+    for (const [t, h, c] of plates) {
+      for (const tt of [t, 1 - t]) {
+        const [px, py, a] = at(tt);
+        x.save();
+        x.translate(px, py);
+        x.rotate(a);
+        x.fillStyle = c;
+        x.beginPath();
+        x.roundRect(-4.5, -h / 2, 9, h, 3);
+        x.fill();
+        x.restore();
+      }
+    }
+    x.fillStyle = 'rgba(124,198,255,0.9)';
+    for (const [cx, cy] of [[62, 150], [158, 146], [150, 170]]) {
+      x.beginPath();
+      x.moveTo(cx, cy - 7);
+      x.quadraticCurveTo(cx + 4, cy, cx, cy + 4);
+      x.quadraticCurveTo(cx - 4, cy, cx, cy - 7);
+      x.fill();
+    }
+  },
+  mirror(x) {
+    sky(x, '#d4dce6', '#eef2f6');
+    x.fillStyle = '#3a3d44';
+    x.fillRect(0, 196, P, 24);
+    // The gym mirror, and Bro in it, flexing back.
+    x.fillStyle = '#8a909b';
+    x.fillRect(112, 14, 100, 184);
+    const glass = x.createLinearGradient(118, 20, 206, 192);
+    glass.addColorStop(0, '#e8f6ff');
+    glass.addColorStop(1, '#a9c8e0');
+    x.fillStyle = glass;
+    x.fillRect(118, 20, 88, 172);
+    x.save();
+    x.beginPath();
+    x.rect(118, 20, 88, 172);
+    x.clip();
+    x.globalAlpha = 0.85;
+    x.translate(324, 0);
+    x.scale(-1, 1);
+    drawBro(x, 162, 132, 92, 'hype', [ARM.upL, ARM.upR]);
+    x.restore();
+    x.fillStyle = 'rgba(255,255,255,0.55)';
+    x.beginPath();
+    x.moveTo(128, 20);
+    x.lineTo(146, 20);
+    x.lineTo(118, 64);
+    x.lineTo(118, 36);
+    x.fill();
+    drawBro(x, 58, 146, 100, 'hype', [ARM.upL, ARM.upR]);
+    sparkle(x, 194, 40, 8);
+  },
+  spot(x) {
+    sky(x, '#c6e9a9', '#f4fbe9');
+    x.fillStyle = '#3a3d44';
+    x.fillRect(0, 198, P, 22);
+    // One Bro presses, the other spots, and a little heart says how.
+    drawBro(x, 172, 158, 78, 'focus', [ARM.highL, ARM.restR]);
+    drawBro(x, 82, 152, 98, 'hype', [ARM.highL, ARM.highR]);
+    barArt(x, 12, 152, 118, 0.62);
+    x.fillStyle = '#ff6b8a';
+    x.beginPath();
+    x.moveTo(184, 92);
+    x.bezierCurveTo(176, 84, 166, 92, 172, 100);
+    x.lineTo(184, 110);
+    x.lineTo(196, 100);
+    x.bezierCurveTo(202, 92, 192, 84, 184, 92);
+    x.fill();
+  },
 };
 
 // A poster's drawing, on a 256 × 341 grid at any scale: 2 on the wall, so it stays sharp zoomed in, and 3
@@ -1889,6 +2339,13 @@ function headwear(id: string, c: string): THREE.Group {
     const dome = mesh(new THREE.SphereGeometry(0.21, 24, 14, 0, Math.PI * 2, 0, Math.PI / 2), c, { rough: 0.95 });
     dome.scale.set(1, 1.15, 1);
     return at(group(dome, at(cyl(0.215, 0.215, 0.07, shade(c, -0.07), { rough: 0.95 }), 0, 0.03, 0), at(ball(0.065, WHITE, { rough: 1 }), 0, 0.26, 0)), 0, top - 0.08, 0);
+  }
+  if (id === 'santa') {
+    // A floppy cone in two parts, folded over to one side, with a white fur brim and a pompom.
+    const brim = at(ring(0.2, 0.045, WHITE, Math.PI * 2, { rough: 1 }), 0, 0.02, 0, Math.PI / 2);
+    const base = at(cyl(0.1, 0.2, 0.2, c, { rough: 0.9 }, 24), 0, 0.12, 0);
+    const tip = at(cyl(0.02, 0.1, 0.2, c, { rough: 0.9 }, 16), 0.07, 0.27, 0, 0, 0, -0.75);
+    return at(group(base, tip, brim, at(ball(0.05, WHITE, { rough: 1 }), 0.16, 0.31, 0)), 0, top - 0.02, 0, -0.05);
   }
   if (id === 'party-hat') {
     return at(group(at(cyl(0.005, 0.13, 0.3, c, { rough: 0.6 }), 0, 0.15, 0), at(ball(0.04, '#ffd166'), 0, 0.31, 0), at(ring(0.11, 0.012, WHITE), 0, 0.06, 0, Math.PI / 2)), 0, top - 0.02, 0, 0, 0, 0.18);
@@ -2328,6 +2785,7 @@ export interface ItemCtx {
   flameTier: number; // the best streak's flame: 0 Spark, 1 Flame … 4 Eternal
   bestStreak: number; // weeks
   stations: Partial<Record<StationId, StationLook>>; // each earned machine's frame and load
+  time: DayTime; // the light when the room opened: lamps, signs and the window follow it
 }
 
 const STATION_MODELS: Record<StationId, (c: string, t: Trim, l: StationLook) => THREE.Group> = {
@@ -2342,12 +2800,13 @@ const MODELS: Record<string, (c: string) => THREE.Group> = {
   'rug-round': roundRug, 'rug-stripe': stripeRug, beanbag, bench: woodBench, lamp: floorLamp, cooler: waterCooler, fridge,
   ball: gymBall, speaker, bag: punchingBag, plyo: plyoBoxes, lockers, ropes: battleRopes,
   window: windowFrame, clock: wallClock, poster, painting, 'plant-shelf': plantShelf, neon: neonBolt, mirror,
+  'xmas-tree': christmasTree, gifts: (c) => presents(c), wreath,
 };
 
 /** Builds one item. Earned things read the game through `ctx`: the shelf shows your trophies, the
  *  banner your rank, the torch your best streak, and each machine its best medal (the frame) and your
  *  heaviest set on it (the plates). A machine you haven't earned shows a bronze frame and no load. */
-export function buildItem(id: string, color: string, ctx: ItemCtx): THREE.Group {
+export function buildItem(id: string, color: string, ctx: ItemCtx, on = true): THREE.Group {
   if (id.startsWith('station-')) {
     const s = id.slice(8) as StationId;
     const l = ctx.stations[s] ?? { tier: 0 };
@@ -2357,5 +2816,10 @@ export function buildItem(id: string, color: string, ctx: ItemCtx): THREE.Group 
   if (id.startsWith('poster-')) return motivationalPoster(id, color);
   if (id === 'banner') return rankBanner(ctx.rankColor, ctx.level, ctx.rankTitle);
   if (id === 'torch') return torch(ctx.flameTier, ctx.bestStreak);
+  if (id === 'lamp') return floorLamp(color, on, ctx.time);
+  if (id === 'neon') return neonBolt(color, on, ctx.time);
+  if (id === 'window') return windowFrame(color, ctx.time);
+  if (id === 'xmas-grand') return grandTree(color, on, ctx.time);
+  if (id === 'xmas-lights') return stringLights(color, on, ctx.time);
   return (MODELS[id] ?? cactus)(color);
 }

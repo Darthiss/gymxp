@@ -395,7 +395,7 @@ export function Log({ route }: { route: Route }) {
 
             {e.up && !e.up.undone && (
               <div className="go-up">
-                <span><b>⬆ {ex?.assisted ? `Less help: ${e.up.to} kg assist` : `Go up: ${e.up.to} kg`}</b> · You hit the top of your rep range on every set last time, so it's filled in. Start again from the bottom of the range.</span>
+                <span><b>⬆ {ex?.assisted ? `Less help: ${e.up.to} kg assist` : `Go up: ${e.up.to} kg`}</b> · You hit the top of your rep range last time, so start again from the bottom of it.</span>
                 <button type="button" onClick={() => keepWeight(i)}>Keep {e.up.from} kg</button>
               </div>
             )}

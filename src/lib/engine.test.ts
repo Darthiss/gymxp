@@ -27,7 +27,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { e1rm } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, syncRoom, trophyCabinet, TROPHY_SHAPES, type Placed, type RoomData } from '../room/room';
+import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, type Placed, type RoomData } from '../room/room';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -2396,6 +2396,56 @@ describe("Bro's gym (prototype)", () => {
     return d;
   };
 
+  it('turns one-tile things by eighths and everything else by quarters', () => {
+    expect(turnStep(def('torch'))).toBe(0.5);
+    for (const it of ITEMS.filter((i) => i.mount === 'floor' && (i.w > 1 || i.d > 1))) expect(turnStep(it)).toBe(1);
+    // A diagonal torch still fills just its own tile.
+    expect(footprint(def('torch'), 0.5)).toEqual([1, 1]);
+    const torch: Placed = { uid: 't', item: 'torch', color: 0, rot: 1.5, x: 0, z: 0 };
+    expect(fits(torch, [], 10)).toBe(true);
+    expect(fits({ ...torch, uid: 'u' }, [torch], 10)).toBe(false);
+  });
+
+  it('brings Christmas out from 1 December to 6 January, and packs it away in its spot', () => {
+    expect(['2026-11-30', '2026-12-01', '2026-12-25', '2027-01-06', '2027-01-07', '2027-07-01'].map(seasonOn)).toEqual([null, 'xmas', 'xmas', 'xmas', null, null]);
+    const g = computeGame(emptyData(), exMap);
+    const dec = earnedFrom(g, exMap, '2026-12-03');
+    const jan = earnedFrom(g, exMap, '2027-01-07');
+    expect([dec.season, jan.season]).toEqual(['xmas', null]);
+    // Out of season the free tree waits: not placed and not marked as seen, so it comes out in December.
+    const july = syncRoom(emptyRoom(), earnedFrom(g, exMap, '2026-07-01'));
+    expect(july.placed.some((p) => p.item === 'xmas-tree')).toBe(false);
+    expect(july.seen).not.toContain('xmas-tree');
+    const december = syncRoom(july, dec);
+    const tree = december.placed.find((p) => p.item === 'xmas-tree')!;
+    expect(tree).toBeDefined();
+    // In January it's packed away: still saved where it stood, but out of the floor plan and out of storage.
+    const january = syncRoom(december, jan);
+    expect(january.placed.find((p) => p.uid === tree.uid)).toEqual(tree);
+    expect(outNow(january.placed, jan).some((p) => p.uid === tree.uid)).toBe(false);
+    expect(stored(january, jan).some((c) => c.uid === tree.uid)).toBe(false);
+    expect([inSeason('santa', null), inSeason('santa', 'xmas'), inSeason('lamp', null)]).toEqual([false, true, true]);
+    // Something new on its tile meanwhile keeps it; the tree comes back somewhere else next December.
+    const squatter: Placed = { uid: 'c', item: 'plant-cactus', color: 0, rot: 0, x: tree.x, z: tree.z };
+    const taken = { ...january, purchases: [...january.purchases, { id: 'c', item: 'plant-cactus', price: 15 }], placed: [...january.placed, squatter], seen: [...january.seen, 'c'] };
+    const back = syncRoom(taken, dec).placed;
+    expect(back.find((p) => p.uid === 'c')).toMatchObject({ x: tree.x, z: tree.z });
+    const moved = back.find((p) => p.uid === tree.uid)!;
+    expect([moved.x, moved.z]).not.toEqual([tree.x, tree.z]);
+  });
+
+  it('lights the room by the clock, and keeps a switched-off lamp off', () => {
+    expect([0, 4, 5, 6, 7, 12, 17, 18, 20, 21, 23].map(dayTime)).toEqual(['night', 'night', 'dusk', 'dusk', 'day', 'day', 'day', 'dusk', 'dusk', 'night', 'night']);
+    const lamp: Placed = { uid: 'l', item: 'lamp', color: 0, rot: 0, x: 3, z: 3 };
+    expect(switched(lamp)).toEqual({ ...lamp, off: true });
+    expect(switched(switched(lamp))).toEqual(lamp); // on again, with no field left behind
+    expect(SWITCHABLE.has('lamp') && SWITCHABLE.has('neon')).toBe(true);
+    // Re-placed when it no longer fits (here, a smaller room), it stays off.
+    const e = earnedFrom(computeGame(emptyData(), exMap), exMap);
+    const r = { ...emptyRoom(), purchases: [{ id: 'l', item: 'lamp', price: 30 }], placed: [{ ...lamp, x: 40, off: true }], seen: ['l'] };
+    expect(syncRoom(r, e).placed.find((p) => p.uid === 'l')?.off).toBe(true);
+  });
+
   it('gives every catalog exercise a machine, except the benchmarks', () => {
     for (const e of BUILTIN) expect(stationFor(e) === null).toBe(!!e.benchmark);
     expect(station('Leg_Press')).toBe('legpress');
@@ -2572,9 +2622,16 @@ describe("Bro's gym (prototype)", () => {
   });
 
   it('sells almost everything, and keeps earning for progress', () => {
-    const earned = ITEMS.filter((i) => i.earn && i.id !== 'bro').map((i) => i.id);
+    const earned = ITEMS.filter((i) => i.earn && i.id !== 'bro' && !i.season).map((i) => i.id);
     expect(earned.filter((id) => !id.startsWith('station-') && !id.startsWith('poster-')).sort()).toEqual(['banner', 'band', 'champ-belt', 'crown', 'laurel', 'torch', 'trophy-shelf'].sort());
-    expect(earned.filter((id) => id.startsWith('poster-'))).toHaveLength(POSTERS.length);
+    // Seasons give a little and sell the best: some free, most bought.
+    expect(ITEMS.filter((i) => i.season === 'xmas' && i.earn).map((i) => i.id).sort()).toEqual(['santa', 'xmas-tree']);
+    expect(ITEMS.filter((i) => i.season === 'xmas' && !i.earn).length).toBeGreaterThanOrEqual(3);
+    // Posters: most come with gym visits, and the best few are sold.
+    expect(earned.filter((id) => id.startsWith('poster-'))).toHaveLength(POSTERS.filter((p) => p.visits !== undefined).length);
+    const sold = ITEMS.filter((i) => i.id.startsWith('poster-') && !i.earn);
+    expect(sold.length).toBeGreaterThanOrEqual(3);
+    expect(sold.every((i) => i.section === 'Posters' && i.price > 0)).toBe(true);
     for (const i of ITEMS) {
       if (i.earn) expect(i.price, i.id).toBe(0);
       else if (i.id !== 'wall-gym' && i.id !== 'floor-rubber') expect(i.price, i.id).toBeGreaterThan(0); // starters can be bought again
@@ -2621,7 +2678,12 @@ describe("Bro's gym (prototype)", () => {
     expect(r.placed.some((p) => p.item === 'poster-show')).toBe(true);
     expect(r.placed.some((p) => p.item === 'poster-hang')).toBe(false);
     expect(stored(r, e).map((c) => c.item)).toContain('poster-hang');
-    // The milestones only go up, so each poster is a step further.
-    expect(POSTERS.every((p, i) => i === 0 || p.visits > POSTERS[i - 1].visits)).toBe(true);
+    // The milestones only go up, so each poster is a step further, and they carry on past 500.
+    expect(VISIT_POSTERS.every((p, i) => i === 0 || p.visits > VISIT_POSTERS[i - 1].visits)).toBe(true);
+    expect(nextPoster(500)?.visits).toBeGreaterThan(500);
+    expect(POSTERS.every((p) => (p.visits === undefined) !== (p.price === undefined))).toBe(true);
+    // A bought poster isn't earned, so it never hangs itself up.
+    expect(nextPoster(1e6)).toBeUndefined();
+    expect(e.owned.has('poster-mirror')).toBe(false);
   });
 });

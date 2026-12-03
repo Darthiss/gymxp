@@ -12,7 +12,7 @@ import { Muscles } from './Muscles';
 import { Body } from './Body';
 import { currentKg } from '../lib/body';
 import { Icon } from '../components/Icon';
-import { Cell, CellIcon, Empty, ExerciseThumb, LargeTitle, PageHead, Ring, Segmented, ProgressBar } from '../components/ui';
+import { Cell, CellIcon, Empty, ExerciseThumb, InfoLine, LargeTitle, PageHead, Ring, Segmented, ProgressBar } from '../components/ui';
 
 type Tab = 'workouts' | 'body' | 'lifts' | 'muscles';
 
@@ -218,7 +218,14 @@ export function LiftDetail({ id }: { id: string }) {
                 <button className={`chip${metric === 'volume' ? ' on' : ''}`} onClick={() => setMetric('volume')}>Volume</button>
               </div>
               <LineChart points={pts} unit={unit} label={`${ex?.name} ${metric}`} format={(v) => `${fmtNum(v, 1)} ${unit}`} />
-              {metric === 'e1rm' && <p className="tiny muted">Estimated 1-rep max (Epley) compares sets with different reps: 50 kg × 12 ≈ 70 kg × 1. A set longer than 12 reps counts as 12, because estimates from long sets aren't reliable.</p>}
+              {metric === 'e1rm' && (
+                <InfoLine title="Estimated 1-rep max" more={<>
+                  <p>The Epley formula turns any set into the weight you could likely lift once, so sets with different reps compare: 50 kg × 12 ≈ 70 kg × 1.</p>
+                  <p>A set longer than 12 reps counts as 12, because estimates from long sets aren't reliable.</p>
+                </>}>
+                  What you could likely lift once, worked out from your sets.
+                </InfoLine>
+              )}
             </>
           )}
         </div>
@@ -241,7 +248,11 @@ export function LiftDetail({ id }: { id: string }) {
           <div><div className="label">Last</div><div className="value" style={{ fontSize: '1.05rem', paddingTop: 4 }}>{fmtDate(best.lastDate, { day: 'numeric', month: 'short' })}</div></div>
         </div>
       )}
-      {rel !== null && <p className="tiny muted" style={{ marginTop: -8, padding: '0 4px' }}>Relative strength: your estimated 1RM ÷ this week's average bodyweight ({fmtNum(bw, 1)} kg). It shows strength gained even while your weight changes.</p>}
+      {rel !== null && (
+        <InfoLine title="× Bodyweight" style={{ marginTop: -8, padding: '0 4px' }} more={<p>Relative strength: your estimated 1RM divided by this week's average bodyweight, {fmtNum(bw, 1)} kg. It shows strength gained even while your weight changes.</p>}>
+          Strength for your size, so it counts even while your weight changes.
+        </InfoLine>
+      )}
 
       {best && <MedalCard points={best.points} gain={best.gain} />}
 

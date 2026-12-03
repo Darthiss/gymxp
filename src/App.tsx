@@ -16,7 +16,7 @@ import { PrivacyPage, Settings } from './screens/Settings';
 import { RoutineEdit, RoutineGuide, Routines } from './screens/Routines';
 import { Backfill } from './screens/Backfill';
 import { Hero } from './screens/Hero';
-import { ToastHost } from './components/ui';
+import { Cell, CellIcon, Sheet, ToastHost } from './components/ui';
 import { Icon, type IconName } from './components/Icon';
 import { Bro } from './components/Bro';
 import { logHref } from './lib/today';
@@ -141,6 +141,7 @@ function Shell() {
   const route = useRoute();
   const { ready } = useStore();
   const [p0, p1] = route.path;
+  const [menu, setMenu] = useState(false);
 
   let page: React.ReactNode;
   if (!ready) page = <div className="loading" style={{ padding: '28vh 0' }}><Bro size={84} alive /><p className="muted small">Loading your data…</p></div>;
@@ -164,12 +165,14 @@ function Shell() {
 
   const tab = p0 === 'progress' || p0 === 'lift' || p0 === 'session' ? 'progress' : p0 === 'guide' || p0 === 'guide-edit' ? 'guide' : p0 === 'routines' || p0 === 'routine-edit' ? 'routines' : p0 === 'awards' || p0 === 'hero' ? 'awards' : p0 === 'log' ? 'log' : 'home';
   const focus = p0 === 'log' || p0 === 'import' || p0 === 'room' || (p0 === 'routines' && !!p1); // full-screen flows (and the gym guide) hide the tab bar
-  const tabs: { id: string; href: string; ico: IconName; label: string }[] = [
+  // Phones fit five tabs, so the Guide sits in the ☰ menu there; the desktop sidebar has room for it.
+  const tabs: { id: string; href: string; ico: IconName; label: string; wide?: boolean }[] = [
     { id: 'home', href: '#/', ico: 'bro', label: 'Today' },
     { id: 'routines', href: '#/routines', ico: 'list', label: 'Routines' },
     { id: 'progress', href: '#/progress', ico: 'chart', label: 'Progress' },
-    { id: 'guide', href: '#/guide', ico: 'book', label: 'Guide' },
+    { id: 'guide', href: '#/guide', ico: 'book', label: 'Guide', wide: true },
     { id: 'awards', href: '#/awards', ico: 'trophy', label: 'Career' },
+    { id: 'room', href: '#/room', ico: 'room', label: 'Gym' },
   ];
 
   return (
@@ -178,8 +181,11 @@ function Shell() {
       <nav className="tabbar" aria-label="Main">
         <a className="brand logo" href="#/"><Bro size={40} /><span>Bro</span></a>
         <div className="pill">
+          <button className={`menu-tab${tab === 'guide' ? ' active' : ''}`} aria-label="More" onClick={() => setMenu(true)}>
+            <Icon name="menu" size={22} stroke={tab === 'guide' ? 2.3 : 1.9} />
+          </button>
           {tabs.map((t) => (
-            <a key={t.id} href={t.href} className={tab === t.id ? 'active' : ''} aria-current={tab === t.id ? 'page' : undefined}>
+            <a key={t.id} href={t.href} className={[tab === t.id && 'active', t.wide && 'wide-only'].filter(Boolean).join(' ')} aria-current={tab === t.id ? 'page' : undefined}>
               <Icon name={t.ico} size={22} stroke={tab === t.id ? 2.3 : 1.9} />
               {t.label}
             </a>
@@ -190,6 +196,15 @@ function Shell() {
           <span className="lbl">New workout</span>
         </a>
       </nav>
+      {menu && (
+        <Sheet title="More" onClose={() => setMenu(false)}>
+          <div className="group" onClick={() => setMenu(false)}>
+            <Cell icon={<CellIcon name="book" color="#5e5ce6" />} title="Exercise guide" sub="Every exercise, and your own machines" href="#/guide" chevron />
+            <Cell icon={<CellIcon name="download" color="#0a84ff" />} title="Import past workouts" href="#/import" chevron />
+            <Cell icon={<CellIcon name="gear" color="#8e8e93" />} title="Settings" href="#/settings" chevron />
+          </div>
+        </Sheet>
+      )}
       <ToastHost />
     </div>
   );

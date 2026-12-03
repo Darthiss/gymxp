@@ -7,7 +7,7 @@ import { currentKg } from '../lib/body';
 import { liftBenchmarks, liftGoalPct, type Benchmark } from '../lib/liftGoal';
 import { num } from '../lib/util';
 import { Icon } from './Icon';
-import { ProgressBar, Ring, Sheet, toast } from './ui';
+import { InfoLine, ProgressBar, Ring, Sheet, toast } from './ui';
 import type { LiftGoal } from '../lib/types';
 
 const pctText = (p: number) => `${Math.round(p * 100)}%`;
@@ -52,9 +52,14 @@ export function LiftGoalCard({ goal }: { goal: LiftGoal }) {
           </div>
         </a>
       ))}
-      <p className="tiny muted" style={{ lineHeight: 1.45 }}>
-        The deadlift builds lifting from the floor with a flat back, the squat getting down and up with weight in front of you, and the front carry holding someone in your arms. Each counts whichever of its exercises is closest. The kettlebell deadlift counts as a deadlift, but gym kettlebells top out well before the target: once the heaviest one feels easy for 3 × 10 with a flat back, move to a Romanian or barbell deadlift. The leg press and farmer's walk help, but don't count: the machine balances for you, and the farmer's walk hangs the weight at your sides. When you lift a person for real, bend your knees, keep them close and stand up with your legs.
-      </p>
+      <InfoLine title="About the benchmarks" more={<>
+        <p>The deadlift builds lifting from the floor with a flat back, the squat getting down and up with weight in front of you, and the front carry holding someone in your arms.</p>
+        <p>Each one counts whichever of its exercises you're closest on. The kettlebell deadlift counts as a deadlift, but gym kettlebells top out well before the target: once the heaviest one feels easy for 3 × 10 with a flat back, move to a Romanian or barbell deadlift.</p>
+        <p>The leg press and farmer's walk help, but don't count: the machine balances for you, and the farmer's walk hangs the weight at your sides.</p>
+        <p>When you lift someone for real, bend your knees, keep them close and stand up with your legs.</p>
+      </>}>
+        Each one counts whichever of its exercises you're closest on.
+      </InfoLine>
       {edit && <LiftGoalSheet goal={goal} onClose={() => setEdit(false)} />}
     </div>
   );

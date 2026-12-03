@@ -3,8 +3,9 @@
 // (a turn, a drag, a hop, a blink), so an open room sitting still costs no battery.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildBro, buildItem, buildShell, buildSwatch, buildTrophy, disposeTree, posterPicture, WALL_H, type BroLook, type ItemCtx } from './models';
-import { def, fits, footprint, type Placed, type TrophyShape } from './room';
+import { buildBro, buildItem, buildShell, buildSwatch, disposeTree, posterPicture, WALL_H, type BroLook, type ItemCtx } from './models';
+import { picture, trophyPicture } from './thumbs';
+import { def, fits, footprint, SWITCHABLE, type DayTime, type Placed, type TrophyShape } from './room';
 import type { Rarity } from '../lib/trophies';
 
 export interface RoomView {
@@ -44,6 +45,14 @@ const EL0 = 0.92, ELEV_MIN = 0.42, ELEV_MAX = 1.2;
 // How far a pinch zooms in: far enough to read a poster across the biggest room.
 const ZOOM_MIN = 0.8, ZOOM_MAX = 4;
 
+// The room's two real lights, by the time of day. The sun is low and warm at dawn and dusk, and at night it
+// stands in for moonlight, dim and blue, so lamps and signs carry the room. `pos` is per tile of room size.
+const LIGHT: Record<DayTime, { sky: string; ground: string; hemi: number; sun: string; sunI: number; env: number; pos: [number, number, number] }> = {
+  day: { sky: '#fff4e2', ground: '#9a8a78', hemi: 1.3, sun: '#fff1dc', sunI: 2.4, env: 0.55, pos: [0.35, 1.3, 0.9] },
+  dusk: { sky: '#ffd0a4', ground: '#6b5866', hemi: 1.0, sun: '#ffa463', sunI: 1.8, env: 0.4, pos: [0.9, 0.8, 0.75] },
+  night: { sky: '#8a9bd0', ground: '#2c2a40', hemi: 0.7, sun: '#a7b8ff', sunI: 0.75, env: 0.24, pos: [-0.45, 1.3, 0.85] },
+};
+
 export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): RoomController {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -61,7 +70,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
   scene.environmentIntensity = 0.55;
-  scene.add(new THREE.HemisphereLight('#fff4e2', '#9a8a78', 1.3));
+  const hemi = new THREE.HemisphereLight('#fff4e2', '#9a8a78', 1.3);
+  scene.add(hemi);
   const sun = new THREE.DirectionalLight('#fff1dc', 2.4);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -75,6 +85,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   let view: RoomView | null = null;
   let shell: THREE.Group | null = null;
   let shellKey = '';
+  let lightKey = '';
   const items = new Map<string, { obj: THREE.Group; key: string }>();
   const outline = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: '#c3f73a', transparent: true, opacity: 0.9, depthWrite: false }));
   outline.renderOrder = 2;
@@ -182,6 +193,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     if (p.item === 'banner') return `${v.ctx.level}|${v.ctx.rankColor}`;
     if (p.item === 'torch') return `${v.ctx.flameTier}|${v.ctx.bestStreak}`;
     if (p.item.startsWith('station-')) return `${c}|${JSON.stringify(v.ctx.stations[p.item.slice(8) as keyof ItemCtx['stations']] ?? '')}`;
+    if (SWITCHABLE.has(p.item)) return `${c}|${p.off ? 'off' : 'on'}|${v.ctx.time}`;
+    if (p.item === 'window') return `${c}|${v.ctx.time}`;
     return c;
   }
 
@@ -215,7 +228,6 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       scene.add(shell);
       shellKey = sk;
       const s = v.size;
-      sun.position.set(s * 0.35, s * 1.3, s * 0.9);
       const sc = sun.shadow.camera;
       sc.left = sc.bottom = -s * 0.95;
       sc.right = sc.top = s * 0.95;
@@ -223,6 +235,18 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       sc.far = s * 4;
       sc.updateProjectionMatrix();
       if (!prev || prev.size !== v.size) frame();
+    }
+    const lk = `${v.size}|${v.ctx.time}`;
+    if (lk !== lightKey) {
+      const l = LIGHT[v.ctx.time];
+      hemi.color.set(l.sky);
+      hemi.groundColor.set(l.ground);
+      hemi.intensity = l.hemi;
+      sun.color.set(l.sun);
+      sun.intensity = l.sunI;
+      sun.position.set(v.size * l.pos[0], v.size * l.pos[1], v.size * l.pos[2]);
+      scene.environmentIntensity = l.env;
+      lightKey = lk;
     }
     const live = new Set<string>();
     for (const p of v.placed) {
@@ -234,7 +258,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
           scene.remove(entry.obj);
           disposeTree(entry.obj);
         }
-        const model = p.item === 'bro' ? buildBro(v.bro) : buildItem(p.item, v.colorOf(p), v.ctx);
+        const model = p.item === 'bro' ? buildBro(v.bro) : buildItem(p.item, v.colorOf(p), v.ctx, !p.off);
         // Each item sits in a holder: the holder takes the placement, the model inside can bob.
         const holder = new THREE.Group();
         holder.add(model);
@@ -592,39 +616,11 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     kick();
   }
 
-  // ---------- Thumbnails for the shop, from a second small renderer ----------
-  let thumbR: { r: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
+  // ---------- Thumbnails for the shop, drawn by the renderer in thumbs.ts and kept while the room is open ----------
   const thumbs = new Map<string, string>();
   function thumbnail(key: string, build: () => THREE.Object3D): string {
-    const hit = thumbs.get(key);
-    if (hit) return hit;
-    if (!thumbR) {
-      const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
-      r.setSize(176, 176, false);
-      r.toneMapping = THREE.NeutralToneMapping;
-      r.toneMappingExposure = 1.05;
-      const s = new THREE.Scene();
-      s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-      s.environmentIntensity = 0.55;
-      s.add(new THREE.HemisphereLight('#fff4e2', '#9a8a78', 1.4));
-      const l = new THREE.DirectionalLight('#fff1dc', 2.0);
-      l.position.set(2, 5, 4);
-      s.add(l);
-      thumbR = { r, scene: s, cam: new THREE.PerspectiveCamera(24, 1, 0.05, 100) };
-    }
-    const obj = build();
-    thumbR.scene.add(obj);
-    const bounds = new THREE.Box3().setFromObject(obj);
-    const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-    const dir = (obj.userData.parts ? new THREE.Vector3(0.3, 0.32, 1) : new THREE.Vector3(0.75, 0.55, 1)).normalize();
-    const dist = sphere.radius / Math.sin(THREE.MathUtils.degToRad(12)) * 1.02;
-    thumbR.cam.position.copy(sphere.center).addScaledVector(dir, dist);
-    thumbR.cam.lookAt(sphere.center);
-    thumbR.r.render(thumbR.scene, thumbR.cam);
-    const url = thumbR.r.domElement.toDataURL('image/png');
-    thumbR.scene.remove(obj);
-    disposeTree(obj);
-    thumbs.set(key, url);
+    let url = thumbs.get(key);
+    if (!url) thumbs.set(key, (url = picture(build)));
     return url;
   }
 
@@ -633,18 +629,18 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     if (it.mount === 'wallpaper' || it.mount === 'flooring') return thumbnail(id, () => buildSwatch(id));
     const extra = id === 'trophy-shelf' ? JSON.stringify(ctx.cabinet) : id === 'banner' ? ctx.level : id === 'torch' ? `${ctx.flameTier}|${ctx.bestStreak}` : id.startsWith('station-') ? JSON.stringify(ctx.stations[id.slice(8) as keyof ItemCtx['stations']] ?? '') : '';
     return thumbnail(`${id}|${color}|${extra}`, () => {
-      const g = buildItem(id, color, ctx);
+      const g = buildItem(id, color, { ...ctx, time: 'day' }); // the shop shows everything by daylight
       if (it.mount === 'wall') g.rotation.y = id.startsWith('poster-') ? -0.1 : -0.35; // posters face you, to be read
       return g;
     });
   };
   const broThumb = (look: BroLook) => thumbnail(`bro|${JSON.stringify(look)}`, () => buildBro(look));
-  const trophyThumb = (shape: TrophyShape, rarity: Rarity | null) =>
-    thumbnail(`trophy|${shape}|${rarity}`, () => {
-      const g = buildTrophy(shape, rarity);
-      g.rotation.y = 0.45; // its front to the camera, which looks from the right
-      return g;
-    });
+  const trophyThumb = (shape: TrophyShape, rarity: Rarity | null) => {
+    const key = `trophy|${shape}|${rarity}`;
+    let url = thumbs.get(key);
+    if (!url) thumbs.set(key, (url = trophyPicture(shape, rarity)));
+    return url;
+  };
 
   frame();
 
@@ -676,10 +672,6 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       renderer.dispose();
       renderer.forceContextLoss();
       canvas.remove();
-      if (thumbR) {
-        thumbR.r.dispose();
-        thumbR.r.forceContextLoss();
-      }
     },
   };
 }

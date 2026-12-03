@@ -320,6 +320,33 @@ export function Confetti({ burst = 160 }: { burst?: number }) {
   return <canvas ref={ref} className="confetti" style={{ width: '100vw', height: '100vh' }} />;
 }
 
+/**
+ * A short line that stays on screen, with an ⓘ: a tap anywhere on it opens the rest in a sheet.
+ * Keeps big blocks of text off the screen. Put the sentence everyone needs in `children`, written
+ * as a natural sentence, and the reasons, sources and caveats in `more` (paragraphs, usually <p>).
+ */
+export function InfoLine({ children, title, more, className = 'tiny muted', style }: {
+  children: ReactNode;
+  title: string;
+  more: ReactNode;
+  className?: string;
+  style?: CSSProperties;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={`info-line ${className}`} style={style} onClick={() => setOpen(true)} aria-haspopup="dialog">
+        {children}<Icon name="info" size={15} stroke={2.2} className="info-i" />
+      </button>
+      {open && (
+        <Sheet title={title} onClose={() => setOpen(false)}>
+          <div className="info-more">{more}</div>
+        </Sheet>
+      )}
+    </>
+  );
+}
+
 /** An empty state. Bro stands in unless the caller brings its own icon. */
 export function Empty({ icon, title, children }: { icon?: ReactNode; title: string; children?: ReactNode }) {
   return (

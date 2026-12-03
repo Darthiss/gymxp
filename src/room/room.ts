@@ -12,6 +12,7 @@
 // Nothing here is ever taken away, nothing decays, and nothing is for a limited time.
 import { flameFor, medalOf, type Flame, type GameState } from '../lib/engine';
 import type { Exercise } from '../lib/types';
+import { today } from '../lib/util';
 import { ACHIEVEMENTS, TROPHY_GROUPS, type AchievementCategory, type AchievementDef, type Rarity } from '../lib/trophies';
 
 // ---------- Machines: one per kind of station, earned with its first medal ----------
@@ -207,13 +208,14 @@ export const nextRoom = (level: number) => ROOM_SIZES.find((r) => r.minLevel > l
 
 export type Mount = 'floor' | 'rug' | 'wall' | 'wear' | 'wallpaper' | 'flooring';
 export type Slot = 'head' | 'face' | 'hands' | 'waist';
-export type Section = 'Plants' | 'Furniture' | 'Fun' | 'Walls' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe';
+export type Section = 'Plants' | 'Furniture' | 'Fun' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
 
 export type Earn =
   | { station: StationId }
   | { trophies: number }
   | { visits: number } // gym days
   | { level: number }
+  | { season: string } // a gift: yours from the first time its season comes round, out every year in it
   | { always: true };
 
 export interface ItemDef {
@@ -229,14 +231,40 @@ export interface ItemDef {
   slot?: Slot;
   earn?: Earn; // earned by training, never bought
   starter?: boolean; // in the room from day one
+  season?: string; // seasonal decor: out only in its season (SEASONS), packed away in its spot the rest of the year
   blurb?: string;
 }
 
-// ---------- Motivational posters: a new one every so many gym visits ----------
+// ---------- Seasons: decor that comes out for a holiday, then is packed away until next year ----------
+
+// Seasonal things are never a reason to hurry: what's for sale stays for sale all year, and everything comes
+// back next time. `from` and `to` are MM-DD, both included; a season can run over New Year.
+export interface SeasonDef { id: string; name: string; from: string; to: string; when: string }
+export const SEASONS: SeasonDef[] = [
+  // Out until Three Kings' Day, when trees come down in Argentina.
+  { id: 'xmas', name: 'Christmas', from: '12-01', to: '01-06', when: '1 December to 6 January' },
+];
+
+/** The season a local YYYY-MM-DD date falls in, if any. */
+export function seasonOn(date: string): string | null {
+  const md = date.slice(5);
+  for (const s of SEASONS) if (s.from <= s.to ? md >= s.from && md <= s.to : md >= s.from || md <= s.to) return s.id;
+  return null;
+}
+export const seasonOf = (item: string) => SEASONS.find((s) => s.id === ITEM.get(item)?.season);
+/** Whether something is out in the room now: everything is, except seasonal decor outside its season. */
+export const inSeason = (item: string, season: string | null) => {
+  const s = ITEM.get(item)?.season;
+  return !s || s === season;
+};
+
+// ---------- Motivational posters: a new one every so many gym visits, and the best in the shop ----------
 
 /** Bro stars in every one. The art is drawn in models.ts, keyed by id; never rename an id. The lines
- *  stay kind: they cheer, joke or say rest, and never guilt (the game design's rule for everything Bro says). */
-export interface PosterDef { id: string; visits: number; name: string; title: string[]; caption: string }
+ *  stay kind: they cheer, joke or say rest, and never guilt (the game design's rule for everything Bro says),
+ *  and the jokes are our own: no parodies of real posters, films or brands. A poster with `visits` is earned
+ *  on the visits ladder (those stay in ascending order); one with `price` is sold in the shop instead. */
+export interface PosterDef { id: string; visits?: number; price?: number; name: string; title: string[]; caption: string }
 export const POSTERS: PosterDef[] = [
   { id: 'hang', visits: 1, name: 'Hang in there', title: ['HANG IN THERE'], caption: 'Day one: done.' },
   { id: 'show', visits: 5, name: 'Show up', title: ['SHOW UP'], caption: "It's most of the work." },
@@ -250,9 +278,20 @@ export const POSTERS: PosterDef[] = [
   { id: 'believe', visits: 150, name: 'Believe', title: ['BELIEVE'], caption: 'In yourself. And in progressive overload.' },
   { id: 'repeat', visits: 250, name: 'Eat. Sleep. Lift. Repeat.', title: ['EAT. SLEEP.', 'LIFT. REPEAT.'], caption: 'The whole plan, really.' },
   { id: 'legend', visits: 500, name: 'Legendary', title: ['LEGENDARY'], caption: 'Five hundred visits. Take a bow.' },
+  { id: 'cardio', visits: 750, name: 'Cardio', title: ['CARDIO'], caption: 'Bro rolls. You run.' },
+  { id: 'thousand', visits: 1000, name: 'One thousand', title: ['ONE THOUSAND'], caption: "Bro lost count at 400. You didn't." },
+  { id: 'zen', visits: 1500, name: 'Inner peace', title: ['INNER PEACE'], caption: 'Found it between sets.' },
+  { id: 'long', visits: 2500, name: 'The long game', title: ['THE LONG GAME'], caption: 'Years of showing up. Bro is a little emotional.' },
+  // For sale: the best ones.
+  { id: 'sixpack', price: 40, name: 'Six-pack', title: ['SIX-PACK'], caption: 'Abs are made in the kitchen.' },
+  { id: 'heavy', price: 40, name: 'Heavy day', title: ['HEAVY DAY'], caption: 'The bar gave up first.' },
+  { id: 'mirror', price: 40, name: 'Form check', title: ['FORM CHECK'], caption: 'Mostly checking the arms.' },
+  { id: 'spot', price: 40, name: 'Spot me', title: ['SPOT ME'], caption: "Bro's got you. Mostly emotionally." },
 ];
 export const posterOf = (item: string) => POSTERS.find((p) => `poster-${p.id}` === item);
-export const nextPoster = (visits: number) => POSTERS.find((p) => p.visits > visits);
+/** The posters earned by gym visits, in the order they come. */
+export const VISIT_POSTERS = POSTERS.filter((p): p is PosterDef & { visits: number } => p.visits !== undefined);
+export const nextPoster = (visits: number) => VISIT_POSTERS.find((p) => p.visits > visits);
 
 const PADS = ['#c3f73a', '#ff8f7a', '#7cc6ff', '#b99cff', '#ffd166'];
 const POTS = ['#d9805f', '#f1e6d2', '#8fb59a', '#3a3d44'];
@@ -289,8 +328,8 @@ export const ITEMS: ItemDef[] = [
   // The id is from when it was a shelf; never rename it.
   { id: 'trophy-shelf', name: 'Trophy cabinet', mount: 'wall', section: 'Earned', w: 2, d: 0, y: 1.25, price: 0, colors: ['#3a3d44', '#c89263', '#f1e6d2'], earn: { trophies: 1 }, blurb: 'A shelf for each kind of trophy, filling up as you earn them' },
   ...POSTERS.map((p): ItemDef => ({
-    id: `poster-${p.id}`, name: `“${p.name}”`, mount: 'wall', section: 'Earned', w: 1, d: 0, y: 1.45, price: 0,
-    colors: ['#16181c', '#f3efe8', '#c89263'], earn: { visits: p.visits },
+    id: `poster-${p.id}`, name: `“${p.name}”`, mount: 'wall', w: 1, d: 0, y: 1.45, colors: ['#16181c', '#f3efe8', '#c89263'],
+    ...(p.visits !== undefined ? { section: 'Earned', price: 0, earn: { visits: p.visits } } : { section: 'Posters', price: p.price ?? 40 }),
   })),
   { id: 'torch', name: 'Streak torch', mount: 'floor', section: 'Earned', w: 1, d: 1, price: 0, colors: [], earn: { always: true }, blurb: 'Burns as big as your best streak, and never goes out' },
 
@@ -325,6 +364,13 @@ export const ITEMS: ItemDef[] = [
   wall('plant-shelf', 'Plant shelf', 2, 1.55, 35, POTS),
   wall('neon', 'Neon bolt', 1, 1.5, 50, ['#c3f73a', '#ff6fb5', '#5fd3ff']),
   wall('mirror', 'Gym mirror', 2, 1.15, 60, ['#f3efe8', '#c89263', '#3a3d44']),
+
+  // Christmas. The tree and the Santa hat are a gift; the best of it is bought.
+  { ...floor('xmas-tree', 'Christmas tree', 'Christmas', 1, 1, 0, ['#2f8f4e']), earn: { season: 'xmas' }, season: 'xmas', blurb: 'A gift every Christmas' },
+  { ...floor('xmas-grand', 'Grand tree', 'Christmas', 1, 1, 60, ['#2f8f4e', '#eef3f4', '#b9c3cc']), season: 'xmas', blurb: 'Lights you can switch, a gold star and presents underneath' },
+  { ...floor('gifts', 'Pile of presents', 'Christmas', 1, 1, 25, ['#e5484d', '#3d6fd8', '#c3f73a']), season: 'xmas' },
+  { ...wall('xmas-lights', 'String lights', 2, 2.05, 35, ['#ffd27a', '#ff6b6b']), section: 'Christmas', season: 'xmas', blurb: 'Warm white or every colour, and they switch off and on' },
+  { ...wall('wreath', 'Wreath', 1, 1.55, 20, ['#2f8f4e', '#c89263']), section: 'Christmas', season: 'xmas' },
 
   // Walls and floors change the whole room. It starts as a gym: painted block and black rubber.
   room('wall-gym', 'Gym block', 'wallpaper', 0, true),
@@ -363,6 +409,7 @@ export const ITEMS: ItemDef[] = [
   wear('champ-belt', 'Champion belt', 'waist', 0, ['#ffc43d'], { level: 31 }),
   wear('crown', 'Crown', 'head', 0, ['#ffc43d'], { level: 70 }),
   wear('laurel', 'Olympian laurel', 'head', 0, ['#ffc43d', '#7bd389'], { level: 125 }),
+  { ...wear('santa', 'Santa hat', 'head', 0, ['#e5484d', '#3d6fd8'], { season: 'xmas' }), season: 'xmas' },
 ];
 
 export const ITEM = new Map(ITEMS.map((i) => [i.id, i]));
@@ -384,9 +431,10 @@ export interface Earned {
   flame: Flame; // the best streak's flame: Spark under 4 weeks, then Flame, Blaze, Inferno, Eternal
   bestStreak: number;
   owned: Set<string>; // earned item ids
+  season: string | null; // the season today falls in, whose decor is out (SEASONS)
 }
 
-export function earnedFrom(g: GameState, exMap: Map<string, Exercise>): Earned {
+export function earnedFrom(g: GameState, exMap: Map<string, Exercise>, date = today()): Earned {
   const stations = stationStates(g, exMap);
   const trophies = g.unlocked.map((a) => a.rarity).sort((a, b) => RARITY_ORDER.indexOf(a) - RARITY_ORDER.indexOf(b));
   const best = g.streak.best;
@@ -402,6 +450,7 @@ export function earnedFrom(g: GameState, exMap: Map<string, Exercise>): Earned {
     flame: flameFor(best),
     bestStreak: best,
     owned: new Set(),
+    season: seasonOn(date),
   };
   for (const it of ITEMS) if (it.earn && isEarned(it.earn, e)) e.owned.add(it.id);
   return e;
@@ -412,7 +461,7 @@ function isEarned(x: Earn, e: Earned): boolean {
   if ('trophies' in x) return e.trophies.length >= x.trophies;
   if ('visits' in x) return e.visits >= x.visits;
   if ('level' in x) return e.level >= x.level;
-  return true;
+  return true; // always, and seasonal gifts: they're only out in their season
 }
 
 /** How to earn something, for its locked card. */
@@ -423,10 +472,14 @@ export function howToEarn(it: ItemDef): string {
   if ('trophies' in x) return 'Unlock your first trophy';
   if ('visits' in x) return x.visits === 1 ? 'Go to the gym once' : `Go to the gym ${x.visits} times`;
   if ('level' in x) return `Reach level ${x.level}`;
+  if ('season' in x) {
+    const s = SEASONS.find((y) => y.id === x.season)!;
+    return `A gift every ${s.name}, out from ${s.when}`;
+  }
   return '';
 }
 
-// ---------- The trophy cabinet: a shelf for each group on the Awards tab ----------
+// ---------- The trophy cabinet: a shelf for each group on the Trophies tab ----------
 
 /** Each trophy is a figure on a base, like a real one: the figure says what it's for, its colour how
  *  rare it is. Every category has its own, so a glance at a shelf tells you what you've done. */
@@ -451,7 +504,7 @@ export interface CabinetTrophy {
   tiers: number;
 }
 export interface CabinetShelf {
-  name: string; // the group's name on the Awards tab
+  name: string; // the group's name on the Trophies tab
   done: number; // trophies unlocked, every tier counted: the shelf's progress bar
   total: number;
   shown: CabinetTrophy[]; // rarest first; a ladder of tiers stands once, as its best tier, a little bigger per tier
@@ -505,7 +558,8 @@ export interface Placed {
   uid: string;
   item: string;
   color: number;
-  rot: number; // quarter turns; 0 faces into the room from the back wall
+  rot: number; // quarter turns; 0 faces into the room from the back wall. One-tile items can be half way (turnStep)
+  off?: boolean; // a lamp or sign switched off (SWITCHABLE); missing means on
   x: number;
   z: number;
   wall?: number;
@@ -571,12 +625,31 @@ export const has = (r: RoomData, e: Earned, id: string) =>
 /** Owned but not in the room. */
 export function stored(r: RoomData, e: Earned): Copy[] {
   const placed = new Set(r.placed.map((p) => p.uid));
-  return owned(r, e).filter((c) => !placed.has(c.uid) && ITEM.get(c.item)?.mount !== 'wear');
+  return owned(r, e).filter((c) => !placed.has(c.uid) && ITEM.get(c.item)?.mount !== 'wear' && inSeason(c.item, e.season));
 }
 
 // ---------- The floor plan ----------
 
+/** The room's light, from the phone's clock when it opens: daylight, the low warm light of dawn and dusk,
+ *  or night, when lamps and signs light the room. */
+export type DayTime = 'day' | 'dusk' | 'night';
+export const dayTime = (hour: number): DayTime => (hour >= 7 && hour < 18 ? 'day' : (hour >= 18 && hour < 21) || (hour >= 5 && hour < 7) ? 'dusk' : 'night');
+
+/** Things with a light you can switch off and on from their card. */
+export const SWITCHABLE = new Set(['lamp', 'neon', 'xmas-grand', 'xmas-lights']);
+
+/** The same item, switched the other way. Kept as `off: true` or no field at all, so saved rooms stay small. */
+export const switched = (p: Placed): Placed => {
+  const { off, ...rest } = p;
+  return off ? rest : { ...rest, off: true };
+};
+
 export const footprint = (it: ItemDef, rot: number): [number, number] => (rot % 2 ? [it.d, it.w] : [it.w, it.d]);
+
+/** How far one tap of Turn goes, in quarter turns. A one-tile floor item fills the same tile at any angle,
+ *  so it turns by eighths and can stand diagonally in a corner (the streak torch); anything bigger keeps to
+ *  quarter turns, so its footprint stays on the grid. */
+export const turnStep = (it: ItemDef) => (it.mount === 'floor' && it.w === 1 && it.d === 1 ? 0.5 : 1);
 
 /** Whether a placement is inside the room and clear of everything else. Rugs only collide with rugs,
  *  so furniture can stand on them; wall items only with wall items on the same wall. */
@@ -643,27 +716,39 @@ export function findSpot(uid: string, item: string, all: Placed[], size: number)
 export function syncRoom(r: RoomData, e: Earned): RoomData {
   const mine = new Set(owned(r, e).map((c) => c.uid));
   let placed = r.placed.filter((p) => mine.has(p.uid));
+  // Seasonal decor out of its season is packed away: it keeps its spot in the saved room, but takes no space
+  // and isn't drawn. When the season comes back it goes back there, or somewhere else if that's been taken.
+  const away = placed.filter((p) => !inSeason(p.item, e.season));
+  placed = placed.filter((p) => inSeason(p.item, e.season));
   const seen = new Set(r.seen);
   const out: Placed[] = [];
-  // Keep what fits, then re-place the rest.
+  // Keep what fits, then re-place the rest. Seasonal decor is checked last, so whatever was put on its tile
+  // while it was packed away keeps it, and the decor finds another spot.
   const misfits: Placed[] = [];
-  for (const p of placed) (fits(p, out, e.size) ? out : misfits).push(p);
+  const seasonal = (p: Placed) => Number(!!ITEM.get(p.item)?.season);
+  for (const p of [...placed].sort((a, b) => seasonal(a) - seasonal(b))) (fits(p, out, e.size) ? out : misfits).push(p);
+  out.sort((a, b) => placed.indexOf(a) - placed.indexOf(b)); // in their saved order, so an unchanged room stays unchanged
   for (const p of misfits) {
     const spot = findSpot(p.uid, p.item, out, e.size);
-    if (spot) out.push({ ...spot, color: p.color });
+    if (spot) out.push({ ...spot, color: p.color, ...(p.off ? { off: true } : {}) });
   }
   placed = out;
   // Bro first, in the middle, then machines along the walls and the torch in the corner, then the rest.
-  const fresh = owned(r, e).filter((c) => !seen.has(c.uid) && !placed.some((p) => p.uid === c.uid));
+  // A seasonal gift first comes out in its season, so out of season it isn't marked as seen yet.
+  const fresh = owned(r, e).filter((c) => !seen.has(c.uid) && !placed.some((p) => p.uid === c.uid) && inSeason(c.item, e.season));
   const rankOf = (c: Copy) => (c.item === 'bro' ? 0 : def(c.item).section === 'Machines' || c.item === 'torch' ? 1 : def(c.item).mount === 'wall' ? 2 : 3);
   fresh.sort((a, b) => rankOf(a) - rankOf(b));
   // Posters wait in storage, except the newest: unlocking six at once shouldn't paper the walls.
-  const newest = fresh.filter((c) => posterOf(c.item)).sort((a, b) => posterOf(b.item)!.visits - posterOf(a.item)!.visits)[0];
+  const newest = fresh.filter((c) => posterOf(c.item)?.visits).sort((a, b) => posterOf(b.item)!.visits! - posterOf(a.item)!.visits!)[0];
   for (const c of fresh) {
     seen.add(c.uid);
     if (posterOf(c.item) && c !== newest) continue;
     const spot = findSpot(c.uid, c.item, placed, e.size);
     if (spot) placed = [...placed, spot];
   }
-  return { ...r, placed, seen: [...seen] };
+  return { ...r, placed: [...placed, ...away], seen: [...seen] };
 }
+
+/** What's out in the room now: the saved room less seasonal decor outside its season. Placement checks
+ *  (fits, findSpot) take this, so packed-away things never block a tile. */
+export const outNow = (placed: Placed[], e: Earned) => placed.filter((p) => inSeason(p.item, e.season));
