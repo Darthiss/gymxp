@@ -3,7 +3,7 @@
 // (a turn, a drag, a hop, a blink), so an open room sitting still costs no battery.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildBro, buildItem, buildShell, buildSwatch, disposeTree, WALL_H, type BroLook, type ItemCtx } from './models';
+import { buildBro, buildItem, buildShell, buildSwatch, disposeTree, posterPicture, WALL_H, type BroLook, type ItemCtx } from './models';
 import { def, fits, footprint, type Placed } from './room';
 
 export interface RoomView {
@@ -21,7 +21,8 @@ export interface RoomView {
 export type RoomEvent =
   | { type: 'tap'; uid: string | null } // looking around: something (or nothing) was tapped
   | { type: 'select'; uid: string | null } // decorating: picked something up, or tapped the floor
-  | { type: 'move'; placed: Placed }; // decorating: dragged to a new free spot
+  | { type: 'move'; placed: Placed } // decorating: dragged to a new free spot
+  | { type: 'drop'; placed: Placed }; // decorating: let go, here. The room is saved now, not at every tile
 
 export interface RoomController {
   update(v: RoomView): void;
@@ -30,11 +31,15 @@ export interface RoomController {
   thumbnail(key: string, build: () => THREE.Object3D): string;
   itemThumb(id: string, color: string, ctx: ItemCtx): string;
   broThumb(look: BroLook): string;
+  /** A poster drawn large, as a picture to look at up close. */
+  posterPicture(id: string): string;
   dispose(): void;
 }
 
 // The camera's angle above the floor: high, like a cosy room game, so a phone held upright shows more floor.
 const EL0 = 0.92, ELEV_MIN = 0.42, ELEV_MAX = 1.2;
+// How far a pinch zooms in: far enough to read a poster across the biggest room.
+const ZOOM_MIN = 0.8, ZOOM_MAX = 4;
 
 export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): RoomController {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
@@ -44,7 +49,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   renderer.toneMapping = THREE.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
   const canvas = renderer.domElement;
-  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none';
+  // No scrolling, and no text selection, magnifier or callout on a long press (iOS shows them otherwise).
+  canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none';
   host.appendChild(canvas);
 
   const scene = new THREE.Scene();
@@ -394,10 +400,18 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     kick(30);
   }
 
+  /** Lets go of whatever was being dragged, wherever it got to. */
+  function endDrag(g: typeof gesture) {
+    if (g?.kind !== 'drag' || !g.moved || !view) return;
+    const p = view.placed.find((x) => x.uid === g.uid);
+    if (p) emit({ type: 'drop', placed: p });
+  }
+
   function onDown(e: PointerEvent) {
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
+      endDrag(gesture); // a second finger turns a drag into a pinch
       const [a, b] = [...pointers.values()];
       gesture = { kind: 'pinch', x0: 0, y0: 0, t0: 0, moved: true, dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
       return;
@@ -433,7 +447,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       const [a, b] = [...pointers.values()];
       const dist = Math.hypot(a.x - b.x, a.y - b.y);
       const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-      cam.tZoom = clamp(cam.tZoom * (dist / (gesture.dist || dist)), 0.8, 3);
+      cam.tZoom = clamp(cam.tZoom * (dist / (gesture.dist || dist)), ZOOM_MIN, ZOOM_MAX);
       panBy(mid.x - gesture.mid!.x, mid.y - gesture.mid!.y);
       gesture.dist = dist;
       gesture.mid = mid;
@@ -462,6 +476,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       return;
     }
     gesture = null;
+    endDrag(g);
     if (!g || g.moved || g.kind === 'pinch') return;
     if (view?.editing) {
       if (g.kind !== 'drag') emit({ type: 'select', uid: null });
@@ -487,11 +502,14 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
 
   function onWheel(e: WheelEvent) {
     e.preventDefault();
-    cam.tZoom = clamp(cam.tZoom * Math.exp(-e.deltaY * 0.0015), 0.8, 3);
+    cam.tZoom = clamp(cam.tZoom * Math.exp(-e.deltaY * 0.0015), ZOOM_MIN, ZOOM_MAX);
     kick();
   }
 
   const noMenu = (e: Event) => e.preventDefault();
+  // A long press on iOS selects text and shows a magnifier, even over a canvas; turning down the touch
+  // stops that, and pointer events carry on as normal.
+  canvas.addEventListener('touchstart', noMenu, { passive: false });
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
@@ -628,6 +646,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     thumbnail,
     itemThumb,
     broThumb,
+    posterPicture: (id) => posterPicture(id),
     dispose() {
       cancelAnimationFrame(raf);
       clearTimeout(blinkTimer);
@@ -638,6 +657,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       canvas.removeEventListener('pointercancel', onUp);
       canvas.removeEventListener('wheel', onWheel);
       canvas.removeEventListener('contextmenu', noMenu);
+      canvas.removeEventListener('touchstart', noMenu);
       for (const { obj } of items.values()) disposeTree(obj);
       if (shell) disposeTree(shell);
       outline.geometry.dispose();

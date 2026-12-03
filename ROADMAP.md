@@ -64,9 +64,9 @@ Work top to bottom. Each step is one branch, small enough to ship alone. Tick it
 - [x] **5.3** Routine check: what's missing · M
 
 **Phase R: Bro's gym** (an idea of the owner's, December 2026; a prototype, live from the card on Today)
-- [x] **R.1** Prototype: the 3D room, nineteen machines loaded with your heaviest sets, decor, the wardrobe, and what training earns · L · *shipped December 2026; the room resets on reload until R.3*
+- [x] **R.1** Prototype: the 3D room, nineteen machines loaded with your heaviest sets, decor, the wardrobe, and what training earns · L · *shipped December 2026*
 - [ ] **R.2** Owner: play with it on a phone (or in `?demo#/room`), then settle prices and the room sizes (earned versus bought is settled) · S
-- [ ] **R.3** Save the room with the rest of the data, synced and end-to-end encrypted · M
+- [x] **R.3** Save the room with the rest of the data, synced and end-to-end encrypted · M
 - [ ] **R.4** Polish on a real phone: framing, item details, more items · L
 
 **Phase 6: Public launch** (last, no date and no target)
@@ -341,7 +341,7 @@ A little 3D room, cosy-game style, that grows with your training. Stars finally 
 
 ### R.1 Prototype · L · ✓ shipped
 
-`src/room/`: every model is built from shapes in code (no model files), three.js loads only when the room opens (about 165 KB compressed), and it only draws when something moves. Medals bring machines and better medals upgrade their frames, trophies fill a shelf, the banner shows your rank, the torch your best streak, and the room grows with rank. Decor, walls, floors and Bro's clothes cost stars from a separate balance, and can be tried in the room before buying. The room lives in memory for now, so it resets on reload.
+`src/room/`: every model is built from shapes in code (no model files), three.js loads only when the room opens (about 165 KB compressed), and it only draws when something moves. Medals bring machines and better medals upgrade their frames, trophies fill a shelf, the banner shows your rank, the torch your best streak, and the room grows with rank. Decor, walls, floors and Bro's clothes cost stars from a separate balance, and can be tried in the room before buying.
 
 The owner's first round of feedback is in: a bigger starting room (7×7), horizontal bars that were standing upright, try-on for clothes, a proper torch, machine frames in place of floating medals, a darker gym look with more walls and floors, and most decoration bought rather than earned.
 
@@ -353,13 +353,15 @@ The third round: the trophy shelf became a cabinet that shows progress (a shelf 
 
 Play with it on a phone, from the card on Today (or in `?demo#/room`). Then decide: prices (about 20★ a week at 3 workouts, so small things cost 15–30★ and big ones 40–70★), the room sizes by rank, and whether a new item every Monday is wanted. Earned versus bought is settled: progress is earned, decoration is bought.
 
-### R.3 Save the room · M
+### R.3 Save the room · M · ✓
 
-Purchases and placements become synced records. A new top-level collection (one record per copy) merges cleanly between phones, but an older build drops it; an optional field on `Profile` survives old builds, but makes the whole room one last-writer-wins record. Lean towards the collection, once every phone runs a build that knows it. Spending must never be able to lower a level: keep `balance()` separate from `totalStars`.
+The room is saved as `profile.room`, an optional field on a record every build already has, because an older build that saves keeps it, where it would silently drop a new top-level collection. The room merges as a whole, newest wins, on its own `updatedAt`: a room change never bumps the profile's, so decorating on one phone and changing the profile on another both survive. Whole-room last-writer-wins is fine for one person on a phone or two; if rooms ever need to merge item by item, move to a collection once every phone runs a build that knows it.
+
+The room you see is the saved one brought up to date with your training (`syncRoom()`). Changes save as one write each (a purchase with its placement, a drag when it's dropped), and what training placed is saved only once the data is fresh from the cloud, so a phone that's behind can't save its old room over a newer one. Spending never lowers a level: `balance()` stays separate from `totalStars`.
 
 ### R.4 Polish on a real phone · L
 
-Check the framing and touch controls on an iPhone, the frame rate on an older phone, and the details up close. Then more items.
+First look on an iPhone 15, installed: it runs well, with an occasional dropped frame. Fixed since: a long press no longer selects text or shows the magnifier, the room starts at 10×10 (7×7 felt cramped), posters open up close, and a pinch zooms in further. Still to do: the frame rate on an older phone, and more items.
 
 ## Phase 6: Public launch
 

@@ -1,3 +1,5 @@
+import type { RoomData } from '../room/room';
+
 // Every syncable record has an id, an updatedAt timestamp (ms) used for
 // last-writer-wins merging between devices, and an optional tombstone flag.
 export interface Rec {
@@ -20,6 +22,9 @@ export interface Profile extends Rec {
   weatherLon?: number | null;
   phases?: Phase[]; // gain, cut or maintain, oldest first: the last one is current
   liftGoal?: LiftGoal; // "Lift <name>": someone you're training to pick up and carry
+  // Bro's gym: what you bought and where everything is. It merges on its own `updatedAt`, so a change to the
+  // room never bumps the profile's, and a room change on one phone and a profile change on another both survive.
+  room?: RoomData;
 }
 
 /** What you're doing with your bodyweight, from a date. Changes since `start` are read from the log. */

@@ -16,7 +16,7 @@ import {
 } from './body';
 import { CARRY_SECONDS, gobletTarget, liftBenchmarks, liftGoalPct, squatTarget } from './liftGoal';
 import type { WeightEntry } from './types';
-import { mergeData } from './merge';
+import { mergeData, normalizeData } from './merge';
 import { addDays, parseDuration, parseWatchText, parseWorkoutLine, weekKey } from './util';
 import { deriveKey, seal, unseal } from './crypto';
 import { broSays, sessionTitle, upNext, weekMessage } from './today';
@@ -27,7 +27,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { e1rm } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, platesPerSide, POSTERS, roomSize, stationFor, stationLook, stored, syncRoom, trophyCabinet, type Placed } from '../room/room';
+import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, syncRoom, trophyCabinet, type Placed, type RoomData } from '../room/room';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -2518,27 +2518,51 @@ describe("Bro's gym (prototype)", () => {
 
   it('moves what a smaller room no longer fits, and drops what you no longer have', () => {
     const e = earnedFrom(game(emptyData()), exMap);
-    expect(e.size).toBe(7);
+    expect(e.size).toBe(10);
     const r = syncRoom({
       ...emptyRoom(),
       purchases: [{ id: 'p1', item: 'bench', price: 35 }],
-      placed: [{ uid: 'p1', item: 'bench', color: 2, rot: 0, x: 7, z: 7 }, { uid: 'station-rack', item: 'station-rack', color: 0, rot: 0, x: 0, z: 0 }],
+      placed: [{ uid: 'p1', item: 'bench', color: 2, rot: 0, x: 11, z: 11 }, { uid: 'station-rack', item: 'station-rack', color: 0, rot: 0, x: 0, z: 0 }],
       seen: ['p1'],
     }, e);
     const bench = r.placed.find((p) => p.uid === 'p1')!;
-    expect(fits(bench, r.placed, 7)).toBe(true);
+    expect(fits(bench, r.placed, 10)).toBe(true);
     expect(bench.color).toBe(2);
     expect(r.placed.some((p) => p.item === 'station-rack')).toBe(false);
   });
 
   it('grows the room with rank, and says how to earn what is locked', () => {
-    expect(roomSize(1)).toBe(7);
-    expect(roomSize(15)).toBe(8);
-    expect(roomSize(500)).toBe(10);
-    expect(nextRoom(15)).toMatchObject({ size: 9, rank: 'Gold Lifter' });
+    expect(roomSize(1)).toBe(10);
+    expect(roomSize(15)).toBe(11);
+    expect(roomSize(500)).toBe(13);
+    expect(nextRoom(15)).toMatchObject({ size: 12, rank: 'Gold Lifter' });
     expect(nextRoom(45)).toBeUndefined();
     expect(howToEarn(def('crown'))).toBe('Reach level 70');
     expect(howToEarn(def('station-cable'))).toBe('Earn a Bronze medal on a cable exercise');
+  });
+
+  it('saves the room on the profile, where an older build keeps it, and merges it on its own clock', () => {
+    const room = { ...emptyRoom(), updatedAt: 50, purchases: [{ id: 'p1', item: 'plant-fern', price: 20 }], wallpaper: 'wall-brick' };
+    const d = emptyData();
+    d.profile = { ...d.profile, updatedAt: 10, room };
+    // An older build reads the file through normalizeData and writes the profile back with a spread.
+    const old = normalizeData(JSON.parse(JSON.stringify(d)));
+    old.profile = { ...old.profile, weeklyGoal: 4, updatedAt: 20 };
+    expect(old.profile.room).toEqual(room);
+    // A newer room on one phone and a newer profile on the other: both survive, whichever side merges.
+    const phone = emptyData();
+    phone.profile = { ...d.profile, room: { ...room, updatedAt: 60, wallpaper: 'wall-wood' } };
+    for (const m of [mergeData(old, phone), mergeData(phone, old)]) {
+      expect(m.profile.weeklyGoal).toBe(4);
+      expect(m.profile.room?.wallpaper).toBe('wall-wood');
+    }
+    // A profile with no room yet takes the other's.
+    expect(mergeData(emptyData(), d).profile.room).toEqual(room);
+    // A room saved before a field existed opens with it filled in.
+    const r = normalizeRoom({ placed: [], wallpaper: 'wall-brick' } as Partial<RoomData>);
+    expect(r).toMatchObject({ wallpaper: 'wall-brick', flooring: 'floor-rubber', purchases: [], seen: [], wear: {}, updatedAt: 0 });
+    expect(sameRoom(r, { ...r, updatedAt: 99 })).toBe(true);
+    expect(sameRoom(r, { ...r, flooring: 'floor-wood' })).toBe(false);
   });
 
   it('lights the torch from day one, as a spark until the streak reaches 4 weeks', () => {

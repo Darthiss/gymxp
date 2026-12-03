@@ -586,7 +586,7 @@ The next user is a woman, so every body and health formula was reviewed against 
 
 ## Bro's gym (prototype, December 2026)
 
-A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner's idea, and it's a prototype on a branch: nothing here is live.
+A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner's idea, live as a prototype from a card on Today since December 2026, and saved with the rest of your data, so it's where you left it.
 
 **Earned things show progress; bought things are taste.** Training puts the gym itself in the room and makes it better. Almost all decoration and customisation is bought with stars, as the owner asked after the first look:
 
@@ -596,8 +596,8 @@ A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner
 | Better medals | A better frame on that machine: plain iron with bronze fittings, then a whole frame of silver, gold, platinum, frosty diamond and a glowing master finish. The pads stay in the colour you pick |
 | Your heaviest set on it | Its load. Bars and the leg press carry the plates you'd really load, in competition colours (25 red, 20 blue, 15 yellow, 10 green, then smaller change plates), worked out from the logged weight less the bar. A weight stack is drawn mid-rep, with the plates your best pins (5 kg each) lifted off the rest. The adjustable bench has your heaviest pair of dumbbells, sized by weight. The squat rack shows your squat and the platform your deadlift, even if a shrug or hip thrust there went heavier. Assisted, timed and bodyweight-plus sets load nothing. It's the heaviest set ever, so like everything else it never goes down |
 | Trophies | The trophy cabinet: a shelf for each group on the Awards tab, with your trophies in their rarity's colour and shaped by kind (cups, stars, medals, kettlebells for strength, flames for streaks). A ladder of tiers stands once, as its best tier, a little bigger per tier. Faint outlines mark spots still to fill, a gold bar along each shelf fills with that group, and a brass plate keeps the count. Its card shows each shelf's progress and the trophy you're closest to |
-| Gym visits | Motivational posters starring Bro, a new one at 1, 5, 10, 20, 30, 40, 50, 75, 100, 150, 250 and 500 visits: "Hang in there", "Rest is training too", "Leg day: Bro has no legs. Train yours." and so on. They cheer, joke or say rest, and never guilt. Only the newest goes up by itself; the rest wait in storage. "Just do it" became "Just lift it", since the original is a brand's slogan |
-| Rank | The rank banner, and a bigger room: 7×7 at the start, 8×8 at Bronze Lifter, 9×9 at Gold Lifter and 10×10 at Diamond Lifter |
+| Gym visits | Motivational posters starring Bro, a new one at 1, 5, 10, 20, 30, 40, 50, 75, 100, 150, 250 and 500 visits: "Hang in there", "Rest is training too", "Leg day: Bro has no legs. Train yours." and so on. They cheer, joke or say rest, and never guilt. Only the newest goes up by itself; the rest wait in storage. Tap one to look at it up close. "Just do it" became "Just lift it", since the original is a brand's slogan |
+| Rank | The rank banner, and a bigger room: 10×10 at the start, 11×11 at Bronze Lifter, 12×12 at Gold Lifter and 13×13 at Diamond Lifter. It started at 7×7, which felt cramped on a phone with a few machines in it |
 | Your best streak | The streak torch, there from day one. It burns as big as your *best* streak's flame, from a Spark to an Eternal blue fire, shows your best streak in weeks, and never goes out |
 | Level 31, 70 and 125 | Bro's champion belt, crown and Olympian laurel: the only clothes that are earned, so they mean something when you see them |
 

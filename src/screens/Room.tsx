@@ -1,6 +1,6 @@
-// Bro's gym (PROTOTYPE): a little 3D room that grows with your training. The 3D code loads only here.
+// Bro's gym: a little 3D room that grows with your training. The 3D code loads only here.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useData } from '../lib/store';
+import { useStore } from '../lib/store';
 import { useGame } from '../lib/game';
 import { useEarned } from '../components/RoomCard';
 import { broSays, fmtProgress } from '../lib/today';
@@ -11,10 +11,10 @@ import { Icon } from '../components/Icon';
 import { Bro } from '../components/Bro';
 import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
 import {
-  balance, closestTrophy, def, findSpot, fits, has, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, posterOf, STATIONS, stationLook, stored, syncRoom,
+  balance, closestTrophy, def, findSpot, fits, has, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, posterOf, STATIONS, stationLook, stored,
   type Earned, type ItemDef, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
 } from '../room/room';
-import { setRoom, useRoom } from '../room/store';
+import { keepRoom, setRoom, useRoom } from '../room/store';
 import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
@@ -64,10 +64,11 @@ const wearing = (look: BroLook, item: string, color: number): BroLook => {
 interface Trial { item: string; color: number; placed?: Placed }
 
 export default function Room() {
-  const data = useData();
+  const { data, status, dirty } = useStore();
   const [g, earned] = useEarned();
-  const room = useRoom();
+  const room = useRoom(earned);
   const left = balance(g, room);
+  const edit = (f: (r: RoomData) => RoomData, message?: string) => setRoom(earned, f, message);
   const host = useRef<HTMLDivElement>(null);
   const [ctrl, setCtrl] = useState<RoomController | null>(null);
   const [failed, setFailed] = useState(false);
@@ -82,8 +83,14 @@ export default function Room() {
   const [trial, setTrial] = useState<Trial | null>(null);
   const [tryOn, setTryOn] = useState<{ item: string; color: number } | null>(null);
   const [startSlot, setStartSlot] = useState<Slot | 'band'>('head');
+  const [drag, setDrag] = useState<Placed | null>(null); // where something is being dragged, saved when it's dropped
+  const [closeup, setCloseup] = useState<Placed | null>(null); // a poster, up close
 
-  useEffect(() => setRoom((r) => syncRoom(r, earned)), [earned]);
+  // Save where training put new things, but only with the data fresh from the cloud: a phone that's behind
+  // would otherwise save its old room over a newer one.
+  useEffect(() => {
+    if (status === 'synced' && !dirty) keepRoom(earned);
+  }, [earned, status, dirty]);
 
   const trainedToday = data.sessions.some((s) => !s.deleted && s.date === today());
   const say = broSays(g, { trainedToday, draft: false });
@@ -113,7 +120,11 @@ export default function Room() {
   onEvent.current = (e) => {
     if (e.type === 'move') {
       if (e.placed.uid === TRIAL) setTrial((t) => t && { ...t, placed: e.placed });
-      else setRoom((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === e.placed.uid ? e.placed : p)) }));
+      else setDrag(e.placed);
+    } else if (e.type === 'drop') {
+      const at = e.placed;
+      if (at.uid !== TRIAL) edit((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === at.uid ? at : p)) }), 'Move things in the gym');
+      setDrag(null);
     } else if (e.type === 'select') {
       if (!trial) setSelected(e.uid);
     } else if (e.uid === 'bro') {
@@ -147,11 +158,12 @@ export default function Room() {
   }, []);
 
   const tdef = trial ? def(trial.item) : null;
+  const placed = drag ? room.placed.map((p) => (p.uid === drag.uid ? drag : p)) : room.placed;
   const view: RoomView = {
     size: earned.size,
     wallpaper: tdef?.mount === 'wallpaper' ? tdef.id : room.wallpaper,
     flooring: tdef?.mount === 'flooring' ? tdef.id : room.flooring,
-    placed: trial?.placed ? [...room.placed, trial.placed] : room.placed,
+    placed: trial?.placed ? [...placed, trial.placed] : placed,
     colorOf: (p) => def(p.item).colors[p.color] ?? '#c3f73a',
     ctx,
     bro: shown,
@@ -166,7 +178,7 @@ export default function Room() {
     ctrl?.focus(panel === 'bro' ? 'bro' : null);
   }, [panel, ctrl]);
 
-  const sel = selected ? room.placed.find((p) => p.uid === selected) : undefined;
+  const sel = selected ? placed.find((p) => p.uid === selected) : undefined;
   const selDef = sel ? def(sel.item) : undefined;
 
   const decorate = (on: boolean) => {
@@ -184,28 +196,33 @@ export default function Room() {
     }
     toast('No room to turn it here. Move it somewhere roomier first.');
   };
-  const turn = () => sel && turnIn(sel, room.placed, (next) => setRoom((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? next : p)) })));
+  const turn = () => sel && turnIn(sel, room.placed, (next) => edit((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? next : p)) })));
 
   const recolor = () => {
     if (!sel || !selDef) return;
-    setRoom((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? { ...p, color: (p.color + 1) % selDef.colors.length } : p)) }));
+    edit((r) => ({ ...r, placed: r.placed.map((p) => (p.uid === sel.uid ? { ...p, color: (p.color + 1) % selDef.colors.length } : p)) }));
   };
 
   const putAway = () => {
     if (!sel) return;
-    setRoom((r) => ({ ...r, placed: r.placed.filter((p) => p.uid !== sel.uid) }));
+    edit((r) => ({ ...r, placed: r.placed.filter((p) => p.uid !== sel.uid) }));
     setSelected(null);
     toast(`${selDef?.name} is in storage`);
   };
 
-  /** Puts a copy in the room (just bought, or out of storage) and picks it up, ready to move. */
-  const bringOut = (uidOf: string, item: string, color = 0): boolean => {
+  /** Puts a copy in the room (just bought, or out of storage) and picks it up, ready to move. `also` is
+   *  saved in the same go, such as the purchase itself. With no room for it, it waits in storage. */
+  const bringOut = (uidOf: string, item: string, color = 0, also: (r: RoomData) => RoomData = (r) => r): boolean => {
     const spot = findSpot(uidOf, item, room.placed, earned.size);
+    edit((r0) => {
+      const r = also(r0);
+      const seen = r.seen.includes(uidOf) ? r.seen : [...r.seen, uidOf];
+      return { ...r, seen, placed: spot ? [...r.placed, { ...spot, color }] : r.placed };
+    });
     if (!spot) {
       toast('The room is full. Put something away to make space.');
       return false;
     }
-    setRoom((r) => ({ ...r, seen: r.seen.includes(uidOf) ? r.seen : [...r.seen, uidOf], placed: [...r.placed, { ...spot, color }] }));
     setPanel(null);
     setEditing(true);
     setSelected(uidOf);
@@ -217,18 +234,17 @@ export default function Room() {
     if (left < it.price) return;
     const id = newId();
     const purchase = { id, item: it.id, price: it.price };
+    const message = `Buy ${it.name.replace(/[“”]/g, '')} for the gym`;
     if (it.mount === 'wallpaper' || it.mount === 'flooring' || it.mount === 'wear') {
-      setRoom((r) => ({
+      edit((r) => ({
         ...r,
         purchases: [...r.purchases, purchase],
         ...(it.mount === 'wallpaper' ? { wallpaper: it.id } : it.mount === 'flooring' ? { flooring: it.id } : { wear: { ...r.wear, [it.slot!]: it.id }, colors: { ...r.colors, [it.id]: color } }),
-      }));
+      }), message);
       toast(`${it.name}: yours for ★ ${it.price}`);
       return;
     }
-    setRoom((r) => ({ ...r, purchases: [...r.purchases, purchase] }));
-    if (!bringOut(id, it.id, color)) setRoom((r) => ({ ...r, seen: [...r.seen, id] }));
-    else toast(`${it.name} is in. Drag it where you like.`);
+    if (bringOut(id, it.id, color, (r) => ({ ...r, purchases: [...r.purchases, purchase] }))) toast(`${it.name} is in. Drag it where you like.`);
   };
 
   /** Try something from the shop: decor appears in the room, ready to drag; walls and floors go up;
@@ -239,7 +255,7 @@ export default function Room() {
     setEditing(false);
     if (it.mount === 'wear') {
       // Something he already owns he just puts on; anything else he tries on.
-      if (has(room, earned, it.id)) setRoom((r) => ({ ...r, wear: { ...r.wear, [it.slot!]: it.id } }));
+      if (has(room, earned, it.id)) edit((r) => ({ ...r, wear: { ...r.wear, [it.slot!]: it.id } }));
       setTryOn(has(room, earned, it.id) ? null : { item: it.id, color });
       setStartSlot(it.slot!);
       setPanel('bro');
@@ -263,12 +279,12 @@ export default function Room() {
     if (left < tdef.price) return toast(`${plural(tdef.price - left, 'more star')} to go`);
     const id = newId();
     const purchase = { id, item: tdef.id, price: tdef.price };
-    setRoom((r) => {
+    edit((r) => {
       const next = { ...r, purchases: [...r.purchases, purchase] };
       if (tdef.mount === 'wallpaper') return { ...next, wallpaper: tdef.id };
       if (tdef.mount === 'flooring') return { ...next, flooring: tdef.id };
       return { ...next, seen: [...r.seen, id], placed: trial.placed ? [...r.placed, { ...trial.placed, uid: id }] : r.placed };
-    });
+    }, `Buy ${tdef.name.replace(/[“”]/g, '')} for the gym`);
     setTrial(null);
     toast(`${tdef.name}: yours for ★ ${tdef.price}`);
   };
@@ -300,9 +316,11 @@ export default function Room() {
 
       {card && !editing && !trial && panel === null && (
         <div className="room-card glass" key={card + line}>
-          <InfoCard uid={card} earned={earned} line={line} onClose={() => setCard(null)} />
+          <InfoCard uid={card} earned={earned} line={line} onLook={setCloseup} onClose={() => setCard(null)} />
         </div>
       )}
+
+      {closeup && ctrl && <PosterCloseup ctrl={ctrl} p={closeup} onClose={() => setCloseup(null)} />}
 
       {panel === 'bro' ? (
         <Wardrobe
@@ -374,9 +392,24 @@ function BarBtn({ icon, label, onClick, on, off }: { icon: ReactNode; label: str
   );
 }
 
-function InfoCard({ uid, earned, line, onClose }: { uid: string; earned: Earned; line: string; onClose: () => void }) {
+/** A poster on its own, big enough to read, in the frame it hangs in. */
+function PosterCloseup({ ctrl, p, onClose }: { ctrl: RoomController; p: Placed; onClose: () => void }) {
+  const it = def(p.item);
+  const src = useMemo(() => ctrl.posterPicture(p.item), [ctrl, p.item]);
+  const poster = posterOf(p.item)!;
+  return (
+    <Sheet onClose={onClose} title={it.name}>
+      <div className="stack" style={{ gap: 12 }}>
+        <img className="poster-big" src={src} alt={`${poster.title.join(' ')}. ${poster.caption}`} draggable={false} style={{ borderColor: it.colors[p.color] ?? it.colors[0] }} />
+        <div className="small dim center">Unlocked at {plural(poster.visits, 'gym visit')}.</div>
+      </div>
+    </Sheet>
+  );
+}
+
+function InfoCard({ uid, earned, line, onLook, onClose }: { uid: string; earned: Earned; line: string; onLook: (p: Placed) => void; onClose: () => void }) {
   const g = useGame();
-  const room = useRoom();
+  const room = useRoom(earned);
   const p = room.placed.find((x) => x.uid === uid);
   if (!p) return null;
   const it = def(p.item);
@@ -426,6 +459,9 @@ function InfoCard({ uid, earned, line, onClose }: { uid: string; earned: Earned;
       <div className="stack" style={{ gap: 4 }}>
         <div>Unlocked at {plural(posterOf(p.item)!.visits, 'gym visit')}.</div>
         <div className="small dim">{nx ? `Your next poster comes at ${nx.visits} visits. You're at ${earned.visits}.` : 'That was the last one. Legendary.'}</div>
+        <button className="btn sm tint" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => onLook(p)}>
+          <Icon name="search" size={16} /> Look closer
+        </button>
       </div>
     );
   } else if (p.item === 'banner') {
@@ -530,7 +566,7 @@ function Shop({ room, earned, left, look, ctx, onBuy, onTry, onPlace, onClose }:
           <Swatches colors={pick.colors} value={color} onChange={setColor} />
           {pick.blurb && <div className="small dim">{pick.blurb}</div>}
           {owned ? (
-            <button className="btn primary block" onClick={() => { setRoom((r) => ({ ...r, [pick.mount === 'wallpaper' ? 'wallpaper' : 'flooring']: pick.id })); onClose(); }}>Use it</button>
+            <button className="btn primary block" onClick={() => { setRoom(earned, (r) => ({ ...r, [pick.mount === 'wallpaper' ? 'wallpaper' : 'flooring']: pick.id })); onClose(); }}>Use it</button>
           ) : (
             <>
               <button className="btn primary block" onClick={() => onTry(pick, color)}>
@@ -663,7 +699,7 @@ function Wardrobe({ room, earned, left, look, ctrl, tryOn, setTryOn, startSlot, 
   const wear = (id: string | null) => {
     setTryOn(null);
     if (slot === 'band') return;
-    setRoom((r) => {
+    setRoom(earned, (r) => {
       const w = { ...r.wear };
       if (id) w[slot] = id;
       else delete w[slot];
@@ -710,7 +746,7 @@ function Wardrobe({ room, earned, left, look, ctrl, tryOn, setTryOn, startSlot, 
           <Swatches
             colors={target.colors}
             value={value}
-            onChange={(i) => (tryOn ? setTryOn({ ...tryOn, color: i }) : setRoom((r) => ({ ...r, colors: { ...r.colors, [target.id]: i } })))}
+            onChange={(i) => (tryOn ? setTryOn({ ...tryOn, color: i }) : setRoom(earned, (r) => ({ ...r, colors: { ...r.colors, [target.id]: i } })))}
           />
         </div>
       )}

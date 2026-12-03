@@ -189,10 +189,10 @@ export function loadLine(l: StationLoad): string {
 // ---------- The room grows with your rank ----------
 
 export const ROOM_SIZES: { minLevel: number; size: number; rank: string }[] = [
-  { minLevel: 1, size: 7, rank: 'Rookie' },
-  { minLevel: 15, size: 8, rank: 'Bronze Lifter' },
-  { minLevel: 31, size: 9, rank: 'Gold Lifter' },
-  { minLevel: 45, size: 10, rank: 'Diamond Lifter' },
+  { minLevel: 1, size: 10, rank: 'Rookie' },
+  { minLevel: 15, size: 11, rank: 'Bronze Lifter' },
+  { minLevel: 31, size: 12, rank: 'Gold Lifter' },
+  { minLevel: 45, size: 13, rank: 'Diamond Lifter' },
 ];
 
 export function roomSize(level: number): number {
@@ -496,7 +496,10 @@ export interface Placed {
 
 export interface Purchase { id: string; item: string; price: number }
 
+/** Saved as `profile.room`: an optional field on a record every build already has, so an older build
+ *  that saves keeps it. It merges as a whole, the newest by its own `updatedAt` (see `mergeData`). */
 export interface RoomData {
+  updatedAt: number;
   purchases: Purchase[]; // the price paid is kept, so a later price change never rewrites the past
   placed: Placed[];
   seen: string[]; // earned and starter things already offered once: putting one away keeps it away
@@ -507,8 +510,24 @@ export interface RoomData {
 }
 
 export const emptyRoom = (): RoomData => ({
-  purchases: [], placed: [], seen: [], wear: {}, colors: {}, wallpaper: 'wall-gym', flooring: 'floor-rubber',
+  updatedAt: 0, purchases: [], placed: [], seen: [], wear: {}, colors: {}, wallpaper: 'wall-gym', flooring: 'floor-rubber',
 });
+
+/** A saved room with anything missing filled in, so a room saved by an older build still opens. */
+export const normalizeRoom = (saved?: Partial<RoomData> | null): RoomData => {
+  const r = { ...emptyRoom(), ...(saved ?? {}) };
+  return {
+    ...r,
+    purchases: r.purchases ?? [], placed: r.placed ?? [], seen: r.seen ?? [], wear: r.wear ?? {}, colors: r.colors ?? {},
+    wallpaper: r.wallpaper || 'wall-gym', flooring: r.flooring || 'floor-rubber',
+  };
+};
+
+/** Whether two rooms look the same, whenever they were saved. */
+export const sameRoom = (a: RoomData, b: RoomData) => {
+  const key = (r: RoomData) => JSON.stringify([r.purchases, r.placed, r.seen, r.wear, r.colors, r.wallpaper, r.flooring]);
+  return key(a) === key(b);
+};
 
 export const spent = (r: RoomData) => r.purchases.reduce((n, p) => n + p.price, 0);
 

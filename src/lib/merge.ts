@@ -1,4 +1,13 @@
-import type { AppData, Rec } from './types';
+import type { AppData, Profile, Rec } from './types';
+
+/** The newer profile, carrying the newer room. Bro's gym keeps its own clock, so decorating on one phone
+ *  and changing the profile on another both survive. */
+function mergeProfile(a: Profile, b: Profile): Profile {
+  const p = b.updatedAt > a.updatedAt ? b : a;
+  const ra = a.room, rb = b.room;
+  const room = !ra ? rb : !rb ? ra : rb.updatedAt > ra.updatedAt ? rb : ra;
+  return room === p.room ? p : { ...p, room };
+}
 
 function mergeList<T extends Rec>(a: T[], b: T[]): T[] {
   const m = new Map<string, T>();
@@ -18,7 +27,7 @@ function mergeList<T extends Rec>(a: T[], b: T[]): T[] {
 export function mergeData(a: AppData, b: AppData): AppData {
   return {
     schema: 1,
-    profile: b.profile.updatedAt > a.profile.updatedAt ? b.profile : a.profile,
+    profile: mergeProfile(a.profile, b.profile),
     sessions: mergeList(a.sessions, b.sessions),
     weights: mergeList(a.weights, b.weights),
     customExercises: mergeList(a.customExercises, b.customExercises),

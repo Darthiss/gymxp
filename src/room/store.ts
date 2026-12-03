@@ -1,23 +1,36 @@
-// PROTOTYPE: the room lives in memory, so it resets when the app reloads. The next step saves it with the
-// rest of your data, as synced records (purchases and placements), so it follows you between devices.
-import { useSyncExternalStore } from 'react';
-import { emptyRoom, type RoomData } from './room';
+// Bro's gym is saved with the rest of your data, as `profile.room` (see `RoomData` in room.ts), so it syncs
+// and is encrypted like everything else, and it's where you left it when you come back.
+//
+// The room you see is the saved one brought up to date with your training (`syncRoom()`), so newly earned
+// things find a spot even before anything is saved. Each change you make saves the room as you see it.
+import { useMemo } from 'react';
+import { getStore, useData } from '../lib/store';
+import { normalizeRoom, sameRoom, syncRoom, type Earned, type RoomData } from './room';
 
-let state: RoomData = emptyRoom();
-const subs = new Set<() => void>();
-
-export function setRoom(f: (r: RoomData) => RoomData) {
-  const next = f(state);
-  if (next === state) return;
-  state = next;
-  for (const s of subs) s();
+/** The room as saved. Enough for the star balance, which only reads what you bought. */
+export function useSavedRoom(): RoomData {
+  const saved = useData().profile.room;
+  return useMemo(() => normalizeRoom(saved), [saved]);
 }
 
-const subscribe = (cb: () => void) => {
-  subs.add(cb);
-  return () => {
-    subs.delete(cb);
-  };
-};
+/** The room as you see it: the saved one, with whatever your training has brought since. */
+export function useRoom(earned: Earned): RoomData {
+  const saved = useSavedRoom();
+  return useMemo(() => syncRoom(saved, earned), [saved, earned]);
+}
 
-export const useRoom = (): RoomData => useSyncExternalStore(subscribe, () => state);
+/** Saves a change to the room as you see it. Nothing is written when nothing changed. Make each change one
+ *  call: the room you see places anything new by itself, so a purchase saved before its placement would
+ *  be placed twice. */
+export function setRoom(earned: Earned, f: (r: RoomData) => RoomData, message = 'Decorate the gym') {
+  const store = getStore();
+  const saved = normalizeRoom(store.getState().data.profile.room);
+  const next = f(syncRoom(saved, earned));
+  if (sameRoom(next, saved)) return;
+  store.update((d) => {
+    d.profile = { ...d.profile, room: { ...next, updatedAt: Date.now() } };
+  }, message);
+}
+
+/** Saves where training has placed new things, so they stay where they landed. */
+export const keepRoom = (earned: Earned) => setRoom(earned, (r) => r, 'New things in the gym');

@@ -1,4 +1,4 @@
-// The card on Today that opens Bro's gym (PROTOTYPE). Kept apart from the room screen, so Today never
+// The card on Today that opens Bro's gym. Kept apart from the room screen, so Today never
 // loads the room's code, and the room never loads three.js until it opens.
 import { useMemo } from 'react';
 import { useExerciseMap, useGame } from '../lib/game';
@@ -7,7 +7,7 @@ import { plural } from '../lib/util';
 import { Icon } from './Icon';
 import { Bro } from './Bro';
 import { balance, earnedFrom, type Earned } from '../room/room';
-import { useRoom } from '../room/store';
+import { useSavedRoom } from '../room/store';
 
 export function useEarned(): [GameState, Earned] {
   const g = useGame();
@@ -18,7 +18,7 @@ export function useEarned(): [GameState, Earned] {
 /** The card on Today that opens the room. */
 export function RoomCard() {
   const [g, earned] = useEarned();
-  const room = useRoom();
+  const room = useSavedRoom();
   return (
     <a className="card card-link row" href="#/room" style={{ gap: 14 }}>
       <Bro size={48} arms />

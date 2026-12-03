@@ -1375,35 +1375,57 @@ const POSTER_ART: Record<string, (x: CanvasRenderingContext2D) => void> = {
   },
 };
 
+// A poster's drawing, on a 256 × 341 grid at any scale: 2 on the wall, so it stays sharp zoomed in, and 3
+// up close.
+const POSTER_W = 256, POSTER_H = 341;
+
 /** A classic motivational poster, starring Bro: the picture with a hairline border on black, a big
- *  serif title and a quieter line under it. The frame comes in the colour you pick. */
+ *  serif title and a quieter line under it. */
+function drawPoster(x: CanvasRenderingContext2D, id: string) {
+  const p = POSTERS.find((q) => `poster-${q.id}` === id) ?? POSTERS[0];
+  const W = POSTER_W, H = POSTER_H;
+  x.fillStyle = '#111214';
+  x.fillRect(0, 0, W, H);
+  x.save();
+  x.translate(18, 18);
+  x.beginPath();
+  x.rect(0, 0, P, P);
+  x.clip();
+  (POSTER_ART[p.id] ?? POSTER_ART.hang)(x);
+  x.restore();
+  x.strokeStyle = '#e9e6df';
+  x.lineWidth = 1.5;
+  x.strokeRect(15.5, 15.5, P + 5, P + 5);
+  x.fillStyle = '#f3efe8';
+  x.textAlign = 'center';
+  x.textBaseline = 'alphabetic';
+  const size = p.title.length > 1 ? 21 : 30;
+  p.title.forEach((t, i) => {
+    x.font = `700 ${size}px Georgia, "Times New Roman", serif`;
+    x.fillText(t, W / 2, 268 + i * (size + 3) - (p.title.length - 1) * 8, W - 24);
+  });
+  x.fillStyle = '#b9b5ac';
+  x.font = 'italic 13px Georgia, "Times New Roman", serif';
+  x.fillText(p.caption, W / 2, H - 14, W - 24);
+}
+
+/** A poster as a picture, for looking at up close. */
+export function posterPicture(id: string, scale = 3): string {
+  const cv = document.createElement('canvas');
+  cv.width = POSTER_W * scale;
+  cv.height = POSTER_H * scale;
+  const x = cv.getContext('2d')!;
+  x.scale(scale, scale);
+  drawPoster(x, id);
+  return cv.toDataURL('image/png');
+}
+
+/** The poster on the wall, in a frame of the colour you pick. */
 function motivationalPoster(id: string, frame: string): THREE.Group {
-  const p = POSTERS.find((x) => `poster-${x.id}` === id) ?? POSTERS[0];
-  const w = 0.6, h = 0.8, W = 256, H = Math.round((W * h) / w);
-  const tex = canvasTex(W, H, (x) => {
-    x.fillStyle = '#111214';
-    x.fillRect(0, 0, W, H);
-    x.save();
-    x.translate(18, 18);
-    x.beginPath();
-    x.rect(0, 0, P, P);
-    x.clip();
-    (POSTER_ART[p.id] ?? POSTER_ART.hang)(x);
-    x.restore();
-    x.strokeStyle = '#e9e6df';
-    x.lineWidth = 1.5;
-    x.strokeRect(15.5, 15.5, P + 5, P + 5);
-    x.fillStyle = '#f3efe8';
-    x.textAlign = 'center';
-    x.textBaseline = 'alphabetic';
-    const size = p.title.length > 1 ? 21 : 30;
-    p.title.forEach((t, i) => {
-      x.font = `700 ${size}px Georgia, "Times New Roman", serif`;
-      x.fillText(t, W / 2, 268 + i * (size + 3) - (p.title.length - 1) * 8, W - 24);
-    });
-    x.fillStyle = '#b9b5ac';
-    x.font = 'italic 13px Georgia, "Times New Roman", serif';
-    x.fillText(p.caption, W / 2, H - 14, W - 24);
+  const w = 0.6, h = 0.8;
+  const tex = canvasTex(POSTER_W * 2, POSTER_H * 2, (x) => {
+    x.scale(2, 2);
+    drawPoster(x, id);
   });
   const art = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 }));
   art.receiveShadow = true;
