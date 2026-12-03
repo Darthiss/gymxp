@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import type { Rarity } from '../lib/trophies';
-import { CABINET_SLOTS, POSTERS, type CabinetShelf, type StationId, type StationLook, type TrophyShape } from './room';
+import { CABINET_SLOTS, POSTERS, RARITY_COLORS, type CabinetShelf, type StationId, type StationLook, type TrophyShape } from './room';
 
 // ---------- Kit ----------
 
@@ -118,8 +118,6 @@ const shade = (hex: string, k: number) => {
 
 const FRAME = '#4b505b', CHROME = '#d5dae1', GRIP = '#1e2025', IRON = '#4d525d';
 const WHITE = '#f3efe8', WOOD = '#c89263', SOIL = '#6b4a35', LEAF = '#5cb85c', LEAF2 = '#45a05a', CACTUS = '#6cc07a';
-
-const RARITY_COLORS: Record<Rarity, string> = { common: '#cd8a4f', rare: '#64b5ff', epic: '#bf8bff', legendary: '#ffc43d', mythic: '#ff7ad9' };
 
 // ---------- Machines ----------
 
@@ -891,43 +889,232 @@ function mirror(c: string): THREE.Group {
 
 const GHOST: MatOpts = { opacity: 0.14, rough: 0.9 };
 
-/** A trophy on its little plinth. The shape says what kind it is and the colour how rare; a ghost is
- *  the faint outline of a spot still to fill. */
-function trophyOn(shape: TrophyShape, color: string, ghost = false): THREE.Group {
-  const o = ghost ? GHOST : SHINY;
-  const c = ghost ? '#ffffff' : color;
-  const g = group(at(box(0.1, 0.03, 0.08, ghost ? '#ffffff' : '#2a2c31', 0.01, ghost ? GHOST : undefined), 0, 0.015, 0));
-  if (shape === 'cup') {
-    const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(0.03, 0), new THREE.Vector2(0.075, 0.07), new THREE.Vector2(0.08, 0.11), new THREE.Vector2(0.072, 0.11)];
-    g.add(
-      at(cyl(0.012, 0.02, 0.06, c, o, 10), 0, 0.06, 0),
-      at(mesh(new THREE.LatheGeometry(pts, 20), c, o), 0, 0.085, 0),
-      at(ring(0.03, 0.008, c, Math.PI, o), -0.07, 0.15, 0, 0, 0, Math.PI / 2),
-      at(ring(0.03, 0.008, c, Math.PI, o), 0.07, 0.15, 0, 0, 0, -Math.PI / 2),
-    );
-  } else if (shape === 'star') {
-    const s = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 ? 0.033 : 0.078, a = Math.PI / 2 + (i * Math.PI) / 5;
-      if (i) s.lineTo(r * Math.cos(a), r * Math.sin(a));
-      else s.moveTo(r * Math.cos(a), r * Math.sin(a));
+/** A flat shape from a list of points, standing up and centred on its depth. */
+function plaque(pts: [number, number][], depth: number, color: string, o?: MatOpts, bevel = 0.004): THREE.Group {
+  const s = new THREE.Shape();
+  s.moveTo(...pts[0]);
+  for (const p of pts.slice(1)) s.lineTo(...p);
+  s.closePath();
+  return group(at(extrude(s, depth, color, o, bevel), 0, 0, -depth / 2));
+}
+
+const starPts = (R: number, r = R * 0.45): [number, number][] =>
+  Array.from({ length: 10 }, (_, i) => {
+    const a = Math.PI / 2 + (i * Math.PI) / 5, k = i % 2 ? r : R;
+    return [k * Math.cos(a), k * Math.sin(a)];
+  });
+
+/** A flame's outline, turned: wide low down, to a point. */
+function tinyFlame(w: number, h: number): THREE.LatheGeometry {
+  const pts: THREE.Vector2[] = [];
+  for (let i = 0; i <= 12; i++) {
+    const t = i / 12;
+    pts.push(new THREE.Vector2(Math.max(0.0005, w * Math.sin(Math.PI * t ** 0.45) * Math.sqrt(1 - t)), h * t));
+  }
+  return new THREE.LatheGeometry(pts, 16);
+}
+
+/** A little fire: a tall tongue, two leaning ones and a bright core, so it reads as flame and not as
+ *  a drop. `h` is the tall one's height. */
+function fire(h: number, color: string, core: string, o: MatOpts, oCore: MatOpts): THREE.Group {
+  const lean = (k: number, side: number) => group(at(mesh(tinyFlame(h * 0.36 * k, h * k), color, o), 0, 0, 0, 0, 0, -side * 0.42));
+  return group(
+    mesh(tinyFlame(h * 0.4, h), color, o),
+    at(lean(0.62, -1), -h * 0.2, 0, 0.004),
+    at(lean(0.55, 1), h * 0.2, 0, 0.004),
+    at(mesh(tinyFlame(h * 0.22, h * 0.5), core, oCore), 0, 0, h * 0.18),
+  );
+}
+
+/** A trophy, like a real one: a figure on a dark base with a band in its rarity's colour. The figure
+ *  says what it's for (a sneaker for showing up, a barbell for strength, a globe for exploring…) and is
+ *  cast in the rarity's colour, and the rarest glow a little. A ghost is the faint outline of one still
+ *  to come, so an empty spot shows what it's waiting for. */
+export function buildTrophy(shape: TrophyShape, rarity: Rarity | null): THREE.Group {
+  const ghost = !rarity;
+  const c = ghost ? '#ffffff' : RARITY_COLORS[rarity];
+  const gi = rarity === 'mythic' ? 0.4 : rarity === 'legendary' ? 0.22 : 0;
+  const o: MatOpts = ghost ? GHOST : gi ? { ...SHINY, glow: c, gi } : SHINY;
+  // Fixed colours (a white sole, a red ribbon, an orange flame) fade to the ghost's white too.
+  const k = (col: string) => (ghost ? '#ffffff' : col);
+  const ko = (opts?: MatOpts) => (ghost ? GHOST : opts);
+  const dark = k('#25272c');
+  const g = group(at(box(0.12, 0.03, 0.09, dark, 0.008, ko()), 0, 0.015, 0), at(box(0.1, 0.012, 0.074, c, 0.004, o), 0, 0.036, 0));
+  const Y = 0.042;
+  const add = (o3: THREE.Object3D, x: number, y: number, z = 0, rx = 0, ry = 0, rz = 0) => g.add(at(o3, x, Y + y, z, rx, ry, rz));
+
+  switch (shape) {
+    case 'sneaker': {
+      // Seen from the side: a white sole, the shoe on top and a few laces.
+      add(box(0.135, 0.02, 0.05, k(WHITE), 0.008, ko()), 0, 0.01);
+      const up: [number, number][] = [[-0.064, 0], [0.066, 0], [0.068, 0.012], [0.054, 0.026], [0.014, 0.04], [-0.012, 0.06], [-0.03, 0.066], [-0.056, 0.064], [-0.068, 0.03]];
+      add(plaque(up, 0.04, c, o), 0, 0.016);
+      add(box(0.026, 0.016, 0.046, k(WHITE), 0.006, ko()), 0.054, 0.024); // toe cap
+      add(box(0.02, 0.01, 0.046, k(WHITE), 0.004, ko()), -0.058, 0.074); // heel tab
+      for (let i = 0; i < 3; i++) add(box(0.016, 0.005, 0.044, k(WHITE), 0.002, ko()), 0.03 - i * 0.016, 0.048 + i * 0.01, 0, 0, 0, 0.55);
+      break;
     }
-    s.closePath();
-    g.add(at(cyl(0.01, 0.016, 0.07, c, o, 10), 0, 0.065, 0), at(extrude(s, 0.024, c, o, 0.006), 0, 0.16, -0.012));
-  } else if (shape === 'medal') {
-    g.add(at(box(0.014, 0.12, 0.014, ghost ? c : CHROME, 0.004, ghost ? o : SHINY), 0, 0.09, -0.025));
-    g.add(at(box(0.026, 0.09, 0.006, ghost ? c : '#e5484d', 0.003, ghost ? o : undefined), -0.017, 0.15, -0.012, 0, 0, 0.32));
-    g.add(at(box(0.026, 0.09, 0.006, ghost ? c : '#3d6fd8', 0.003, ghost ? o : undefined), 0.017, 0.15, -0.012, 0, 0, -0.32));
-    g.add(at(discZ(0.052, 0.016, c, o), 0, 0.095, 0), at(discZ(0.034, 0.02, ghost ? c : shade(c, -0.1), o), 0, 0.095, 0));
-  } else if (shape === 'bell') {
-    g.add(at(bell(c, 0.17, o), 0, 0.03, 0));
-  } else {
-    const pts: THREE.Vector2[] = [];
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      pts.push(new THREE.Vector2(Math.max(0.0005, 0.05 * Math.sin(Math.PI * t ** 0.45) * Math.sqrt(1 - t)), 0.14 * t));
+    case 'torch': {
+      // The streak torch you know from the room, small: a handle, a cup and a flame that's always lit.
+      add(cyl(0.024, 0.011, 0.085, c, o, 14), 0, 0.0425);
+      add(cyl(0.036, 0.026, 0.022, c, o, 16), 0, 0.094);
+      add(fire(0.075, k('#ff6a10'), k('#ffd166'), ghost ? GHOST : { glow: '#ff4800', gi: 0.45, rough: 0.5 }, ghost ? GHOST : { glow: '#ffb020', gi: 0.9, rough: 0.5 }), 0, 0.1);
+      break;
     }
-    g.add(at(cyl(0.045, 0.026, 0.035, c, o, 16), 0, 0.048, 0), at(mesh(new THREE.LatheGeometry(pts, 16), c, o), 0, 0.06, 0));
+    case 'calendar': {
+      // A page with a big tick: a week you hit.
+      add(box(0.1, 0.1, 0.018, k(WHITE), 0.006, ko()), 0, 0.055);
+      add(box(0.102, 0.026, 0.022, c, 0.006, o), 0, 0.094);
+      for (const x of [-0.028, 0.028]) add(cyl(0.006, 0.006, 0.022, k('#2a2c31'), ko(), 8), x, 0.11);
+      add(plaque([[-0.03, 0.002], [-0.012, -0.016], [0.032, 0.03], [0.024, 0.038], [-0.012, 0.0], [-0.022, 0.01]], 0.008, c, o, 0.002), 0, 0.045, 0.012);
+      break;
+    }
+    case 'laurel': {
+      // A champion's wreath round a star.
+      const R = 0.05;
+      for (const side of [-1, 1]) {
+        for (let i = 0; i < 7; i++) {
+          const th = -1.25 + i * 0.4;
+          const leaf = ball(0.011, c, o, 10);
+          leaf.scale.set(1, 2.1, 0.6);
+          add(leaf, side * R * Math.cos(th), 0.07 + R * Math.sin(th), 0, 0, 0, side * th);
+        }
+      }
+      add(plaque(starPts(0.028), 0.012, c, o, 0.003), 0, 0.07);
+      add(box(0.03, 0.014, 0.012, k('#e5484d'), 0.004, ko()), 0, 0.018);
+      break;
+    }
+    case 'cup': {
+      const pts = [new THREE.Vector2(0, 0), new THREE.Vector2(0.03, 0), new THREE.Vector2(0.072, 0.065), new THREE.Vector2(0.076, 0.1), new THREE.Vector2(0.068, 0.1)];
+      add(cyl(0.012, 0.022, 0.04, c, o, 12), 0, 0.02);
+      add(mesh(new THREE.LatheGeometry(pts, 20), c, o), 0, 0.036);
+      add(ring(0.028, 0.007, c, Math.PI, o), -0.068, 0.1, 0, 0, 0, Math.PI / 2);
+      add(ring(0.028, 0.007, c, Math.PI, o), 0.068, 0.1, 0, 0, 0, -Math.PI / 2);
+      break;
+    }
+    case 'stars': {
+      // Three stars: a 3-star workout.
+      add(cyl(0.008, 0.012, 0.07, c, o, 10), 0, 0.035);
+      add(box(0.1, 0.008, 0.008, c, 0.003, o), 0, 0.07);
+      add(plaque(starPts(0.034), 0.014, c, o, 0.003), 0, 0.108);
+      for (const x of [-0.052, 0.052]) add(plaque(starPts(0.026), 0.012, c, o, 0.003), x, 0.082);
+      break;
+    }
+    case 'podium': {
+      // First place, with a star on top: a record.
+      add(box(0.04, 0.07, 0.05, c, 0.004, o), 0, 0.035);
+      add(box(0.038, 0.046, 0.05, shade(c, -0.12), 0.004, o), -0.04, 0.023);
+      add(box(0.038, 0.03, 0.05, shade(c, -0.2), 0.004, o), 0.04, 0.015);
+      add(plaque(starPts(0.026), 0.012, c, o, 0.003), 0, 0.1);
+      break;
+    }
+    case 'chart': {
+      // Bars going up and an arrow: getting stronger.
+      [0.03, 0.055, 0.085].forEach((h, i) => add(box(0.026, h, 0.03, i === 2 ? c : shade(c, -0.12), 0.004, o), -0.036 + i * 0.036, h / 2));
+      const a = Math.atan2(0.075, 0.1);
+      add(box(0.11, 0.01, 0.01, k(WHITE), 0.003, ko()), -0.005, 0.085, 0.022, 0, 0, a);
+      add(cyl(0, 0.014, 0.03, k(WHITE), ko(), 10), 0.052, 0.128, 0.022, 0, 0, a - Math.PI / 2);
+      break;
+    }
+    case 'medal': {
+      add(box(0.026, 0.09, 0.006, k('#e5484d'), 0.003, ko()), -0.017, 0.1, -0.012, 0, 0, 0.32);
+      add(box(0.026, 0.09, 0.006, k('#3d6fd8'), 0.003, ko()), 0.017, 0.1, -0.012, 0, 0, -0.32);
+      add(discZ(0.046, 0.014, c, o), 0, 0.055);
+      add(discZ(0.03, 0.018, shade(c, -0.1), o), 0, 0.055);
+      add(plaque(starPts(0.018), 0.006, c, o, 0.002), 0, 0.055, 0.012);
+      break;
+    }
+    case 'barbell': {
+      // A loaded bar on a little rack: a big lift.
+      for (const x of [-0.034, 0.034]) add(box(0.008, 0.085, 0.008, k('#3a3d44'), 0.002, ko()), x, 0.0425);
+      add(rodX(0.005, 0.15, k(CHROME), ko(SHINY), 8), 0, 0.088);
+      for (const s of [-1, 1]) {
+        add(rodX(0.038, 0.012, c, o, 20), s * 0.052, 0.088);
+        add(rodX(0.028, 0.01, shade(c, -0.12), o, 18), s * 0.065, 0.088);
+      }
+      break;
+    }
+    case 'plates': {
+      // A weight plate on its edge: the tonnes you've moved.
+      add(box(0.06, 0.01, 0.05, k('#3a3d44'), 0.003, ko()), 0, 0.005);
+      add(discZ(0.06, 0.018, c, o), 0, 0.068);
+      add(ring(0.054, 0.006, c, Math.PI * 2, o), 0, 0.068, 0.011);
+      add(discZ(0.038, 0.022, shade(c, -0.12), o), 0, 0.068);
+      add(discZ(0.013, 0.03, k(CHROME), ko(SHINY), 14), 0, 0.068);
+      break;
+    }
+    case 'kettlebell':
+      add(bell(c, 0.14, o), 0, 0);
+      break;
+    case 'hourglass': {
+      // Glass between two caps, the sand mostly run through: time put in.
+      const glass: THREE.Vector2[] = [[0, 0], [0.034, 0], [0.038, 0.016], [0.026, 0.04], [0.007, 0.052], [0.026, 0.064], [0.038, 0.088], [0.034, 0.104], [0, 0.104]].map(([x, y]) => new THREE.Vector2(x, y));
+      add(mesh(new THREE.LatheGeometry(glass, 20), k('#dff3ff'), ghost ? GHOST : { opacity: 0.35, rough: 0.1 }), 0, 0.01);
+      add(cyl(0.004, 0.03, 0.03, c, o, 16), 0, 0.026);
+      add(cyl(0.012, 0.002, 0.012, c, o, 12), 0, 0.072);
+      for (const y of [0.005, 0.119]) add(cyl(0.046, 0.046, 0.01, c, o, 20), 0, y);
+      for (const x of [-0.04, 0.04]) add(cyl(0.004, 0.004, 0.11, c, o, 6), x, 0.062);
+      break;
+    }
+    case 'flame':
+      // A flame on a stand: the calories you burned.
+      add(cyl(0.05, 0.04, 0.018, k('#3a3d44'), ko(), 18), 0, 0.009);
+      add(fire(0.12, c, k('#fff1c2'), ghost ? GHOST : { rough: 0.4, glow: c, gi: 0.3 + gi }, ghost ? GHOST : { rough: 0.4, glow: '#ffd166', gi: 0.8 }), 0, 0.016);
+      break;
+    case 'globe': {
+      // A globe on its stand: exercises explored.
+      add(cyl(0.006, 0.022, 0.03, c, o, 12), 0, 0.015);
+      const sphere = ball(0.044, k('#3d8fd8'), ko({ rough: 0.4 }), 20);
+      add(sphere, 0, 0.078);
+      for (const [x, y, s] of [[-0.016, 0.09, 0.022], [0.018, 0.064, 0.018], [0.01, 0.1, 0.012]]) {
+        const land = ball(s, k('#5cb85c'), ko({ rough: 0.6 }), 10);
+        land.scale.set(1, 0.8, 0.5);
+        add(land, x, y, 0.034);
+      }
+      add(ring(0.053, 0.004, c, Math.PI * 1.3, o), 0, 0.078, 0, 0, 0, -Math.PI * 0.65 + Math.PI / 2);
+      break;
+    }
+    case 'umbrella': {
+      // An umbrella in the rain: training whatever the weather.
+      // Eight panels, like a real one, a tip on top and a hooked handle.
+      add(cyl(0.003, 0.07, 0.04, c, o, 8), 0, 0.112, 0, 0, Math.PI / 8);
+      add(ball(0.006, k('#3a3d44'), ko(), 8), 0, 0.135);
+      add(cyl(0.004, 0.004, 0.1, k('#3a3d44'), ko(), 6), 0, 0.054);
+      add(ring(0.012, 0.004, k('#3a3d44'), Math.PI, ko()), -0.012, 0.006, 0, 0, 0, Math.PI);
+      for (const [x, y] of [[-0.056, 0.07], [0.06, 0.05], [0.05, 0.085]]) {
+        const drop = ball(0.007, k('#64b5ff'), ko({ rough: 0.2, glow: '#64b5ff', gi: 0.2 }), 8);
+        drop.scale.set(1, 1.5, 1);
+        add(drop, x, y, 0.01);
+      }
+      break;
+    }
+    case 'gift': {
+      // A present with a bow: a holiday at the gym.
+      add(box(0.08, 0.07, 0.07, c, 0.006, o), 0, 0.035);
+      add(box(0.016, 0.072, 0.072, k(WHITE), 0.003, ko()), 0, 0.035);
+      add(box(0.082, 0.072, 0.016, k(WHITE), 0.003, ko()), 0, 0.035);
+      for (const s of [-1, 1]) add(ring(0.016, 0.005, k(WHITE), Math.PI * 2, ko()), s * 0.015, 0.084, 0, 0, 0, s * 0.6);
+      break;
+    }
+    case 'bolt':
+      // A lightning bolt: something special.
+      add(plaque([[0.008, 0.13], [-0.042, 0.058], [-0.004, 0.058], [-0.02, 0], [0.042, 0.078], [0.004, 0.078]], 0.02, c, ghost ? GHOST : { ...SHINY, glow: c, gi: 0.3 + gi }), 0, 0.002);
+      break;
+    case 'scales': {
+      // A balance: weighing in.
+      add(cyl(0.005, 0.005, 0.11, c, o, 8), 0, 0.055);
+      add(ball(0.009, c, o, 10), 0, 0.114);
+      add(box(0.13, 0.007, 0.007, c, 0.002, o), 0, 0.105);
+      for (const x of [-0.058, 0.058]) {
+        add(box(0.002, 0.05, 0.002, k('#3a3d44'), 0.0008, ko()), x, 0.078);
+        add(cyl(0.028, 0.016, 0.01, c, o, 16), x, 0.05);
+      }
+      break;
+    }
+    case 'shield':
+      add(plaque([[-0.05, 0.13], [0.05, 0.13], [0.05, 0.06], [0, 0], [-0.05, 0.06]], 0.016, c, o), 0, 0.002);
+      add(plaque(starPts(0.024), 0.008, k(WHITE), ko(), 0.002), 0, 0.075, 0.012);
+      break;
   }
   return g;
 }
@@ -963,12 +1150,18 @@ function trophyCabinet(c: string, shelves: CabinetShelf[]): THREE.Group {
     const L = W - 0.2, frac = sh.total ? sh.done / sh.total : 0;
     g.add(at(box(L, 0.026, 0.008, '#15171b', 0.004), 0, y - 0.016, D - 0.006));
     if (frac > 0) g.add(at(box(Math.max(0.02, L * frac), 0.018, 0.01, '#ffc43d', 0.004, { rough: 0.3, metal: 0.6, glow: '#ffb020', gi: 0.35 }), -L / 2 + (L * frac) / 2, y - 0.016, D - 0.003));
+    // At the front of the shelf, so the one above doesn't hide them from a camera that looks down.
+    const z = D - 0.07;
     sh.shown.forEach((t, j) => {
-      const m = trophyOn(t.shape, RARITY_COLORS[t.rarity]);
-      m.scale.setScalar(1 + Math.min(t.tiers - 1, 6) * 0.05);
-      g.add(at(m, xAt(j), y, D / 2 - 0.01));
+      const m = buildTrophy(t.shape, t.rarity);
+      m.scale.setScalar(1.2 * (1 + Math.min(t.tiers - 1, 6) * 0.04));
+      g.add(at(m, xAt(j), y, z));
     });
-    for (let j = 0; j < sh.empty; j++) g.add(at(trophyOn('cup', '', true), xAt(sh.shown.length + j), y, D / 2 - 0.01));
+    sh.next.forEach((shape, j) => {
+      const m = buildTrophy(shape, null);
+      m.scale.setScalar(1.2);
+      g.add(at(m, xAt(sh.shown.length + j), y, z));
+    });
   });
   return g;
 }

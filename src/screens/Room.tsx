@@ -1,17 +1,18 @@
 // Bro's gym: a little 3D room that grows with your training. The 3D code loads only here.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useStore } from '../lib/store';
 import { useGame } from '../lib/game';
 import { useEarned } from '../components/RoomCard';
 import { broSays, fmtProgress } from '../lib/today';
 import { back } from '../lib/router';
 import { FLAMES, MEDALS } from '../lib/engine';
+import { ACHIEVEMENTS, type Rarity } from '../lib/trophies';
 import { plural, today, uid as newId } from '../lib/util';
 import { Icon } from '../components/Icon';
 import { Bro } from '../components/Bro';
 import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
 import {
-  balance, closestTrophy, def, findSpot, fits, has, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, posterOf, STATIONS, stationLook, stored,
+  balance, closestTrophy, def, findSpot, fits, has, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, posterOf, RARITY_COLORS, STATIONS, stationLook, stored,
   type Earned, type ItemDef, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
 } from '../room/room';
 import { keepRoom, setRoom, useRoom } from '../room/store';
@@ -84,7 +85,7 @@ export default function Room() {
   const [tryOn, setTryOn] = useState<{ item: string; color: number } | null>(null);
   const [startSlot, setStartSlot] = useState<Slot | 'band'>('head');
   const [drag, setDrag] = useState<Placed | null>(null); // where something is being dragged, saved when it's dropped
-  const [closeup, setCloseup] = useState<Placed | null>(null); // a poster, up close
+  const [closeup, setCloseup] = useState<Placed | null>(null); // a poster or the trophy cabinet, up close
 
   // Save where training put new things, but only with the data fresh from the cloud: a phone that's behind
   // would otherwise save its old room over a newer one.
@@ -320,7 +321,9 @@ export default function Room() {
         </div>
       )}
 
-      {closeup && ctrl && <PosterCloseup ctrl={ctrl} p={closeup} onClose={() => setCloseup(null)} />}
+      {closeup && ctrl && (closeup.item === 'trophy-shelf'
+        ? <CabinetCloseup ctrl={ctrl} earned={earned} onClose={() => setCloseup(null)} />
+        : <PosterCloseup ctrl={ctrl} p={closeup} onClose={() => setCloseup(null)} />)}
 
       {panel === 'bro' ? (
         <Wardrobe
@@ -407,6 +410,50 @@ function PosterCloseup({ ctrl, p, onClose }: { ctrl: RoomController; p: Placed; 
   );
 }
 
+/** The cabinet shelf by shelf: each trophy on it, drawn as it stands there, with its name, so you know
+ *  what every figure is for. */
+function CabinetCloseup({ ctrl, earned, onClose }: { ctrl: RoomController; earned: Earned; onClose: () => void }) {
+  const byId = useMemo(() => new Map(ACHIEVEMENTS.map((a) => [a.id, a])), []);
+  return (
+    <Sheet onClose={onClose} title="Trophy cabinet">
+      <div className="stack" style={{ gap: 16 }}>
+        <div className="stack" style={{ gap: 6 }}>
+          <div className="small dim">Each figure shows what a trophy is for, and its colour how rare it is.</div>
+          <div className="cab-key">
+            {(Object.keys(RARITY_COLORS) as Rarity[]).map((r) => (
+              <span key={r}><i style={{ background: RARITY_COLORS[r] }} />{r[0].toUpperCase() + r.slice(1)}</span>
+            ))}
+          </div>
+        </div>
+        {earned.cabinet.map((s) => (
+          <div key={s.name} className="stack" style={{ gap: 6 }}>
+            <div className="row between small"><b>{s.name}</b><span className="dim num">{s.done} of {s.total}</span></div>
+            <ProgressBar thin gold pct={s.total ? s.done / s.total : 0} />
+            <div className="cab-grid">
+              {s.shown.map((t) => {
+                const a = byId.get(t.id);
+                return (
+                  <div key={t.id} className="cab-cell" style={{ '--rar': RARITY_COLORS[t.rarity] } as CSSProperties}>
+                    <img src={ctrl.trophyThumb(t.shape, t.rarity)} alt="" draggable={false} />
+                    <div className="nm">{a?.title ?? ''}</div>
+                    <div className="tiny dim">{a?.category}{t.tiers > 1 ? ` · ${t.tiers} tiers` : ''}</div>
+                  </div>
+                );
+              })}
+              {s.next.map((shape, j) => (
+                <div key={`next-${j}`} className="cab-cell next">
+                  <img src={ctrl.trophyThumb(shape, null)} alt="" draggable={false} />
+                  <div className="tiny dim">Still to come</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
 function InfoCard({ uid, earned, line, onLook, onClose }: { uid: string; earned: Earned; line: string; onLook: (p: Placed) => void; onClose: () => void }) {
   const g = useGame();
   const room = useRoom(earned);
@@ -450,6 +497,9 @@ function InfoCard({ uid, earned, line, onLook, onClose }: { uid: string; earned:
           </div>
         ))}
         {near && <div className="small">Closest: {near.a.icon} {near.a.title}, {fmtProgress(near.a.category, near.have)} of {fmtProgress(near.a.category, near.a.target!)}<div className="tiny dim">{near.a.desc}</div></div>}
+        <button className="btn sm tint" style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={() => onLook(p)}>
+          <Icon name="search" size={16} /> Look closer
+        </button>
       </div>
     );
     link = ['#/awards', 'See them all in Career'];

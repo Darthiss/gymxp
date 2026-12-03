@@ -361,7 +361,7 @@ The room you see is the saved one brought up to date with your training (`syncRo
 
 ### R.4 Polish on a real phone · L
 
-First look on an iPhone 15, installed: it runs well, with an occasional dropped frame. Fixed since: a long press no longer selects text or shows the magnifier, the room starts at 10×10 (7×7 felt cramped), posters open up close, and a pinch zooms in further. Still to do: the frame rate on an older phone, and more items.
+First look on an iPhone 15, installed: it runs well, with an occasional dropped frame. Fixed since: a long press no longer selects text or shows the magnifier, the room starts at 10×10 (7×7 felt cramped), posters open up close, and a pinch zooms in further. The trophies became figures that say what they're for (a sneaker for visits, a torch for streaks, a barbell for strength, a globe for exploring: one per Awards category), standing at the front of each shelf where the shelf above can't hide them, and the cabinet opens up close with every trophy named. Still to do: the frame rate on an older phone, and more items.
 
 ## Phase 6: Public launch
 

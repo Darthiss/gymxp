@@ -3,8 +3,9 @@
 // (a turn, a drag, a hop, a blink), so an open room sitting still costs no battery.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildBro, buildItem, buildShell, buildSwatch, disposeTree, posterPicture, WALL_H, type BroLook, type ItemCtx } from './models';
-import { def, fits, footprint, type Placed } from './room';
+import { buildBro, buildItem, buildShell, buildSwatch, buildTrophy, disposeTree, posterPicture, WALL_H, type BroLook, type ItemCtx } from './models';
+import { def, fits, footprint, type Placed, type TrophyShape } from './room';
+import type { Rarity } from '../lib/trophies';
 
 export interface RoomView {
   size: number;
@@ -33,6 +34,8 @@ export interface RoomController {
   broThumb(look: BroLook): string;
   /** A poster drawn large, as a picture to look at up close. */
   posterPicture(id: string): string;
+  /** One trophy from the cabinet, as a picture; no rarity draws the faint one still to come. */
+  trophyThumb(shape: TrophyShape, rarity: Rarity | null): string;
   dispose(): void;
 }
 
@@ -636,6 +639,12 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     });
   };
   const broThumb = (look: BroLook) => thumbnail(`bro|${JSON.stringify(look)}`, () => buildBro(look));
+  const trophyThumb = (shape: TrophyShape, rarity: Rarity | null) =>
+    thumbnail(`trophy|${shape}|${rarity}`, () => {
+      const g = buildTrophy(shape, rarity);
+      g.rotation.y = 0.45; // its front to the camera, which looks from the right
+      return g;
+    });
 
   frame();
 
@@ -646,6 +655,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     thumbnail,
     itemThumb,
     broThumb,
+    trophyThumb,
     posterPicture: (id) => posterPicture(id),
     dispose() {
       cancelAnimationFrame(raf);

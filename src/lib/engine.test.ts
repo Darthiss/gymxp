@@ -27,7 +27,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { e1rm } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, syncRoom, trophyCabinet, type Placed, type RoomData } from '../room/room';
+import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, fits, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, syncRoom, trophyCabinet, TROPHY_SHAPES, type Placed, type RoomData } from '../room/room';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -2592,12 +2592,19 @@ describe("Bro's gym (prototype)", () => {
     expect(cab.map((s) => s.name)).toEqual(TROPHY_GROUPS.map((t) => t.name));
     const inGroups = ACHIEVEMENTS.filter((a) => TROPHY_GROUPS.some((t) => t.categories.includes(a.category)));
     expect(cab.reduce((n, s) => n + s.total, 0)).toBe(inGroups.length);
-    // First Rep and Getting Started are one ladder: one cup, two tiers.
+    // First Rep and Getting Started are one ladder: one sneaker, two tiers, named by the best one.
     const showingUp = cab[0];
     expect(g.unlockedIds.has('visits-1') && g.unlockedIds.has('visits-5')).toBe(true);
-    expect(showingUp.shown.filter((t) => t.shape === 'cup' && t.tiers === 2)).toHaveLength(1);
+    expect(showingUp.shown.filter((t) => t.shape === 'sneaker' && t.tiers === 2)).toHaveLength(1);
+    expect(showingUp.shown.find((t) => t.shape === 'sneaker')!.id).toBe('visits-5');
     expect(showingUp.done).toBeGreaterThanOrEqual(2);
-    for (const sh of cab) expect(sh.shown.length + sh.empty).toBeLessThanOrEqual(CABINET_SLOTS);
+    // The spots left show what's still to come: one of each figure, never a ladder you're already on.
+    expect(showingUp.next).not.toContain('sneaker');
+    expect(new Set(showingUp.next).size).toBe(showingUp.next.length);
+    expect(showingUp.next.length).toBeGreaterThan(0);
+    for (const sh of cab) expect(sh.shown.length + sh.next.length).toBeLessThanOrEqual(CABINET_SLOTS);
+    // Every category on a shelf has its own figure.
+    for (const t of TROPHY_GROUPS) expect(new Set(t.categories.map((c) => TROPHY_SHAPES[c])).size).toBe(t.categories.length);
     expect(closestTrophy(g)!.pct).toBeLessThan(1);
   });
 

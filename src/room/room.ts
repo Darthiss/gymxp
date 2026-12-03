@@ -428,22 +428,34 @@ export function howToEarn(it: ItemDef): string {
 
 // ---------- The trophy cabinet: a shelf for each group on the Awards tab ----------
 
-/** A trophy's shape on the shelf says what kind it is; its colour says how rare. */
-export type TrophyShape = 'cup' | 'star' | 'medal' | 'bell' | 'flame';
-const SHAPES: Partial<Record<AchievementCategory, TrophyShape>> = {
-  Streaks: 'flame', Burn: 'flame', 'Perfect Weeks': 'star', 'All-Stars': 'star', Records: 'star',
-  Medals: 'medal', Seasons: 'medal', Strength: 'bell', Stronger: 'bell', Volume: 'bell', Sets: 'bell',
+/** Each trophy is a figure on a base, like a real one: the figure says what it's for, its colour how
+ *  rare it is. Every category has its own, so a glance at a shelf tells you what you've done. */
+export type TrophyShape =
+  | 'sneaker' | 'torch' | 'calendar' | 'laurel' | 'cup' | 'stars' | 'podium' | 'chart' | 'medal' | 'barbell'
+  | 'plates' | 'kettlebell' | 'hourglass' | 'flame' | 'globe' | 'umbrella' | 'gift' | 'bolt' | 'scales' | 'shield';
+export const TROPHY_SHAPES: Record<AchievementCategory, TrophyShape> = {
+  Visits: 'sneaker', Streaks: 'torch', 'Perfect Weeks': 'calendar', Seasons: 'laurel', Habits: 'cup',
+  'All-Stars': 'stars', Records: 'podium', Stronger: 'chart', Medals: 'medal', Strength: 'barbell',
+  Volume: 'plates', Sets: 'kettlebell', Time: 'hourglass', Burn: 'flame', Explorer: 'globe',
+  Weather: 'umbrella', Holidays: 'gift', Special: 'bolt', Body: 'scales', Hero: 'shield', Legends: 'cup',
 };
+/** What each rarity is cast in, on the shelf and in its close-up: bronze, then blue, purple, gold and pink. */
+export const RARITY_COLORS: Record<Rarity, string> = { common: '#cd8a4f', rare: '#64b5ff', epic: '#bf8bff', legendary: '#ffc43d', mythic: '#ff7ad9' };
 /** Spots on each shelf. */
 export const CABINET_SLOTS = 7;
 
-export interface CabinetTrophy { shape: TrophyShape; rarity: Rarity; tiers: number }
+export interface CabinetTrophy {
+  id: string; // the best tier you have, for its name and icon
+  shape: TrophyShape;
+  rarity: Rarity;
+  tiers: number;
+}
 export interface CabinetShelf {
   name: string; // the group's name on the Awards tab
   done: number; // trophies unlocked, every tier counted: the shelf's progress bar
   total: number;
   shown: CabinetTrophy[]; // rarest first; a ladder of tiers stands once, as its best tier, a little bigger per tier
-  empty: number; // spots waiting for trophies still to come
+  next: TrophyShape[]; // the faint outlines in the spots left: one of each figure still to earn
 }
 
 /** The cabinet, shelf by shelf: what's on each and how far along it is. */
@@ -456,15 +468,20 @@ export function trophyCabinet(g: GameState): CabinetShelf[] {
     for (const u of got) {
       const key = u.family ?? u.id;
       const t = byKey.get(key);
-      if (!t) byKey.set(key, { shape: SHAPES[u.category] ?? 'cup', rarity: u.rarity, tiers: 1 });
+      if (!t) byKey.set(key, { id: u.id, shape: TROPHY_SHAPES[u.category], rarity: u.rarity, tiers: 1 });
       else {
         t.tiers++;
-        if (rank(u.rarity) > rank(t.rarity)) t.rarity = u.rarity;
+        if (rank(u.rarity) >= rank(t.rarity)) Object.assign(t, { id: u.id, rarity: u.rarity });
       }
     }
     const shown = [...byKey.values()].sort((a, b) => rank(b.rarity) - rank(a.rarity) || b.tiers - a.tiers).slice(0, CABINET_SLOTS);
-    const kinds = new Set(all.map((a) => a.family ?? a.id)).size;
-    return { name, done: got.length, total: all.length, shown, empty: Math.max(0, Math.min(CABINET_SLOTS - shown.length, kinds - byKey.size)) };
+    const toCome = new Map<string, TrophyShape>();
+    for (const a of all) if (!byKey.has(a.family ?? a.id)) toCome.set(a.family ?? a.id, TROPHY_SHAPES[a.category]);
+    // One outline of each figure still missing from the shelf first, so the spots hint at something new.
+    const onShelf = new Set(shown.map((t) => t.shape));
+    const kinds = [...new Set(toCome.values())];
+    const next = [...kinds.filter((s) => !onShelf.has(s)), ...kinds.filter((s) => onShelf.has(s))].slice(0, CABINET_SLOTS - shown.length);
+    return { name, done: got.length, total: all.length, shown, next };
   });
 }
 
