@@ -575,7 +575,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       const k = b.bob.userData.base ?? (b.bob.userData.base = b.bob.scale.x);
       b.bob.position.y = j * 0.32;
       b.bob.scale.set(k * (1 + land * 0.1), k * (1 - land * 0.14 + j * 0.05), k * (1 + land * 0.1));
-      b.armR.rotation.z = t < 1 ? 2.5 + Math.sin(t * Math.PI * 6) * 0.35 : 0.62;
+      b.armR.rotation.z = t < 1 ? 2.5 + Math.sin(t * Math.PI * 6) * 0.35 : b.armR.userData.rest ?? 0.62;
     });
   }
 

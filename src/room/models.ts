@@ -1166,6 +1166,187 @@ function footballScarf(c: string): THREE.Group {
   return g;
 }
 
+// ---------- A pink corner ----------
+
+/** A heart about 0.8 × `w` across and 0.74 × `w` tall, round its middle, its point down (-y). */
+function heartShape(w: number): THREE.Shape {
+  const s = new THREE.Shape();
+  s.moveTo(0, -0.37 * w);
+  s.bezierCurveTo(-0.62 * w, 0.1 * w, -0.42 * w, 0.6 * w, 0, 0.25 * w);
+  s.bezierCurveTo(0.42 * w, 0.6 * w, 0.62 * w, 0.1 * w, 0, -0.37 * w);
+  return s;
+}
+
+/** A little café table with three bubble teas, milk tea, taro and strawberry, the pearls at the bottom, a
+ *  domed lid and a fat straw. Toy-sized up, so they read from across the room. The colour is the table. */
+function bubbleTea(c: string): THREE.Group {
+  const g = group(
+    at(cyl(0.17, 0.21, 0.04, CHROME, SHINY, 28), 0, 0.02, 0),
+    at(cyl(0.025, 0.025, 0.6, CHROME, SHINY, 12), 0, 0.32, 0),
+    at(cyl(0.32, 0.32, 0.05, c, { rough: 0.5 }, 36), 0, 0.64, 0),
+  );
+  const teas: [number, number, string, string][] = [[-0.13, 0.07, '#d9b48f', '#ff8fb1'], [0.13, 0.06, '#c3a2e8', '#7cc6ff'], [0.01, -0.13, '#ffb7c9', '#c3f73a']];
+  for (const [x, z, tea, straw] of teas) {
+    const cup = group(
+      at(cyl(0.064, 0.056, 0.06, '#3b2418', { rough: 0.4 }, 18), 0, 0.03, 0),
+      at(cyl(0.07, 0.064, 0.16, tea, { rough: 0.35 }, 18), 0, 0.14, 0),
+      at(cyl(0.074, 0.074, 0.014, WHITE, { rough: 0.3 }, 18), 0, 0.225, 0),
+      at(mesh(new THREE.SphereGeometry(0.068, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2), '#f6fbff', { rough: 0.15, opacity: 0.7 }), 0, 0.23, 0),
+      at(cyl(0.015, 0.015, 0.25, straw, { rough: 0.4 }, 10), 0.016, 0.33, 0, 0, 0, -0.16),
+    );
+    // Pearls bulging round the bottom, so they read as pearls and not a dark band.
+    for (let k = 0; k < 9; k++) {
+      const a = (k / 9) * Math.PI * 2;
+      cup.add(at(ball(0.017, '#2b1a12', { rough: 0.3 }, 8), Math.sin(a) * 0.056, 0.022 + (k % 2) * 0.022, Math.cos(a) * 0.056));
+    }
+    g.add(at(cup, x, 0.665, z));
+  }
+  return g;
+}
+
+/** A Pilates reformer: a light wooden frame on low legs, the padded carriage on its rails with a headrest and
+ *  shoulder rests, springs to the foot end, a foot bar and a standing platform, and straps on pulleys at the
+ *  head. The colour is the padding. */
+function reformer(c: string): THREE.Group {
+  const wood = '#dcb489', pad = { rough: 0.8 };
+  const g = group(
+    at(box(0.07, 0.12, 1.84, wood, 0.02), -0.3, 0.24, 0),
+    at(box(0.07, 0.12, 1.84, wood, 0.02), 0.3, 0.24, 0),
+    at(box(0.67, 0.12, 0.08, wood, 0.02), 0, 0.24, -0.88),
+    at(box(0.67, 0.12, 0.08, wood, 0.02), 0, 0.24, 0.88),
+    at(box(0.03, 0.02, 1.7, CHROME, 0.008, SHINY), -0.2, 0.31, 0),
+    at(box(0.03, 0.02, 1.7, CHROME, 0.008, SHINY), 0.2, 0.31, 0),
+    // The carriage, head end at the back.
+    at(box(0.52, 0.07, 0.74, c, 0.03, pad), 0, 0.36, -0.3),
+    at(box(0.48, 0.05, 0.2, shade(c, -0.05), 0.02, pad), 0, 0.42, -0.6, 0.3),
+    at(box(0.09, 0.15, 0.09, c, 0.035, pad), -0.17, 0.47, -0.1),
+    at(box(0.09, 0.15, 0.09, c, 0.035, pad), 0.17, 0.47, -0.1),
+    at(rodX(0.018, 0.5, CHROME, SHINY), 0, 0.33, 0.6),
+    at(box(0.6, 0.28, 0.05, c, 0.02, pad), 0, 0.42, 0.85),
+    at(rodX(0.03, 0.62, c, pad), 0, 0.7, 0.58),
+  );
+  for (const x of [-0.3, 0.3]) for (const z of [-0.85, 0.85]) g.add(at(box(0.08, 0.18, 0.08, shade(wood, -0.12), 0.015), x, 0.09, z));
+  for (const x of [-0.12, -0.04, 0.04, 0.12]) g.add(at(cyl(0.011, 0.011, 0.52, CHROME, SHINY, 8), x, 0.33, 0.33, Math.PI / 2));
+  for (const s of [-1, 1]) {
+    g.add(at(box(0.04, 0.42, 0.04, CHROME, 0.012, SHINY), s * 0.28, 0.5, 0.64, -0.35));
+    // A post at the head with its pulley, and the strap running down to a loop on the carriage.
+    g.add(at(box(0.05, 0.46, 0.05, wood, 0.015), s * 0.3, 0.52, -0.88));
+    g.add(at(discZ(0.035, 0.02, GRIP), s * 0.3, 0.72, -0.85));
+    g.add(tube([[s * 0.3, 0.72, -0.84], [s * 0.24, 0.55, -0.7], [s * 0.16, 0.42, -0.42]], 0.008, GRIP));
+    g.add(at(ring(0.045, 0.01, GRIP), s * 0.15, 0.41, -0.38, Math.PI / 2));
+  }
+  return g;
+}
+
+/** A yoga mat rolled out, its far end still curled, with two cork blocks and a strap. The colour is the mat. */
+function yogaMat(c: string): THREE.Group {
+  const cork = '#c9a27a';
+  const g = group(
+    at(box(0.64, 0.012, 1.62, c, 0.004, { rough: 0.9 }), 0, 0.006, 0.08),
+    at(rodX(0.07, 0.64, c, { rough: 0.9 }, 24), 0, 0.07, -0.78),
+    at(rodX(0.035, 0.645, shade(c, -0.12), { rough: 0.9 }, 16), 0, 0.07, -0.78),
+    at(box(0.24, 0.12, 0.15, cork, 0.02, { rough: 0.95 }), -0.15, 0.06, 0.62, 0, 0.3),
+    at(box(0.12, 0.24, 0.15, cork, 0.02, { rough: 0.95 }), 0.2, 0.12, 0.56, 0, -0.2),
+    at(box(0.04, 0.006, 0.6, '#3a3d44', 0.002), 0.05, 0.016, 0.05, 0, 0.5),
+    at(box(0.05, 0.012, 0.04, CHROME, 0.004, SHINY), -0.1, 0.02, 0.32, 0, 0.5),
+  );
+  return g;
+}
+
+/** A little A-frame stand with three pairs of hex dumbbells in pink, lilac and mint. The colour is the stand. */
+function pastelDumbbells(c: string): THREE.Group {
+  const g = new THREE.Group();
+  for (const x of [-0.35, 0.35]) {
+    g.add(at(box(0.05, 0.66, 0.08, c, 0.015), x, 0.32, -0.08, 0.22));
+    g.add(at(box(0.05, 0.42, 0.08, c, 0.015), x, 0.2, 0.17, -0.3));
+    g.add(at(box(0.06, 0.04, 0.56, shade(c, -0.08), 0.015), x, 0.02, 0.04));
+  }
+  g.add(at(box(0.74, 0.03, 0.3, c, 0.01), 0, 0.3, 0.1, 0.15));
+  g.add(at(box(0.74, 0.03, 0.3, c, 0.01), 0, 0.56, -0.12, 0.15));
+  const PASTELS: [string, number, number, number][] = [['#ffb8c8', 0.045, 0.34, 0.1], ['#c9b8f0', 0.05, 0.34, 0.1], ['#a8e6cf', 0.055, 0.6, -0.12]];
+  PASTELS.forEach(([col, r, y, z], i) => {
+    const xs = i === 0 ? [-0.27, -0.13] : i === 1 ? [0.13, 0.27] : [-0.07, 0.07];
+    for (const x of xs) g.add(at(dumbbell(r, col), x, y + r * 0.6, z, 0, Math.PI / 2));
+  });
+  return g;
+}
+
+/** A tall arched mirror on its stand, ringed with bulbs that switch, for the progress pics. The colour is
+ *  the frame. */
+function selfieMirror(c: string, on = true, time: DayTime = 'day'): THREE.Group {
+  const arch = (w: number, h: number) => {
+    const s = new THREE.Shape();
+    s.moveTo(-w / 2, 0);
+    s.lineTo(w / 2, 0);
+    s.lineTo(w / 2, h - w / 2);
+    s.absarc(0, h - w / 2, w / 2, 0, Math.PI, false);
+    s.lineTo(-w / 2, 0);
+    return s;
+  };
+  const W = 0.64, H = 1.62, R = W / 2 - 0.035;
+  const face = group(
+    extrude(arch(W, H), 0.05, c, { rough: 0.45 }, 0.01),
+    at(extrude(arch(W - 0.11, H - 0.11), 0.012, '#e3edf3', { rough: 0.04, metal: 1 }, 0.002), 0, 0.055, 0.064),
+  );
+  const bulbs: [number, number][] = [];
+  for (let i = 0; i < 6; i++) bulbs.push([-R, 0.1 + i * 0.2], [R, 0.1 + i * 0.2]);
+  for (let i = 0; i <= 6; i++) bulbs.push([Math.cos((Math.PI * i) / 6) * R, H - W / 2 + Math.sin((Math.PI * i) / 6) * R]);
+  for (const [x, y] of bulbs) face.add(at(ball(0.022, on ? '#fff6dc' : '#8a8780', on ? { glow: '#ffe2a8', gi: 1.4 } : {}, 10), x, y, 0.072));
+  const g = group(
+    at(face, 0, 0.1, -0.05, -0.08),
+    at(box(0.72, 0.05, 0.32, c, 0.02, { rough: 0.45 }), 0, 0.025, 0),
+    at(box(0.05, 1.15, 0.05, shade(c, -0.1), 0.015), 0, 0.6, -0.25, 0.22),
+  );
+  if (on) {
+    const k = GLOW_BY_TIME[time];
+    g.add(at(glow(1.5, '#ffd79a', k, 'flat'), 0, 0.03, 0.25, -Math.PI / 2));
+    if (time !== 'day') g.add(at(glow(1.8, '#ffe2a8', k * 0.7, 'camera'), 0, 0.95, 0.1));
+  }
+  return g;
+}
+
+/** Tulips in a glass vase, on a little round table so they stand at a height you'd notice. The colour is the
+ *  flowers. */
+function tulips(c: string): THREE.Group {
+  const g = group(
+    at(cyl(0.16, 0.2, 0.03, WHITE, undefined, 24), 0, 0.015, 0),
+    at(cyl(0.03, 0.03, 0.5, WHITE, undefined, 12), 0, 0.27, 0),
+    at(cyl(0.24, 0.24, 0.04, WHITE, undefined, 28), 0, 0.52, 0),
+    at(cyl(0.085, 0.065, 0.28, '#cfe8f2', { opacity: 0.45, rough: 0.08 }, 20), 0, 0.68, 0),
+  );
+  for (let i = 0; i < 7; i++) {
+    const a = i * 2.4, r = i ? 0.09 + (i % 2) * 0.05 : 0;
+    const x = Math.sin(a) * r, z = Math.cos(a) * r, y = 1.0 + (i % 3) * 0.06;
+    g.add(tube([[x * 0.15, 0.56, z * 0.15], [x * 0.5, 0.82, z * 0.5], [x, y - 0.05, z]], 0.009, LEAF2));
+    const head = at(ball(0.052, i % 2 ? c : shade(c, 0.08), { rough: 0.55 }, 14), x, y, z);
+    head.scale.set(0.82, 1.2, 0.82);
+    g.add(head);
+  }
+  for (const s of [-1, 1]) {
+    const l = at(pill(0.03, 0.2, LEAF, { rough: 0.6 }), s * 0.08, 0.88, 0.03 * s, 0, 0, -s * 0.45);
+    l.scale.set(1, 1, 0.35);
+    g.add(l);
+  }
+  return g;
+}
+
+/** A fluffy rug in the shape of a heart, a lighter heart inside it, pointing into the room. */
+function heartRug(c: string): THREE.Group {
+  const layer = (w: number, h: number, color: string, y: number) => at(extrude(heartShape(w), h, color, { rough: 1 }, 0.006), 0, y, 0, -Math.PI / 2);
+  const g = group(layer(2.3, 0.016, c, 0), layer(1.75, 0.018, shade(c, 0.1), 0.001), layer(1.15, 0.02, c, 0.002));
+  g.traverse((o) => (o.castShadow = false));
+  return g;
+}
+
+/** A heart in neon tube on a dark board, glowing on the wall around it when it's on. */
+function neonHeart(c: string, on = true, time: DayTime = 'day'): THREE.Group {
+  const pts = heartShape(0.46).getSpacedPoints(60).slice(0, -1).map((p) => new THREE.Vector3(p.x, p.y, 0));
+  const neon = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 120, 0.017, 8, true), mat(on ? c : unlit(c), on ? { glow: c, gi: 2.2, rough: 0.3 } : { rough: 0.5 }));
+  const g = group(at(box(0.6, 0.6, 0.03, '#26282e', 0.02), 0, 0, 0.015), at(neon, 0, 0, 0.05));
+  if (on) g.add(at(glow(1.5, c, GLOW_BY_TIME[time] * 1.2, 'flat'), 0, 0, 0.034));
+  return g;
+}
+
 // ---------- Walls ----------
 
 /** The sky through the window: clouds by day, a low sun at dawn and dusk, the moon and stars at night. */
@@ -1717,7 +1898,7 @@ const ARM = {
   chinR: ['M97 94q6 14-12 15', 85, 109] as Arm2,
 };
 
-function drawBro(x: CanvasRenderingContext2D, cx: number, cy: number, size: number, mood: PosterMood, arms: Arm2[] = [], o: { tilt?: number; front?: Arm2[]; crown?: boolean } = {}) {
+function drawBro(x: CanvasRenderingContext2D, cx: number, cy: number, size: number, mood: PosterMood, arms: Arm2[] = [], o: { tilt?: number; front?: Arm2[]; crown?: boolean; bow?: string } = {}) {
   x.save();
   x.translate(cx, cy);
   x.rotate(o.tilt ?? 0);
@@ -1789,6 +1970,23 @@ function drawBro(x: CanvasRenderingContext2D, cx: number, cy: number, size: numb
     x.ellipse(60, 97, 3.2, 3.6, 0, 0, Math.PI * 2);
     x.fill();
   } else line(mood === 'focus' ? 'M54 97q6 3.5 12 0' : 'M53 95q7 6.5 14 0', '#f2f4f6', 3.5);
+  if (o.bow) {
+    // The bow from his wardrobe, the same paths as in components/Bro.tsx.
+    const fill = (d: string, color: string) => {
+      x.fillStyle = color;
+      x.fill(new Path2D(d));
+    };
+    const deep = shade(o.bow, -0.08);
+    fill('M57.5 22L50.5 35.5L54.5 34L57 38L61 23Z', deep);
+    fill('M62.5 22L69.5 35.5L65.5 34L63 38L59 23Z', deep);
+    fill('M60 19C52 9 37.5 8 38.5 18.5C39.5 27.5 52 26 60 19Z', o.bow);
+    fill('M60 19C68 9 82.5 8 81.5 18.5C80.5 27.5 68 26 60 19Z', o.bow);
+    line('M57 18C51 13.5 44 13.5 43 17.5M63 18C69 13.5 76 13.5 77 17.5', shade(o.bow, -0.18), 1.6);
+    x.beginPath();
+    x.roundRect(54.5, 13.5, 11, 11, 4);
+    x.fillStyle = shade(o.bow, -0.1);
+    x.fill();
+  }
   if (o.front) limbs(o.front);
   x.restore();
 }
@@ -2364,6 +2562,27 @@ const POSTER_ART: Record<string, (x: CanvasRenderingContext2D) => void> = {
     drawBro(x, 58, 146, 100, 'hype', [ARM.upL, ARM.upR]);
     sparkle(x, 194, 40, 8);
   },
+  glow(x) {
+    sky(x, '#ffb8d0', '#fff0f5');
+    // A soft spotlight, sparkles and hearts, and Bro in his best bow, hyped about his progress.
+    const spot = x.createRadialGradient(110, 120, 10, 110, 120, 110);
+    spot.addColorStop(0, 'rgba(255,255,255,0.75)');
+    spot.addColorStop(1, 'rgba(255,255,255,0)');
+    x.fillStyle = spot;
+    x.fillRect(0, 0, P, P);
+    x.fillStyle = '#e98aa6';
+    x.fillRect(0, 196, P, 24);
+    for (const [hx, hy, k] of [[34, 52, 1], [186, 70, 0.8], [176, 168, 0.7], [44, 150, 0.6]]) {
+      x.fillStyle = '#ff6f9f';
+      x.beginPath();
+      x.moveTo(hx, hy + 9 * k);
+      x.bezierCurveTo(hx - 14 * k, hy - 1 * k, hx - 9 * k, hy - 12 * k, hx, hy - 4.5 * k);
+      x.bezierCurveTo(hx + 9 * k, hy - 12 * k, hx + 14 * k, hy - 1 * k, hx, hy + 9 * k);
+      x.fill();
+    }
+    for (const [sx, sy, r] of [[64, 30, 7], [160, 32, 9], [196, 120, 6], [22, 104, 6], [140, 186, 5]]) sparkle(x, sx, sy, r);
+    drawBro(x, 110, 136, 112, 'hype', [ARM.upL, ARM.upR], { bow: '#ff6f9f' });
+  },
   spot(x) {
     sky(x, '#c6e9a9', '#f4fbe9');
     x.fillStyle = '#3a3d44';
@@ -2679,7 +2898,9 @@ export function buildBro(look: BroLook): THREE.Group {
     pivot.add(at(pill(0.045, 0.12, BRO_IRON, { rough: 0.42, metal: 0.4 }), 0, -0.08, 0));
     if (look.hands) pivot.add(handwear(look.hands[0], look.hands[1]));
     if (look.hands?.[0] !== 'boxing') pivot.add(at(ball(0.068, look.hands?.[0] === 'gloves' ? look.hands[1] : FIST, { rough: look.hands?.[0] === 'gloves' ? 0.75 : 0.42, metal: look.hands?.[0] === 'gloves' ? 0 : 0.4 }), 0, -0.19, 0));
-    pivot.rotation.z = s * 0.62;
+    // Held a little wider over a tutu, so his hands rest on it. The wave in scene.ts comes back to this.
+    pivot.userData.rest = s * (look.waist?.[0] === 'tutu' ? 0.8 : 0.62);
+    pivot.rotation.z = pivot.userData.rest;
     return pivot;
   };
   const armL = arm(-1), armR = arm(1);
@@ -2760,6 +2981,54 @@ function headwear(id: string, c: string): THREE.Group {
     }
     return at(g, 0, top - 0.02, 0, -0.15);
   }
+  if (id === 'bow') {
+    // A satin bow on top of the handle: two loops, the knot, and two tails hanging down in front.
+    const loop = (s: number) => {
+      const l = at(ball(0.1, c, { rough: 0.35 }, 18), s * 0.1, 0.02, 0, 0, 0, s * 0.3);
+      l.scale.set(1.15, 0.7, 0.45);
+      return l;
+    };
+    const tail = (s: number) => at(box(0.05, 0.13, 0.015, shade(c, -0.05), 0.006, { rough: 0.35 }), s * 0.035, -0.07, 0.065, 0, 0, s * 0.35);
+    return at(group(loop(-1), loop(1), tail(-1), tail(1), at(ball(0.045, shade(c, -0.08), { rough: 0.35 }, 14), 0, 0.01, 0.012)), 0, top + 0.01, 0);
+  }
+  if (id === 'cat-ears') {
+    // A headband round the top of the handle, an ear at each corner, pink inside.
+    const ear = (w: number, h: number) => {
+      const sh = new THREE.Shape();
+      sh.moveTo(-w / 2, 0);
+      sh.quadraticCurveTo(-w * 0.3, h * 0.75, 0, h);
+      sh.quadraticCurveTo(w * 0.3, h * 0.75, w / 2, 0);
+      sh.lineTo(-w / 2, 0);
+      return sh;
+    };
+    const g = group(at(rodX(0.066, 0.36, c, { rough: 0.6 }, 20), 0, 0.88, 0));
+    for (const s of [-1, 1]) {
+      const e = group(at(extrude(ear(0.17, 0.2), 0.03, c, { rough: 0.6 }, 0.008), 0, 0, -0.015), at(extrude(ear(0.1, 0.13), 0.01, '#ff8fb1', { rough: 0.6 }, 0.004), 0, 0.025, 0.02));
+      g.add(at(e, s * 0.15, 0.92, 0, 0, 0, -s * 0.3));
+    }
+    return g;
+  }
+  if (id === 'flower-crown') {
+    // A ring of little flowers and leaves resting on the handle, like the laurel.
+    const g = new THREE.Group();
+    const other = c === WHITE ? '#ffb8c8' : '#f6f4ef', middle = c === '#ffd166' ? '#ff8f7a' : '#ffd166';
+    const n = 10;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const f = new THREE.Group();
+      for (let k = 0; k < 5; k++) {
+        const t = (k / 5) * Math.PI * 2;
+        f.add(at(ball(0.026, i % 3 === 2 ? other : c, { rough: 0.6 }, 10), Math.cos(t) * 0.028, Math.sin(t) * 0.028, 0));
+      }
+      f.add(at(ball(0.018, middle, { rough: 0.6 }, 8), 0, 0, 0.014));
+      g.add(at(f, Math.sin(a) * 0.2, 0, Math.cos(a) * 0.2, 0, a, 0));
+      const b = a + Math.PI / n;
+      const l = at(ball(0.035, LEAF, { rough: 0.6 }, 8), Math.sin(b) * 0.205, -0.012, Math.cos(b) * 0.205, 0, b, 0);
+      l.scale.set(1.2, 0.45, 0.4);
+      g.add(l);
+    }
+    return at(g, 0, top - 0.01, 0, -0.15);
+  }
   return new THREE.Group();
 }
 
@@ -2768,8 +3037,38 @@ function sided(color: string, rough: number, metal = 0): THREE.MeshStandardMater
   return new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, side: THREE.DoubleSide });
 }
 
+/** A cat-eye lens round (0, 0), its outer top corner swept up: `s` is the side of the face it's on. `k` scales
+ *  it, for the hole the lens sits in. */
+function catEyePoints(s: number, k: number): THREE.Vector2[] {
+  const out: THREE.Vector2[] = [];
+  for (let i = 0; i < 32; i++) {
+    const t = (i / 32) * Math.PI * 2;
+    const wing = Math.max(0, s * Math.cos(t)) * Math.max(0, Math.sin(t));
+    out.push(new THREE.Vector2(0.085 * k * Math.cos(t) + s * 0.05 * wing * k, 0.06 * k * Math.sin(t) + 0.05 * wing * k));
+  }
+  return out;
+}
+
 function facewear(id: string, c: string): THREE.Group {
   if (id === 'shades') return shades(c);
+  if (id === 'heart-shades') {
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) g.add(onBody(group(at(extrude(heartShape(0.2), 0.014, c, { rough: 0.15, metal: 0.3 }, 0.005), 0, 0, -0.007)), s * 0.14, 0.3, 0.014));
+    g.add(onBody(box(0.08, 0.018, 0.018, shade(c, -0.2), 0.006), 0, 0.33, 0.02));
+    return g;
+  }
+  if (id === 'cat-eye') {
+    // Frames with the outer corners swept up, and clear lenses.
+    const g = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const rim = new THREE.Shape(catEyePoints(s, 1));
+      rim.holes.push(new THREE.Path(catEyePoints(s, 0.74)));
+      const lens = extrude(new THREE.Shape(catEyePoints(s, 0.74)), 0.004, '#dff1ff', { rough: 0.05, opacity: 0.3 }, 0);
+      g.add(onBody(group(extrude(rim, 0.012, c, { rough: 0.35 }, 0.004), at(lens, 0, 0, 0.004)), s * 0.14, 0.3, 0.012));
+    }
+    g.add(onBody(box(0.06, 0.014, 0.014, c, 0.005), 0, 0.315, 0.02));
+    return g;
+  }
   if (id === 'mustache') {
     // A little handlebar on the upper lip, between the eyes and the smile, following the belly's curve.
     const pts = [[-0.118, 0.232], [-0.1, 0.206], [-0.05, 0.199], [0, 0.213], [0.05, 0.199], [0.1, 0.206], [0.118, 0.232]]
@@ -2796,6 +3095,15 @@ function handwear(id: string, c: string): THREE.Group {
   if (id === 'wraps') {
     return group(at(cyl(0.05, 0.05, 0.06, c, { rough: 0.95 }, 20), 0, -0.125, 0), at(cyl(0.052, 0.052, 0.012, shade(c, -0.15), { rough: 0.95 }, 20), 0, -0.11, 0));
   }
+  if (id === 'scrunchies') {
+    // A puffy ring of gathered fabric on each wrist.
+    const g = group(at(ring(0.058, 0.024, c, Math.PI * 2, { rough: 0.95 }), 0, -0.12, 0, Math.PI / 2));
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      g.add(at(ball(0.027, shade(c, i % 2 ? -0.05 : 0.04), { rough: 0.95 }, 8), Math.cos(a) * 0.06, -0.12, Math.sin(a) * 0.06));
+    }
+    return g;
+  }
   return new THREE.Group();
 }
 
@@ -2811,7 +3119,24 @@ function shades(c: string): THREE.Group {
   return g;
 }
 
+/** A tutu round his base: two layers of tulle flaring out, a ruffled hem and a satin waistband. */
+function tutu(c: string): THREE.Group {
+  const shell = (rt: number, rb: number, h: number, color: string, rough: number) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 40, 1, true), sided(color, rough));
+    m.castShadow = true;
+    return m;
+  };
+  const g = group(at(shell(0.408, 0.6, 0.13, shade(c, -0.05), 0.95), 0, 0.125, 0), at(shell(0.41, 0.52, 0.1, c, 0.95), 0, 0.15, 0));
+  for (let i = 0; i < 28; i++) {
+    const a = (i / 28) * Math.PI * 2;
+    g.add(at(ball(0.03, i % 2 ? c : shade(c, -0.05), { rough: 0.95 }, 8), Math.sin(a) * 0.6, 0.06, Math.cos(a) * 0.6));
+  }
+  g.add(at(shell(0.414, 0.41, 0.04, shade(c, -0.12), 0.4), 0, 0.2, 0));
+  return g;
+}
+
 function belt(id: string, c: string): THREE.Group {
+  if (id === 'tutu') return tutu(c);
   const strap = mesh(new THREE.CylinderGeometry(0.397, 0.325, 0.09, 48, 1, true), id === 'champ-belt' ? '#2a2c31' : c, { rough: 0.7 });
   (strap.material as THREE.Material).side = THREE.DoubleSide;
   const g = group(at(strap, 0, 0.085, 0));
@@ -2841,7 +3166,7 @@ const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 21
 interface Paper { low: string; rail: string; draw: (x: CanvasRenderingContext2D) => void }
 
 /** The classic papers: a pattern up top, a panelled wainscot below and a rail between. */
-function classic(top: string, low: string, rail: string, pattern: 'dots' | 'stripes' | 'stars'): Paper {
+function classic(top: string, low: string, rail: string, pattern: 'dots' | 'stripes' | 'stars' | 'hearts'): Paper {
   return {
     low, rail,
     draw: (x) => {
@@ -2858,6 +3183,16 @@ function classic(top: string, low: string, rail: string, pattern: 'dots' | 'stri
       } else if (pattern === 'stripes') {
         x.fillStyle = shade(top, -0.035);
         for (let i = 0; i < 4; i++) x.fillRect(i * 32 + 8, 0, 14, lo);
+      } else if (pattern === 'hearts') {
+        // Little hearts in staggered rows, kept clear of the tile's edges so they never split at a seam.
+        x.fillStyle = shade(top, -0.07);
+        for (let k = 0, y = 20; y < lo - 10; k++, y += 34) for (const hx of k % 2 ? [48, 112] : [16, 80]) {
+          x.beginPath();
+          x.moveTo(hx, y + 4.5);
+          x.bezierCurveTo(hx - 7, y - 0.5, hx - 4.5, y - 6, hx, y - 2.2);
+          x.bezierCurveTo(hx + 4.5, y - 6, hx + 7, y - 0.5, hx, y + 4.5);
+          x.fill();
+        }
       } else {
         x.fillStyle = '#ffe9a8';
         for (const [sx, sy, r] of [[20, 30, 2.5], [90, 60, 2], [55, 120, 3], [110, 170, 2], [30, 200, 2.2], [80, 15, 1.6]]) {
@@ -2959,6 +3294,7 @@ const PAPERS: Record<string, Paper> = {
   'wall-sage': classic('#d6e6cd', '#9fbf98', '#f4fbef', 'stripes'),
   'wall-peach': classic('#ffdccb', '#f2a98e', '#fff3ec', 'dots'),
   'wall-night': classic('#2f3a5f', '#1f2744', '#45527d', 'stars'),
+  'wall-blush': classic('#ffdbe4', '#f2a7ba', '#fff2f6', 'hearts'),
 };
 
 function wallTexture(id: string): THREE.CanvasTexture {
@@ -3069,6 +3405,29 @@ const FLOORS: Record<string, Floor> = {
       }
     },
   },
+  // Pale pink terrazzo, flecked with chips of pink, white, lilac, apricot and mint.
+  'floor-terrazzo': {
+    edge: '#d6a3b1', span: 2,
+    draw: (x) => {
+      const rnd = seeded(37);
+      x.fillStyle = '#f7e0e6';
+      x.fillRect(0, 0, 256, 256);
+      const chips = ['#e98aa6', '#ffffff', '#c9b8f0', '#f2c38b', '#a8d5c2', '#d9667f'];
+      for (let i = 0; i < 240; i++) {
+        x.fillStyle = chips[Math.floor(rnd() * chips.length)];
+        const cx = 6 + rnd() * 244, cy = 6 + rnd() * 244, r = 2 + rnd() * 4.5, a = rnd() * Math.PI;
+        x.beginPath();
+        for (let k = 0; k < 5; k++) {
+          const t = a + (k / 5) * Math.PI * 2, rr = r * (0.6 + rnd() * 0.5);
+          x.lineTo(cx + Math.cos(t) * rr, cy + Math.sin(t) * rr);
+        }
+        x.fill();
+      }
+      x.fillStyle = 'rgba(150,80,100,0.16)';
+      x.fillRect(0, 0, 256, 2);
+      x.fillRect(0, 0, 2, 256);
+    },
+  },
   'floor-mint': {
     edge: '#6fae97',
     draw: (x) => {
@@ -3165,6 +3524,7 @@ const MODELS: Record<string, (c: string) => THREE.Group> = {
   'rug-round': roundRug, 'rug-stripe': stripeRug, 'rug-big': bigRug, beanbag, bench: woodBench, lamp: floorLamp, cooler: waterCooler, fridge,
   'zone-rubber': rubberTiles, 'zone-platform': liftingPlatform, 'zone-turf': turfLane, 'zone-track': trackCorner,
   'spin-bike': spinBike, treadmill, rower, shakes: shakeStation, mate: mateSet, flag: argentineFlag, scarf: footballScarf,
+  boba: bubbleTea, reformer, yoga: yogaMat, 'pastel-dbs': pastelDumbbells, tulips, 'rug-heart': heartRug,
   ball: gymBall, speaker, bag: punchingBag, plyo: plyoBoxes, lockers, ropes: battleRopes,
   window: windowFrame, clock: wallClock, poster, painting, 'plant-shelf': plantShelf, neon: neonBolt, mirror,
   'xmas-tree': christmasTree, gifts: (c) => presents(c), wreath,
@@ -3194,6 +3554,8 @@ function buildModel(id: string, color: string, ctx: ItemCtx, on: boolean): THREE
   if (id === 'torch') return torch(ctx.flameTier, ctx.bestStreak);
   if (id === 'lamp') return floorLamp(color, on, ctx.time);
   if (id === 'neon') return neonBolt(color, on, ctx.time);
+  if (id === 'neon-heart') return neonHeart(color, on, ctx.time);
+  if (id === 'selfie-mirror') return selfieMirror(color, on, ctx.time);
   if (id === 'window') return windowFrame(color, ctx.time);
   if (id === 'xmas-grand') return grandTree(color, on, ctx.time);
   if (id === 'xmas-lights') return stringLights(color, on, ctx.time);

@@ -285,6 +285,8 @@ export function getStore(): Store {
   if (!current) throw new Error('Store not open');
   return current;
 }
+/** The open store, or null before the data is open (booting, signing in, the lock screen). */
+export const openStore = (): Store | null => current;
 
 export function useStore(): StoreState {
   const s = getStore();

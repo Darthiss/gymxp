@@ -27,7 +27,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { e1rm } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
+import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -2515,6 +2515,35 @@ describe("Bro's gym (prototype)", () => {
     const e = earnedFrom(computeGame(emptyData(), exMap), exMap);
     const r = { ...emptyRoom(), purchases: [{ id: 'l', item: 'lamp', price: 30 }], placed: [{ ...lamp, x: 40, off: true }], seen: ['l'] };
     expect(syncRoom(r, e).placed.find((p) => p.uid === 'l')?.off).toBe(true);
+  });
+
+  it('sells a pink corner, with the reformer and the yoga mat in the core zone', () => {
+    const pink = ITEMS.filter((i) => i.section === 'Pink');
+    expect(pink.map((i) => i.id).sort()).toEqual(['boba', 'neon-heart', 'pastel-dbs', 'reformer', 'rug-heart', 'selfie-mirror', 'tulips', 'yoga']);
+    for (const i of pink) expect([i.price > 0, i.earn, i.colors.length > 1], i.id).toEqual([true, undefined, true]);
+    expect([def('reformer').zone, def('yoga').zone]).toEqual(['core', 'core']);
+    expect(SWITCHABLE.has('selfie-mirror') && SWITCHABLE.has('neon-heart')).toBe(true);
+    // With CORE painted, a new reformer arrives beside it, as a machine would.
+    const core: Placed = { uid: 'w', item: 'paint-core', color: 0, rot: 0, x: 3, z: 6 };
+    const reformer = findSpot('r', 'reformer', [core], 10)!;
+    expect(reformer.z + footprint(def('reformer'), reformer.rot)[1]).toBeLessThanOrEqual(core.z);
+    expect([reformer.x >= 3, reformer.x <= 5]).toEqual([true, true]);
+    // Bro's new clothes are bought, never earned, and pink joins colours that keep their old order.
+    for (const id of ['bow', 'cat-ears', 'flower-crown', 'heart-shades', 'cat-eye', 'scrunchies', 'tutu']) expect([def(id).mount, def(id).price > 0, def(id).earn], id).toEqual(['wear', true, undefined]);
+    expect(def('cap').colors.slice(0, 4)).toEqual(['#e5484d', '#3a3d44', '#7cc6ff', '#c3f73a']);
+  });
+
+  it('dresses Bro around the app as in his gym, all but his hands', () => {
+    expect(broWear(undefined)).toEqual({ band: '#c3f73a' });
+    const room: RoomData = { ...emptyRoom(), wear: { head: 'bow', face: 'heart-shades', hands: 'scrunchies', waist: 'tutu' }, colors: { band: 1, bow: 3 } };
+    expect(broWear(room, '2026-07-01')).toEqual({
+      band: def('band').colors[1], head: ['bow', def('bow').colors[3]], face: ['heart-shades', def('heart-shades').colors[0]], waist: ['tutu', def('tutu').colors[0]],
+    });
+    // The Santa hat waits for Christmas, as in the gym. Something only a newer build knows, or in the wrong
+    // slot, is left off.
+    const odd = { ...room, wear: { head: 'santa', face: 'tiara', waist: 'cap' } };
+    expect(broWear(odd, '2026-07-01')).toEqual({ band: def('band').colors[1] });
+    expect(broWear(odd, '2026-12-24').head).toEqual(['santa', '#e5484d']);
   });
 
   it('gives every catalog exercise a machine, except the benchmarks', () => {

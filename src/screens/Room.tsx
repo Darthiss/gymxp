@@ -20,9 +20,9 @@ import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
 const trophies = (n: number) => `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
-const SHOP: Section[] = ['Plants', 'Furniture', 'Zones', 'Extras', 'Fun', 'Argentina', 'Walls', 'Posters', 'Room', 'Wardrobe'];
+const SHOP: Section[] = ['Plants', 'Furniture', 'Zones', 'Extras', 'Fun', 'Argentina', 'Pink', 'Walls', 'Posters', 'Room', 'Wardrobe'];
 const SECTION_TITLES: Partial<Record<Section, string>> = {
-  Zones: 'Zones and markings', Extras: 'Gym extras', Argentina: 'An Argentine corner', Room: 'Walls and floors', Walls: 'On the walls', Posters: 'Bro posters', Wardrobe: 'Bro’s wardrobe', Christmas: 'Christmas',
+  Zones: 'Zones and markings', Extras: 'Gym extras', Argentina: 'An Argentine corner', Pink: 'A pink corner', Room: 'Walls and floors', Walls: 'On the walls', Posters: 'Bro posters', Wardrobe: 'Bro’s wardrobe', Christmas: 'Christmas',
 };
 const ROOM_LINES = ['Best gym in town. And it’s ours.', 'Nice place. The plants were a good call.', 'I’d train here every week. Oh wait, we do.'];
 const WEAR_SLOTS: Slot[] = ['head', 'face', 'hands', 'waist'];

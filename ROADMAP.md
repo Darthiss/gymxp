@@ -13,7 +13,7 @@ A step keeps its id for life, and ids are never reused. When a step merges, tick
 
 ## Where things stand
 
-*As of 3 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done, U.5's pictures included, and the gym had Christmas, day and night, switches, new posters, floor zones with painted words, cardio machines and an Argentine corner. [Up next](#up-next) has the order. The public launch has no date and no target.
+*As of 3 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done, U.5's pictures included, and the gym had Christmas, day and night, switches, new posters, floor zones with painted words, cardio machines and an Argentine corner. The same day the owner asked for a pink corner, with the second user in mind (R.11), and for Bro to wear his gym clothes all over the app (R.12); both shipped that evening. [Up next](#up-next) has the order. The public launch has no date and no target.
 
 **Open checks, all for the owner:**
 - [ ] **On an iPhone,** log a workout afterwards and confirm "Add time" shows and opens the picker (step 1.1).
@@ -102,6 +102,8 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **R.8** Floors and zones · M
 - [x] **R.9** More to buy: gym extras and an Argentine corner · M
 - [x] **R.10** Funny Bro posters · S
+- [x] **R.11** A pink corner: bubble tea, Pilates, a selfie mirror, and clothes for Bro · M
+- [x] **R.12** Bro wears his gym clothes all over the app · M
 
 **Phase 6: Public launch** (last, no date and no target)
 - [ ] **6.1** Settle what can't change later · M
@@ -512,6 +514,18 @@ Make the floor say what each area is for, as a real gym does:
 
 **Shipped, December 2026.** Eight new posters. Four continue the visits ladder: "Cardio" at 750 visits, "One thousand" at 1,000, "Inner peace" at 1,500 and "The long game" at 2,500. Four are sold for ★40 each in a new Bro posters section of the shop: "Six-pack" (a carton of eggs), "Heavy day" (the bar bends under the plates), "Form check" (flexing in the mirror) and "Spot me". A poster now has either `visits` or `price`, and only the visits ladder counts toward "your next poster".
 
+### R.11 A pink corner · M · ✓
+
+**Asked for:** more for the gym with a girly side, such as bubble tea, girly clothes and gym things, for the second user when she starts.
+
+**Shipped, December 2026.** A new shop section, A pink corner: bubble tea on a café table (★30), a Pilates reformer (★60), a yoga mat with cork blocks and a strap (★25), pastel dumbbells on a little stand (★30), a selfie mirror ringed with bulbs that switch (★50), tulips (★20), a heart rug (★25) and a neon heart that switches (★50). Blush walls with little hearts (★40), a pink terrazzo floor (★55) and a "Glow up" poster, Bro in a bow (★40). Bro's wardrobe gained a bow, cat ears and a flower crown, heart sunglasses and cat-eye glasses, scrunchies and a tutu (★15–30). Everything comes in other pastels too, and pink joined the cap, headphones, gloves, boxing gloves, belt, plyo boxes, punching bag, spin bike and treadmill, added after their old colours so saved choices keep theirs. The reformer and the yoga mat are decor in the core zone, so they arrive beside CORE once it's painted.
+
+### R.12 Bro wears his gym clothes all over the app · M · ✓
+
+**Asked for:** Bro's look across the app to follow the 3D gym: hats, clothes, glasses, but nothing on his arms or legs.
+
+**Shipped, December 2026.** Wherever Bro turns up after the data is open (Today, the end screen, the gym card, the routine check, empty pages, the room's loading screen) he wears his band's colour and the hat, glasses, and belt or tutu he has on in the gym, each drawn in 2D after its 3D model. Seasonal things wait for their season, as in the gym. Hands stay in the gym, as asked, and so does anything a newer build adds until this one can draw it. The logo, the app icon, and the boot and lock screens stay plain.
+
 ## Phase 6: Public launch
 
 Anyone can register, not only the guest list. **No date and no target:** decide after Spanish whether to do it at all. Phase A already built accounts, sync and encryption, so this phase is mostly about strangers: opening the door safely and the responsibilities that come with it.
@@ -629,6 +643,8 @@ Each request in the owner's words, shortened, and the step that answers it.
 | day or night, depending on when you open the app | R.6 ✓ |
 | decor like bicycles, treadmills, protein shakes | R.9 ✓ |
 | funny posters of Bro with a six-pack or lifting a ton | R.10 ✓ |
+| more girly content for the gym: bubble tea, girly clothes, girly gym things, for her when she starts | R.11 ✓ |
+| Bro's look across the app based on the 3D gym: hats, clothes, glasses, no arms or legs | R.12 ✓ |
 | less text: long explanations and disclaimers behind an "i" (routine check, strength goal, Body) | U.3 ✓ |
 | a toggle to show or hide the muscles worked on a workout page | U.1 ✓ |
 | the 3D gym as its own icon in the navigation | U.4 ✓ |

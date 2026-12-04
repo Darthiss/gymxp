@@ -6,6 +6,7 @@ import { memoryRemote } from '../lib/remote';
 import type { Unlocked } from '../lib/vault';
 import { addDays, today, uid } from '../lib/util';
 import { emptyData, type AppData, type Session } from '../lib/types';
+import { emptyRoom, ITEM } from '../room/room';
 
 const PLANS: Record<string, [string, number, number][]> = {
   // exercise id, start kg, end kg
@@ -75,6 +76,26 @@ function sampleData(): AppData {
     ...(i === 0 ? { note: '10 min on the bike to warm up' } : {}),
   }));
   d.exerciseSettings = [{ id: 'Leg_Press', updatedAt: 1, note: 'Seat 5 · feet high on the plate' }];
+  // ?demo&room=bow,heart-shades:2,band:1,boba,wall-blush buys those for the gym: Bro wears the clothes, also
+  // around the app, walls and floors go up and decor finds a spot. `:n` picks the nth colour.
+  const buy = new URLSearchParams(location.search).get('room');
+  if (buy) {
+    const room = emptyRoom();
+    for (const part of buy.split(',')) {
+      const [id, n] = part.split(':');
+      const it = ITEM.get(id);
+      if (!it) continue;
+      const uidOf = uid();
+      if (it.mount === 'wear') {
+        if (id !== 'band') room.wear[it.slot!] = id;
+        if (n) room.colors[id] = Number(n);
+      } else if (it.mount === 'wallpaper') room.wallpaper = id;
+      else if (it.mount === 'flooring') room.flooring = id;
+      else if (n) room.placed.push({ uid: uidOf, item: id, color: Number(n), rot: 0, x: -99, z: -99 }); // re-placed where it fits
+      if (it.price) room.purchases.push({ id: uidOf, item: id, price: it.price });
+    }
+    d.profile.room = { ...room, updatedAt: 1 };
+  }
   return d;
 }
 

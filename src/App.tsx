@@ -179,7 +179,7 @@ function Shell() {
     <div className={`app${focus ? ' focus' : ''}`}>
       <main className="main">{page}</main>
       <nav className="tabbar" aria-label="Main">
-        <a className="brand logo" href="#/"><Bro size={40} /><span>Bro</span></a>
+        <a className="brand logo" href="#/"><Bro size={40} plain /><span>Bro</span></a>
         <div className="pill">
           <button className={`menu-tab${tab === 'guide' ? ' active' : ''}`} aria-label="More" onClick={() => setMenu(true)}>
             <Icon name="menu" size={22} stroke={tab === 'guide' ? 2.3 : 1.9} />

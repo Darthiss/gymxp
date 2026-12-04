@@ -54,7 +54,7 @@ export const ZONES: Record<Zone, { word: string; blurb: string }> = {
   legs: { word: 'LEGS', blurb: 'New leg machines arrive beside it' },
   push: { word: 'PUSH', blurb: 'New pressing machines arrive beside it' },
   pull: { word: 'PULL', blurb: 'New pulling machines arrive beside it' },
-  core: { word: 'CORE', blurb: 'A new floor mat arrives beside it' },
+  core: { word: 'CORE', blurb: 'A new floor mat, reformer or yoga mat arrives beside it' },
   cardio: { word: 'CARDIO', blurb: 'A new bike, treadmill or rower arrives beside it' },
 };
 
@@ -232,7 +232,7 @@ export const nextRoom = (level: number) => ROOM_SIZES.find((r) => r.minLevel > l
  *  stand (`floor`), rugs and floor pieces under them (`rug`), and words painted on top of either (`paint`). */
 export type Mount = 'floor' | 'rug' | 'paint' | 'wall' | 'wear' | 'wallpaper' | 'flooring';
 export type Slot = 'head' | 'face' | 'hands' | 'waist';
-export type Section = 'Plants' | 'Furniture' | 'Zones' | 'Extras' | 'Fun' | 'Argentina' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
+export type Section = 'Plants' | 'Furniture' | 'Zones' | 'Extras' | 'Fun' | 'Argentina' | 'Pink' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
 
 export type Earn =
   | { station: StationId }
@@ -312,6 +312,7 @@ export const POSTERS: PosterDef[] = [
   { id: 'heavy', price: 40, name: 'Heavy day', title: ['HEAVY DAY'], caption: 'The bar gave up first.' },
   { id: 'mirror', price: 40, name: 'Form check', title: ['FORM CHECK'], caption: 'Mostly checking the arms.' },
   { id: 'spot', price: 40, name: 'Spot me', title: ['SPOT ME'], caption: "Bro's got you. Mostly emotionally." },
+  { id: 'glow', price: 40, name: 'Glow up', title: ['GLOW UP'], caption: 'Progress looks good on you.' },
 ];
 export const posterOf = (item: string) => POSTERS.find((p) => `poster-${p.id}` === item);
 /** The posters earned by gym visits, in the order they come. */
@@ -392,16 +393,16 @@ export const ITEMS: ItemDef[] = [
 
   // Gym extras. Cardio machines are decor, not machines: they hold no medals, since cardio only counts
   // through watch minutes. They belong to the cardio zone, so once CARDIO is painted they arrive beside it.
-  { ...floor('spin-bike', 'Spin bike', 'Extras', 1, 1, 50, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44']), zone: 'cardio' },
-  { ...floor('treadmill', 'Treadmill', 'Extras', 1, 2, 70, ['#3d6fd8', '#e5484d', '#c3f73a', '#9aa3ad']), zone: 'cardio' },
+  { ...floor('spin-bike', 'Spin bike', 'Extras', 1, 1, 50, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44', '#ff9fb2']), zone: 'cardio' },
+  { ...floor('treadmill', 'Treadmill', 'Extras', 1, 2, 70, ['#3d6fd8', '#e5484d', '#c3f73a', '#9aa3ad', '#ff9fb2']), zone: 'cardio' },
   { ...floor('rower', 'Rowing machine', 'Extras', 1, 2, 60, ['#3a3d44', '#c89263', '#3d6fd8']), zone: 'cardio' },
   floor('shakes', 'Shake station', 'Extras', 1, 1, 25, ['#3a3d44', '#e5484d', '#7cc6ff', '#c3f73a'], 'A tub of protein and a shaker or two'),
   floor('cooler', 'Water cooler', 'Extras', 1, 1, 45, ['#7cc6ff', '#a8e6cf']),
-  floor('bag', 'Punching bag', 'Extras', 1, 1, 70, ['#e5484d', '#3a3d44', '#7cc6ff']),
+  floor('bag', 'Punching bag', 'Extras', 1, 1, 70, ['#e5484d', '#3a3d44', '#7cc6ff', '#ff9fb2']),
 
   // Fun.
   floor('ball', 'Gym ball', 'Fun', 1, 1, 15, SOFT),
-  floor('plyo', 'Plyo boxes', 'Fun', 1, 1, 30, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44']),
+  floor('plyo', 'Plyo boxes', 'Fun', 1, 1, 30, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44', '#ff9fb2']),
   floor('speaker', 'Speaker', 'Fun', 1, 1, 40, ['#3a3d44', '#f3efe8', '#ff8f7a']),
   floor('ropes', 'Battle ropes', 'Fun', 1, 2, 45, ['#3d6fd8', '#2a2c31', '#e5484d']),
 
@@ -409,6 +410,17 @@ export const ITEMS: ItemDef[] = [
   floor('mate', 'Mate and thermos', 'Argentina', 1, 1, 35, ['#c8ccd2', '#2f8f4e', '#e5484d', '#3a3d44'], 'A mate with its bombilla, and hot water for the next round'),
   { ...wall('flag', 'Argentine flag', 2, 1.5, 40, ['#74acdf']), section: 'Argentina' },
   { ...wall('scarf', 'Football scarf', 2, 1.8, 25, ['#74acdf', '#e5484d', '#3d6fd8', '#2f8f4e', '#3a3d44']), section: 'Argentina', blurb: 'In plain colours, so it backs whoever you back' },
+
+  // A pink corner: Pilates, bubble tea and a mirror for the progress pics. Pink first, and other pastels too.
+  // The reformer and the yoga mat are decor, like the cardio machines: they belong to the core zone.
+  floor('boba', 'Bubble tea', 'Pink', 1, 1, 30, ['#ff9fb2', '#c9b8f0', '#a8e6cf', '#f3efe8'], 'Milk tea, taro and strawberry, pearls at the bottom'),
+  { ...floor('reformer', 'Pilates reformer', 'Pink', 1, 2, 60, ['#ffc2d1', '#c9b8f0', '#a8d5c2', '#f3efe8', '#3a3d44'], 'A padded carriage on springs, with a foot bar and straps'), zone: 'core' },
+  { ...floor('yoga', 'Yoga mat', 'Pink', 1, 2, 25, ['#c9b8f0', '#ff9fb2', '#a8d5c2', '#7cc6ff'], 'With two blocks and a strap'), zone: 'core' },
+  floor('pastel-dbs', 'Pastel dumbbells', 'Pink', 1, 1, 30, ['#f3efe8', '#ffc2d1', '#3a3d44'], 'Three pairs, in pink, lilac and mint'),
+  floor('selfie-mirror', 'Selfie mirror', 'Pink', 1, 1, 50, ['#ffb8c8', '#f3efe8', '#e3b98a', '#3a3d44'], 'Ringed with bulbs that switch, for the progress pics'),
+  floor('tulips', 'Tulips', 'Pink', 1, 1, 20, ['#ff8fb1', '#e5484d', '#ffd166', '#f3efe8'], 'In a glass vase, on a little table'),
+  { id: 'rug-heart', name: 'Heart rug', mount: 'rug', section: 'Pink', w: 2, d: 2, price: 25, colors: ['#ffb8c8', '#c9b8f0', '#e5484d', '#f3efe8'] },
+  { ...wall('neon-heart', 'Neon heart', 1, 1.5, 50, ['#ff6fb5', '#ff4d6d', '#b99cff', '#f3efe8']), section: 'Pink' },
 
   // On the walls.
   { ...wall('window', 'Window', 2, 1.45, 40, ['#f3efe8', '#c89263', '#3a3d44']), starter: true },
@@ -436,6 +448,7 @@ export const ITEMS: ItemDef[] = [
   room('wall-sage', 'Sage walls', 'wallpaper', 40),
   room('wall-peach', 'Peach walls', 'wallpaper', 40),
   room('wall-night', 'Night walls', 'wallpaper', 60),
+  room('wall-blush', 'Blush walls', 'wallpaper', 40),
   room('floor-rubber', 'Gym rubber', 'flooring', 0, true),
   room('floor-oak', 'Oak floor', 'flooring', 50),
   room('floor-turf', 'Sled turf', 'flooring', 60),
@@ -443,23 +456,31 @@ export const ITEMS: ItemDef[] = [
   room('floor-mats', 'Puzzle mats', 'flooring', 55),
   room('floor-check', 'Checkerboard', 'flooring', 60),
   room('floor-mint', 'Mint tiles', 'flooring', 50),
+  room('floor-terrazzo', 'Pink terrazzo', 'flooring', 55),
 
   // Bro's wardrobe. The sweatband is his from the start and the clothes are bought; only the top ranks
   // earn something to wear, so they mean something when you see them.
   wear('band', 'Sweatband', 'head', 0, ['#c3f73a', '#ff6fb5', '#5fd3ff', '#ffd166', '#ff8a1f', '#f3efe8'], { always: true }),
-  wear('cap', 'Cap', 'head', 20, ['#e5484d', '#3a3d44', '#7cc6ff', '#c3f73a']),
+  wear('cap', 'Cap', 'head', 20, ['#e5484d', '#3a3d44', '#7cc6ff', '#c3f73a', '#ff9fb2']),
   wear('beanie', 'Beanie', 'head', 20, ['#ffd166', '#ff9fb2', '#8fb59a', '#7cc6ff']),
   wear('bucket-hat', 'Bucket hat', 'head', 25, ['#f1e6d2', '#8fb59a', '#ff9fb2', '#3a3d44']),
   wear('party-hat', 'Party hat', 'head', 15, ['#ff6fb5', '#5fd3ff', '#c3f73a']),
-  wear('headphones', 'Headphones', 'head', 40, ['#3a3d44', '#f3efe8', '#ff8f7a']),
+  wear('headphones', 'Headphones', 'head', 40, ['#3a3d44', '#f3efe8', '#ff8f7a', '#ffb8c8']),
   wear('viking', 'Horned helmet', 'head', 50, ['#9aa3ad', '#ffc43d']),
+  wear('bow', 'Bow', 'head', 20, ['#ff8fb1', '#e5484d', '#f3efe8', '#b99cff', '#16181c']),
+  wear('cat-ears', 'Cat ears', 'head', 25, ['#ffb8c8', '#16181c', '#f3efe8', '#c9b8f0']),
+  wear('flower-crown', 'Flower crown', 'head', 30, ['#ff9fb2', '#c9b8f0', '#ffd166', '#f3efe8']),
   wear('shades', 'Sunglasses', 'face', 25, ['#16181c', '#ff6fb5', '#ffd166']),
+  wear('heart-shades', 'Heart sunglasses', 'face', 25, ['#ff6fb5', '#e5484d', '#b99cff', '#16181c']),
+  wear('cat-eye', 'Cat-eye glasses', 'face', 20, ['#ff6fb5', '#16181c', '#a0522d', '#f3efe8']),
   wear('visor', 'Sport visor', 'face', 30, ['#ff6fb5', '#5fd3ff', '#c3f73a']),
   wear('mustache', 'Moustache', 'face', 15, ['#3b2a20', '#c8a06a', '#f3efe8']),
   wear('wraps', 'Wrist wraps', 'hands', 15, ['#c3f73a', '#ff6fb5', '#f3efe8']),
-  wear('gloves', 'Lifting gloves', 'hands', 25, ['#3a3d44', '#e5484d', '#7cc6ff']),
-  wear('boxing', 'Boxing gloves', 'hands', 40, ['#e5484d', '#3d6fd8', '#f3efe8']),
-  wear('belt', 'Lifting belt', 'waist', 30, ['#8a5a3b', '#3a3d44', '#e5484d']),
+  wear('scrunchies', 'Scrunchies', 'hands', 15, ['#ffb8c8', '#c9b8f0', '#f3efe8', '#ffd166']),
+  wear('gloves', 'Lifting gloves', 'hands', 25, ['#3a3d44', '#e5484d', '#7cc6ff', '#ff9fb2']),
+  wear('boxing', 'Boxing gloves', 'hands', 40, ['#e5484d', '#3d6fd8', '#f3efe8', '#ff9fb2']),
+  wear('belt', 'Lifting belt', 'waist', 30, ['#8a5a3b', '#3a3d44', '#e5484d', '#ff9fb2']),
+  wear('tutu', 'Tutu', 'waist', 30, ['#ffc2d1', '#c9b8f0', '#f3efe8', '#16181c']),
   wear('champ-belt', 'Champion belt', 'waist', 0, ['#ffc43d'], { level: 31 }),
   wear('crown', 'Crown', 'head', 0, ['#ffc43d'], { level: 70 }),
   wear('laurel', 'Olympian laurel', 'head', 0, ['#ffc43d', '#7bd389'], { level: 125 }),
@@ -682,6 +703,27 @@ export function stored(r: RoomData, e: Earned): Copy[] {
   return owned(r, e).filter((c) => !placed.has(c.uid) && ITEM.has(c.item) && ITEM.get(c.item)?.mount !== 'wear' && inSeason(c.item, e.season));
 }
 
+// ---------- Bro around the app ----------
+
+/** What Bro wears outside his gym, on Today, the end screen and everywhere else he turns up: his band's
+ *  colour, and the hat, glasses and belt he has on in the gym. Whatever's on his hands stays in the gym: the
+ *  little arms elsewhere are too small to show it, and often aren't drawn at all. */
+export interface BroWear { band: string; head?: [string, string]; face?: [string, string]; waist?: [string, string] }
+const WEAR_2D = ['head', 'face', 'waist'] as const;
+
+export function broWear(saved: Partial<RoomData> | null | undefined, date = today()): BroWear {
+  const r = normalizeRoom(saved);
+  const season = seasonOn(date);
+  const color = (id: string) => def(id).colors[r.colors[id] ?? 0] ?? def(id).colors[0];
+  const out: BroWear = { band: color('band') };
+  for (const s of WEAR_2D) {
+    const id = r.wear[s];
+    // As in the gym: seasonal things wait for their season, and something only a newer build knows is left off.
+    if (id && ITEM.get(id)?.slot === s && inSeason(id, season)) out[s] = [id, color(id)];
+  }
+  return out;
+}
+
 // ---------- The floor plan ----------
 
 /** The room's light, from the phone's clock when it opens: daylight, the low warm light of dawn and dusk,
@@ -690,7 +732,7 @@ export type DayTime = 'day' | 'dusk' | 'night';
 export const dayTime = (hour: number): DayTime => (hour >= 7 && hour < 18 ? 'day' : (hour >= 18 && hour < 21) || (hour >= 5 && hour < 7) ? 'dusk' : 'night');
 
 /** Things with a light you can switch off and on from their card. */
-export const SWITCHABLE = new Set(['lamp', 'neon', 'xmas-grand', 'xmas-lights']);
+export const SWITCHABLE = new Set(['lamp', 'neon', 'xmas-grand', 'xmas-lights', 'selfie-mirror', 'neon-heart']);
 
 /** The same item, switched the other way. Kept as `off: true` or no field at all, so saved rooms stay small. */
 export const switched = (p: Placed): Placed => {
