@@ -1033,6 +1033,8 @@ describe('holidays', () => {
     expect(holidayOn('2026-11-09')).toBe('Visita del Papa');
     expect(holidayOn('2026-11-10')).toBe('Visita del Papa');
     expect(holidayOn('2026-11-11')).toBeUndefined();
+    expect(holidayOn('2026-12-07')).toBe('Feriado puente');
+    expect(holidayOn('2025-12-07')).toBeUndefined();
     expect(holidayOn('2025-11-09')).toBeUndefined();
     expect(holidayOn('2027-11-10')).toBeUndefined();
   });

@@ -1,7 +1,8 @@
 // Argentine national holidays (feriados nacionales, Ley 27.399), computed locally.
 // Movable ("trasladables") holidays count on BOTH their original date and the Monday they
 // move to, so you get the bonus whichever day the government's calendar uses.
-// One-time holidays go in ONE_OFF by exact date. Not included: the "días puente" decreed each year.
+// One-time holidays go in ONE_OFF by exact date, as do the "días puente" decreed each year
+// (they aren't computed: add each one by hand when it's announced).
 import { addDays, toISODate } from './util';
 
 function easter(year: number): Date {
@@ -35,6 +36,7 @@ const MOVABLE: [string, string][] = [
 const ONE_OFF: [string, string][] = [
   ['2026-11-09', 'Visita del Papa'],
   ['2026-11-10', 'Visita del Papa'],
+  ['2026-12-07', 'Feriado puente'],
 ];
 
 const cache = new Map<number, Map<string, string>>();
