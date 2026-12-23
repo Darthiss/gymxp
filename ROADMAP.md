@@ -217,6 +217,8 @@ Shipped before Phase 4, at the owner's request.
 
 - **Farmer's Walk,** logged as weight per hand and seconds walked. Adding it made time records work on any timed exercise, and exercise pages show the longest time in place of an estimated 1RM.
 
+- **Kettlebell March (December 2026),** marching in place with one kettlebell held at the chest by its horns, logged as the kettlebell and seconds, like the carries. It counts as core work rather than a carry, because you don't travel and your grip barely works, so a routine with only marches still gets the carry idea. The dataset doesn't have it, so it's written by hand with a pair of drawings, and on Bro's gym it trains at the kettlebell rack.
+
 ---
 
 ## Phase D: Docs
@@ -620,6 +622,7 @@ Each request in the owner's words, shortened, and the step that answers it.
 | en iOS no aparece el horario del starting time | 1.1, iPhone check open |
 | sacar las estrellas / rank points, análisis gamificador | [Game design](docs/GAME_DESIGN.md), 2.2–2.4 ✓ |
 | agregar farmers walk, con peso y segundos | ✓ |
+| add the exercise Kettlebell March | ✓ |
 | setting para tener la app en español latino | 4.1–4.3 |
 | 2 o 3 amigos: cuenta y compararse | Phase A, S.6; comparing in 6.4 |
 | registro sin GitHub, web app instalable desde el navegador | Phase A, S.3 |

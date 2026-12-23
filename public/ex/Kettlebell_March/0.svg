@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600" role="img"><title>Kettlebell March: start position</title>
+<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a2c31"/><stop offset="1" stop-color="#212327"/></linearGradient>
+<linearGradient id="floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34373d"/><stop offset="1" stop-color="#2a2c31"/></linearGradient>
+<radialGradient id="shade"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<rect width="900" height="600" fill="url(#bg)"/><rect y="548" width="900" height="52" fill="url(#floor)"/><path d="M0 548H900" stroke="#40444b" stroke-width="2"/>
+<ellipse cx="445.3" cy="551" rx="105.7" ry="14.1" fill="url(#shade)"/>
+<path d="M410 164.5L420.4 251.3" fill="none" stroke="#0d0e10" stroke-width="35.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420.4 251.3L468.3 202.1" fill="none" stroke="#0d0e10" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M468.3 202.1L471.2 174" fill="none" stroke="#0d0e10" stroke-width="30.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 164.5L420.4 251.3" fill="none" stroke="#8c919a" stroke-width="27.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M420.4 251.3L468.3 202.1" fill="none" stroke="#8c919a" stroke-width="22.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M468.3 202.1L471.2 174" fill="none" stroke="#8c919a" stroke-width="21.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 299.8L423.9 414.1" fill="none" stroke="#0d0e10" stroke-width="48.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M423.9 414.1L405.3 528.3" fill="none" stroke="#0d0e10" stroke-width="37.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M388.8 539.5L460.8 542.4" fill="none" stroke="#0d0e10" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 299.8L423.9 414.1" fill="none" stroke="#8c919a" stroke-width="40.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M423.9 414.1L405.3 528.3" fill="none" stroke="#8c919a" stroke-width="29.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M388.8 539.5L460.8 542.4" fill="none" stroke="#202226" stroke-width="23.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="410" cy="299.8" r="26.8" fill="#0d0e10"/>
+<path d="M409.5 295.6L417.5 361.2" fill="none" stroke="#0d0e10" stroke-width="53.6" stroke-linecap="butt" stroke-linejoin="round"/>
+<circle cx="410" cy="299.8" r="22.6" fill="#383d45"/>
+<path d="M410 299.8L417 357" fill="none" stroke="#383d45" stroke-width="45.1" stroke-linecap="butt" stroke-linejoin="round"/>
+<path d="M410 164.5L410 113.7" fill="none" stroke="#0d0e10" stroke-width="34.8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="410" cy="113.7" r="35.3" fill="#0d0e10"/>
+<path d="M410 251.1L410 191.6" fill="none" stroke="#0d0e10" stroke-width="84.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 299.8L410 261.9" fill="none" stroke="#0d0e10" stroke-width="72.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 164.5L410 113.7" fill="none" stroke="#d9dce2" stroke-width="26.3" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="410" cy="113.7" r="31" fill="#d9dce2"/>
+<path d="M410 251.1L410 191.6" fill="none" stroke="#d9dce2" stroke-width="76.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 299.8L410 261.9" fill="none" stroke="#5a616c" stroke-width="63.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 299.8L429.6 413.3" fill="none" stroke="#0d0e10" stroke-width="48.9" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M429.6 413.3L417.1 528.3" fill="none" stroke="#0d0e10" stroke-width="37.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400.6 539.5L472.5 542.4" fill="none" stroke="#0d0e10" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 299.8L429.6 413.3" fill="none" stroke="#d9dce2" stroke-width="40.4" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M429.6 413.3L417.1 528.3" fill="none" stroke="#d9dce2" stroke-width="29.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M400.6 539.5L472.5 542.4" fill="none" stroke="#30333a" stroke-width="23.5" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="410" cy="299.8" r="26.8" fill="#0d0e10"/>
+<path d="M409.3 295.7L420.5 360.7" fill="none" stroke="#0d0e10" stroke-width="53.6" stroke-linecap="butt" stroke-linejoin="round"/>
+<circle cx="410" cy="299.8" r="22.6" fill="#5a616c"/>
+<path d="M410 299.8L419.8 356.6" fill="none" stroke="#5a616c" stroke-width="45.1" stroke-linecap="butt" stroke-linejoin="round"/>
+<path d="M466.6 206.5L468.9 177.8L506.2 177.8L508.5 206.5" fill="none" stroke="#0d0e10" stroke-width="19.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M466.6 206.5L468.9 177.8L506.2 177.8L508.5 206.5" fill="none" stroke="#4d525d" stroke-width="11.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M460.5 247.1A33.8 33.8 0 1 1 514.6 247.1Z" fill="#4d525d" stroke="#0d0e10" stroke-width="6.8" stroke-linejoin="round"/>
+<path d="M468.9 215A23.7 23.7 0 0 1 490.9 203.8" fill="none" stroke="#7c8492" stroke-width="5.6" stroke-linecap="round"/>
+<path d="M410 164.5L413.9 251.8" fill="none" stroke="#0d0e10" stroke-width="35.7" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M413.9 251.8L462.6 203.5" fill="none" stroke="#0d0e10" stroke-width="31" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M462.6 203.5L465.6 175.4" fill="none" stroke="#0d0e10" stroke-width="30.1" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M410 164.5L413.9 251.8" fill="none" stroke="#d9dce2" stroke-width="27.3" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M413.9 251.8L462.6 203.5" fill="none" stroke="#d9dce2" stroke-width="22.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M462.6 203.5L465.6 175.4" fill="none" stroke="#d9dce2" stroke-width="21.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

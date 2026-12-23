@@ -185,7 +185,7 @@ function plate(pic, c, r) {
   pic.circle(c, r * 0.22, C.ironLo);
 }
 
-// ---------- The five ----------
+// ---------- The drawings, one per exercise ----------
 const DRAWINGS = {
   Kettlebell_Deadlift: {
     name: 'Kettlebell Deadlift', scale: 470, ox: 425, floor: 548,
@@ -234,6 +234,16 @@ const DRAWINGS = {
         },
       });
       if (i === 1) pic.arrow([0.36, 0.1], [0.45, 0.13], [0.54, 0.1]);
+    },
+  },
+
+  Kettlebell_March: {
+    name: 'Kettlebell March', scale: 470, ox: 410, floor: 548,
+    poses: [march(false), march(true)],
+    draw(pic, p, b, i) {
+      pic.shadow(-0.15, 0.3);
+      figure(pic, b, { held: () => kettlebell(pic, p.grip) });
+      if (i === 1) pic.arrow([0.4, 0.27], [0.43, 0.4], [0.4, 0.53]);
     },
   },
 
@@ -311,6 +321,15 @@ function knee(top) {
     hip, trunk, head: 2,
     legs: [{ ankle: add(kneeAt, dir(152, LEN.shank)), foot: 178 }, { ankle: add(kneeAt, [-0.015, 0.006], dir(146, LEN.shank)), foot: 172 }],
     arms: [{ wrist: hand, hand: -4, bend: -1 }, { wrist: add(hand, [0.012, 0]), hand: -4, bend: -1 }],
+  };
+}
+
+function march(up) {
+  // Tall, the bell upright against the chest with the hands on its horns; at the top one thigh is level with the hip.
+  return {
+    hip: [0, 0.528], trunk: 90, grip: [0.165, 0.8],
+    legs: up ? [{ ankle: [0.22, 0.3], foot: -12 }, { ankle: [0, 0.042] }] : [{ ankle: [0.015, 0.042] }, { ankle: [-0.01, 0.042] }],
+    arms: [{ wrist: [0.112, 0.733], hand: 84 }, { wrist: [0.124, 0.736], hand: 84 }],
   };
 }
 

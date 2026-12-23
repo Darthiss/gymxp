@@ -572,6 +572,19 @@ const CURATED = [
       'Stop while your posture is still good, then set the dumbbell down with your knees bent and back flat.',
       'In Bro, log the weight of the dumbbell and how many seconds you walked. To progress, walk longer, then pick the next dumbbell.',
     ] },
+  // Not in the dataset either, so written here with drawings. Timed like the carries, but a core exercise rather
+  // than a carry: you march in place, so there's no walk and little grip work. The standing hip keeps you level.
+  { src: null, id: 'Kettlebell_March', photos: 2, primary: ['Abdominals'], secondary: ['Abductors'], pattern: 'core', name: 'Kettlebell March', group: 'Core', equipment: 'Kettlebell', hold: true,
+    aliases: ['KB March', 'Goblet March', 'Kettlebell Marching', 'Loaded March', 'Suitcase March', 'Marching in Place', 'Marcha con kettlebell', 'Marcha con pesa rusa', 'Marcha en el lugar'],
+    look: 'You stand tall holding one kettlebell at your chest by its horns and march in place, slowly lifting one knee to hip height, then the other. It trains your core to keep you upright and level every time you stand on one leg. Log the kettlebell and the seconds you marched.',
+    instructions: [
+      'Hold one kettlebell upright against your chest by its horns (the two sides of the handle), elbows pointing down and close to your body. Stand tall with your feet under your hips.',
+      "Brace your abs, ribs down, and slowly lift one knee until your thigh is level with your hip. Keep your hips level and your chest tall: don't lean back or to the side.",
+      'Set the foot down softly and lift the other knee. Keep a slow, steady rhythm, and breathe behind the brace rather than holding your breath.',
+      'Stop while your posture is still good. If your balance wobbles, march next to a wall or a rack you can touch.',
+      "For a harder version, hold the kettlebell in one hand at your side (a suitcase march) and don't let it pull you sideways. Switch hands for the next set.",
+      'In Bro, log the weight of the kettlebell and how many seconds you marched. To progress, march longer, then pick a heavier kettlebell.',
+    ] },
   { src: 'Crunches', pattern: 'core', name: 'Crunch', group: 'Core', equipment: 'Bodyweight', bwFactor: 0.2,
     aliases: ['Crunches', 'Abdominal Crunch', 'Floor Crunch'],
     look: 'Lying on your back, knees bent and feet flat. You curl just your head and shoulders up off the floor toward your knees, then lower. Smaller than a sit-up: your lower back stays down.' },

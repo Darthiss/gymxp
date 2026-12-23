@@ -1014,6 +1014,19 @@ describe('exercise search', () => {
     expect(BUILTIN.filter((e) => !e.images.length).map((e) => e.id)).toEqual([]);
     expect(BUILTIN.filter((e) => e.images.some((src) => !/^ex\/[^/]+\/\d\.(jpg|svg)$/.test(src))).map((e) => e.id)).toEqual([]);
   });
+
+  it('has the kettlebell march: one kettlebell and seconds, as core work on the kettlebell rack', () => {
+    const exMap = exerciseMap(emptyData());
+    const m = exMap.get('Kettlebell_March')!;
+    expect(m).toMatchObject({ hold: true, pattern: 'core', group: 'Core', equipment: 'Kettlebell', primaryMuscles: ['Abdominals'], images: ['ex/Kettlebell_March/0.svg', 'ex/Kettlebell_March/1.svg'] });
+    expect(m.loadFactor).toBeUndefined(); // one kettlebell, logged as itself
+    expect(fmtSet(m, { kg: 16, reps: 40 })).toBe('16 kg · 40 s');
+    expect(stationFor(m)).toBe('kettlebells');
+    expect(volumeOf([{ exerciseId: 'Kettlebell_March', sets: 3 }], exMap).sets).toMatchObject({ Abdominals: 3, Abductors: 1.5 });
+    for (const q of ['kettlebell march', 'kb march', 'suitcase march', 'marcha con pesa rusa', 'marcha en el lugar']) {
+      expect(searchExercises(allExercises(emptyData()), q)[0].id).toBe('Kettlebell_March');
+    }
+  });
 });
 
 describe('holidays', () => {

@@ -107,7 +107,8 @@ const prText = (p: PR) =>
 function cols(ex?: Exercise) {
   if (ex?.benchmark === 'ladder') return { kg: 'Minutes', reps: 'Rungs /19', kgUnit: 'min', repsUnit: 'rungs' };
   if (ex?.benchmark === 'cindy') return { kg: 'Vest kg', reps: 'Rounds', kgUnit: 'kg', repsUnit: 'rnds' };
-  if (ex?.hold) return { kg: ex.loadFactor === 2 ? 'kg each' : '+ kg (plate)', reps: 'Seconds', kgUnit: 'kg', repsUnit: 'sec' };
+  // A plank adds a plate to your body; a carry or march logs the weight you hold.
+  if (ex?.hold) return { kg: ex.loadFactor === 2 ? 'kg each' : ex.bwFactor ? '+ kg (plate)' : 'Weight', reps: 'Seconds', kgUnit: 'kg', repsUnit: 'sec' };
   if (ex?.bwFactor) return { kg: '+ kg (vest)', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
   if (ex?.assisted) return { kg: 'Assist kg', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
   if (ex?.loadFactor === 2) return { kg: 'kg each', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
