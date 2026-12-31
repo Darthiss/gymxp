@@ -86,6 +86,7 @@ describe('the 3D models', () => {
 
   it('holds up every part of everything in the gym', async () => {
     const { buildItem } = await import('./models');
+    const { doze } = await import('./extras');
     const bad: Record<string, string[]> = {};
     for (const it of ITEMS.filter((i) => i.id !== 'bro' && !['wear', 'wallpaper', 'flooring'].includes(i.mount))) {
       // A machine is checked empty, and loaded with a light and a heavy set.
@@ -94,7 +95,23 @@ describe('the 3D models', () => {
         const list = floating(buildItem(it.id, it.colors[0] ?? '#c3f73a', ctx(l)), it.mount === 'wall', it.mount === 'paint');
         if (list.length) bad[`${it.id}${i ? ` (load ${i})` : ''}`] = list;
       });
+      if (!it.id.startsWith('pet-')) continue;
+      const asleep = buildItem(it.id, it.colors[0], ctx({}));
+      doze(asleep, true);
+      const list = floating(asleep, false);
+      if (list.length) bad[`${it.id} (asleep)`] = list;
     }
     expect(bad).toEqual({});
   }, 60_000);
+
+  it('gives Bro something to do on every machine, and handles to match his hands', async () => {
+    const { buildItem, gearFor } = await import('./models');
+    const { spotIn } = await import('./actor');
+    for (const it of ITEMS.filter((i) => i.section === 'Machines' || i.section === 'Extras')) {
+      const g = buildItem(it.id, it.colors[0], ctx({ tier: 1, side: [10], pins: 5, kg: 10 }));
+      const spot = spotIn(g);
+      expect(spot || gearFor(it.id, it.colors[0]), it.id).toBeTruthy();
+      expect(new Set(spot?.grips.map((x) => x.s)).size, it.id).toBe(spot?.grips.length ?? 0); // one to a hand
+    }
+  });
 });

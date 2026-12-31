@@ -1,26 +1,26 @@
 // Bro's gym: a little 3D room that grows with your training. The 3D code loads only here.
-import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from 'react';
 import { getStore, GYM_KEY, openStore, useStore } from '../lib/store';
 import { useExerciseMap, useGame } from '../lib/game';
 import { fmtPr } from '../lib/exercises';
 import { activeRoutines } from '../lib/routines';
 import { useEarned } from '../components/RoomCard';
-import { broSays, fmtProgress, logHref } from '../lib/today';
+import { broSays, logHref } from '../lib/today';
 import { back } from '../lib/router';
-import { FLAMES, MEDALS } from '../lib/engine';
+import { FLAMES, medalOf, MEDALS } from '../lib/engine';
 import { ACHIEVEMENTS, type Rarity } from '../lib/trophies';
 import { fmtDate, plural, today, uid as newId } from '../lib/util';
 import { Icon } from '../components/Icon';
 import { Bro } from '../components/Bro';
 import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
 import {
-  balance, closestTrophy, dayTime, def, findSpot, fits, giftFor, has, howToEarn, inSeason, ITEMS, loadLine, NEW_IN_SHOP, nextPoster, nextRoom, outNow, PET_LINES, posterOf, RARITY_COLORS, seasonOf, STATIONS, stationLook, stored, switched, SWITCHABLE, TIPS, turnStep,
+  balance, dayTime, def, findSpot, fits, giftFor, has, howToEarn, inSeason, ITEMS, MEDAL_COLORS, NEW_IN_SHOP, nextPoster, nextRoom, outNow, PET_LINES, posterOf, RARITY_COLORS, seasonOf, stationLook, stored, switched, SWITCHABLE, TIPS, turnStep,
   type DayTime, type Earned, type Gift, type ItemDef, type LightChoice, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
 } from '../room/room';
-import { boardOf, glimpse, gymNews, lastAt, latestRecord, monthOf, nextRoutine, planOf, type GymPeek, type News, type Plan } from '../room/plan';
+import { bestAt, boardOf, glimpse, gymNews, latestRecord, monthOf, nextRoutine, planOf, type GymPeek, type News, type Plan } from '../room/plan';
 import { BPM, clunk, ringBell, startMusic, stopMusic, tada } from '../room/sound';
 import { keepRoom, openGift, setRoom, useRoom } from '../room/store';
-import { GiftCard, HoopGame, LightPicker, NewsCard, PhotoSheet, WorkoutPanel } from './RoomParts';
+import { GiftCard, HoopGame, LightPicker, NewsCard, PhotoSheet, Plaque, WorkoutPanel } from './RoomParts';
 import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
@@ -34,9 +34,15 @@ const WEAR_SLOTS: Slot[] = ['head', 'face', 'hands', 'waist'];
 
 /** Short names for the chips that jump to a part of the shop. */
 const SECTION_CHIPS: Partial<Record<Section, string>> = { Walls: 'Wall decor', Room: 'Walls and floors', Zones: 'Zones', Pink: 'Pink corner', Wardrobe: 'For Bro' };
-/** Tapping these brings the camera in: there's something to read, or to watch. */
-const CLOSE_WALL = new Set(['calendar', 'pr-bell', 'trophy-shelf', 'banner']);
-const CLOSE_FLOOR = new Set(['hoop', 'vending', 'torch', 'fridge', 'treadmill', 'spin-bike', 'rower', 'stairs', 'sled', 'bag']);
+/** Tapping these on a wall fills the screen with them, to read. Posters too. */
+const CLOSE_WALL = new Set(['board', 'calendar', 'pr-bell', 'trophy-shelf', 'banner']);
+/** On the floor, tapping these brings the camera in to watch Bro use them. Machines and pets too. */
+const CLOSE_FLOOR = new Set([
+  'hoop', 'torch', 'bag', 'ropes', 'ball', 'plyo', 'speaker', 'bench', 'beanbag', 'reformer', 'yoga', 'pastel-dbs', 'selfie-mirror',
+  'treadmill', 'spin-bike', 'rower', 'stairs', 'sled', 'scale', 'mate', 'boba', 'shakes', 'cooler', 'fridge', 'vending',
+]);
+/** What has something to say when you tap it. The rest just does its thing. Machines, pets and posters talk too. */
+const TELLS = new Set(['board', 'calendar', 'pr-bell', 'trophy-shelf', 'banner', 'torch', 'window', 'hoop', 'scale', 'vending', 'speaker']);
 const LIGHT_KEY = 'gymxp:gymlight'; // this phone's choice of light at the window
 const HINT_KEY = 'gymxp:gymhint'; // set once you've tapped something in the room
 const stash = (key: string, v?: string): string | null => {
@@ -117,7 +123,7 @@ export default function Room() {
   const [tryOn, setTryOn] = useState<{ item: string; color: number } | null>(null);
   const [startSlot, setStartSlot] = useState<Slot | 'band'>('head');
   const [drag, setDrag] = useState<Placed | null>(null); // where something is being dragged, saved when it's dropped
-  const [closeup, setCloseup] = useState<Placed | null>(null); // a poster or the trophy cabinet, up close
+  const [closeup, setCloseup] = useState(false); // the trophy cabinet's shelves, one by one
   const [music, setMusic] = useState(false);
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [news, setNews] = useState<News[]>([]);
@@ -204,21 +210,23 @@ export default function Room() {
       if (!p) {
         // The floor: closes what's open, or else sends Bro there.
         if (present) setPresent(null);
-        else if (card) closeCard();
+        else if (card || lookedAt.current) closeCard();
         else if (e.floor) ctrl?.wander(...e.floor);
         return;
       }
       setPresent(null);
       seenHint();
       touched(p);
-      if (p.item === 'board' && plans.length) return openPlan();
-      // Move in on whatever has something to show you. A lamp or a plant isn't worth the trip.
-      if (def(p.item).mount === 'wall' ? CLOSE_WALL.has(p.item) || !!posterOf(p.item) : p.item.startsWith('station-') || p.item.startsWith('pet-') || CLOSE_FLOOR.has(p.item)) {
-        if (def(p.item).mount === 'wall') ctrl?.focus(p.uid);
-        else ctrl?.look(p.uid);
+      const station = p.item.startsWith('station-'), pet = p.item.startsWith('pet-'), poster = !!posterOf(p.item);
+      // A second tap on something you're reading steps back from it. The bell just rings again.
+      if (def(p.item).mount === 'wall' ? CLOSE_WALL.has(p.item) || poster : station || pet || CLOSE_FLOOR.has(p.item)) {
+        if (def(p.item).mount !== 'wall') ctrl?.look(p.uid);
+        else if (lookedAt.current && card === p.uid && p.item !== 'pr-bell') return closeCard();
+        else ctrl?.focus(p.uid);
         lookedAt.current = true;
-      }
-      setCard(p.uid);
+      } else if (CLOSE_WALL.has(out.find((x) => x.uid === card)?.item ?? '')) lookBack(); // done reading
+      const quiet = p.item === 'speaker' && music; // you've just switched it off
+      setCard((station || pet || poster || TELLS.has(p.item)) && !quiet ? p.uid : null);
     }
   };
   const closeCard = () => {
@@ -263,8 +271,8 @@ export default function Room() {
   const goSee = (item: string) => {
     const p = out.find((x) => x.item === item);
     if (!p) return setPanel('shop');
-    ctrl?.focus(p.uid);
     ctrl?.use(p.uid);
+    ctrl?.focus(p.uid);
     lookedAt.current = true;
     setCard(p.uid);
   };
@@ -365,6 +373,7 @@ export default function Room() {
     bro: shown,
     editing: editing || !!trial?.placed,
     selected: trial?.placed ? TRIAL : selected,
+    busy: !!card || !!present || !!photo || closeup || panel !== null || !!trial,
   };
   useEffect(() => {
     ctrl?.update(view);
@@ -530,20 +539,14 @@ export default function Room() {
         </div>
       )}
 
-      {card && !present && !editing && !trial && panel === null && (
-        <div className="room-card glass" key={card + line}>
-          {card === 'news'
-            ? <NewsCard news={news} onGo={goSee} onClose={closeCard} />
-            : <InfoCard uid={card} earned={earned} line={line} plan={plans[0]} ctrl={ctrl} music={music} light={light} onLook={setCloseup}
-                onMusic={play} onLight={(l) => { stash(LIGHT_KEY, l); setLight(l); }} onClose={closeCard} />}
-        </div>
-      )}
+      {card && !present && !editing && !trial && panel === null && (card === 'news'
+        ? <div className="room-card glass"><NewsCard news={news} onGo={goSee} onClose={closeCard} /></div>
+        : <InfoCard key={card + line} uid={card} earned={earned} line={line} plan={plans[0]} ctrl={ctrl} light={light} draft={draft} onCabinet={() => setCloseup(true)}
+            onPlan={openPlan} onLight={(l) => { stash(LIGHT_KEY, l); setLight(l); }} onClose={closeCard} />)}
 
       {photo && <PhotoSheet canvas={photo} caption={`${earned.rankTitle} · level ${earned.level} · ${plural(earned.stations.size, 'machine')}`} onClose={() => setPhoto(null)} />}
 
-      {closeup && ctrl && (closeup.item === 'trophy-shelf'
-        ? <CabinetCloseup ctrl={ctrl} earned={earned} onClose={() => setCloseup(null)} />
-        : <PosterCloseup ctrl={ctrl} p={closeup} onClose={() => setCloseup(null)} />)}
+      {closeup && ctrl && <CabinetCloseup ctrl={ctrl} earned={earned} onClose={() => setCloseup(false)} />}
 
       {panel === 'bro' ? (
         <Wardrobe
@@ -621,21 +624,6 @@ function BarBtn({ icon, label, onClick, on, off }: { icon: ReactNode; label: str
   );
 }
 
-/** A poster on its own, big enough to read, in the frame it hangs in. */
-function PosterCloseup({ ctrl, p, onClose }: { ctrl: RoomController; p: Placed; onClose: () => void }) {
-  const it = def(p.item);
-  const src = useMemo(() => ctrl.posterPicture(p.item), [ctrl, p.item]);
-  const poster = posterOf(p.item)!;
-  return (
-    <Sheet onClose={onClose} title={it.name}>
-      <div className="stack" style={{ gap: 12 }}>
-        <img className="poster-big" src={src} alt={`${poster.title.join(' ')}. ${poster.caption}`} draggable={false} style={{ borderColor: it.colors[p.color] ?? it.colors[0] }} />
-        {poster.visits !== undefined && <div className="small dim center">Unlocked at {plural(poster.visits, 'gym visit')}.</div>}
-      </div>
-    </Sheet>
-  );
-}
-
 /** The cabinet shelf by shelf: each trophy on it, drawn as it stands there, with its name, so you know
  *  what every figure is for. */
 function CabinetCloseup({ ctrl, earned, onClose }: { ctrl: RoomController; earned: Earned; onClose: () => void }) {
@@ -680,151 +668,74 @@ function CabinetCloseup({ ctrl, earned, onClose }: { ctrl: RoomController; earne
   );
 }
 
-function InfoCard({ uid, earned, line, plan, ctrl, music, light, onLook, onMusic, onLight, onClose }: {
-  uid: string; earned: Earned; line: string; plan?: Plan; ctrl: RoomController | null; music: boolean; light: LightChoice;
-  onLook: (p: Placed) => void; onMusic: (on: boolean) => void; onLight: (l: LightChoice) => void; onClose: () => void;
+/** What a tap on something says: a number or a line, never a page. */
+function InfoCard({ uid, earned, line, plan, ctrl, light, draft, onCabinet, onPlan, onLight, onClose }: {
+  uid: string; earned: Earned; line: string; plan?: Plan; ctrl: RoomController | null; light: LightChoice; draft: boolean;
+  onCabinet: () => void; onPlan: () => void; onLight: (l: LightChoice) => void; onClose: () => void;
 }) {
   const g = useGame();
   const exMap = useExerciseMap();
   const { data } = useStore();
   const room = useRoom(earned);
   // The Workout button opens the board's card even when the board itself is in storage.
-  const p = room.placed.find((x) => x.uid === uid) ?? (uid === 'board' ? { uid, item: 'board', color: 0, rot: 0, x: 0, z: 0 } : undefined);
-  if (!p) return null;
-  const it = def(p.item);
-  let title: ReactNode = it.name;
-  let body: ReactNode = <span className="dim">{it.blurb ? `${it.blurb}. ` : ''}Tap Decorate to move it.</span>;
-  let link: [string, string] | null = null;
-  if (p.item === 'bro') {
-    title = 'Bro';
-    body = line;
-  } else if (p.item.startsWith('station-')) {
-    const id = p.item.slice(8) as StationId;
-    const s = earned.stations.get(id);
-    if (s) {
-      const medal = MEDALS[s.best.tier];
-      const nx = MEDALS[s.best.tier + 1];
-      const last = lastAt(id, g, exMap);
-      const planned = plan?.steps.filter((x) => x.station === id) ?? [];
-      title = `${it.name} · ${medal.name} frame`;
-      body = (
-        <div className="stack" style={{ gap: 4 }}>
-          {planned.map((x) => <div key={x.exerciseId}><b>In your next workout:</b> {x.name}, {x.target}.</div>)}
-          {last && <div>On {fmtDate(last.date, { day: 'numeric', month: 'short' })} you did {last.name}, {last.text}.</div>}
-          <div className="row" style={{ gap: 14, margin: '8px 0 4px' }}>
-            <a className="btn sm primary" href={logHref(undefined, `add=${encodeURIComponent((planned[0] ?? last ?? s.best).exerciseId)}`)}><Icon name="plus" size={16} /> Log it</a>
-            <a className="small bold" href={`#/lift/${encodeURIComponent((planned[0] ?? last ?? s.best).exerciseId)}`}>See its progress →</a>
-          </div>
-          <details className="room-more">
-            <summary>About this machine</summary>
-            <div className="stack" style={{ gap: 4 }}>
-              {s.load && <div>{loadLine(s.load)}</div>}
-              <div>The frame is from your {medal.icon} {medal.name} on {s.best.name}.</div>
-              <div className="small dim">{nx ? `Earn ${nx.icon} ${nx.name} on ${STATIONS.find((x) => x.id === id)!.what} to upgrade the frame.` : 'The best frame there is.'}</div>
-              {s.medals.length > 1 && <div className="small dim">Also here: {s.medals.slice(1, 4).map((x) => `${x.name} ${MEDALS[x.tier].icon}`).join(' · ')}{s.medals.length > 4 ? ` and ${s.medals.length - 4} more` : ''}</div>}
-            </div>
-          </details>
-        </div>
-      );
-    }
-  } else if (p.item === 'trophy-shelf') {
-    const done = earned.cabinet.reduce((n, s) => n + s.done, 0);
-    const total = earned.cabinet.reduce((n, s) => n + s.total, 0);
-    const near = closestTrophy(g);
-    title = `Trophy cabinet · ${done} of ${total}`;
-    body = (
-      <div className="stack" style={{ gap: 7 }}>
-        {earned.cabinet.map((s) => (
-          <div key={s.name} className="stack" style={{ gap: 3 }}>
-            <div className="row between tiny"><span>{s.name}</span><span className="dim num">{s.done} of {s.total}</span></div>
-            <ProgressBar thin gold pct={s.total ? s.done / s.total : 0} />
-          </div>
-        ))}
-        {near && <div className="small">Closest: {near.a.icon} {near.a.title}, {fmtProgress(near.a.category, near.have)} of {fmtProgress(near.a.category, near.a.target!)}<div className="tiny dim">{near.a.desc}</div></div>}
-        <button className="btn sm tint" style={{ alignSelf: 'flex-start', marginTop: 4 }} onClick={() => onLook(p)}>
-          <Icon name="search" size={16} /> Look closer
-        </button>
-      </div>
-    );
-    link = ['#/awards', 'See them all in Career'];
-  } else if (posterOf(p.item)) {
-    const nx = nextPoster(earned.visits);
-    const at = posterOf(p.item)!.visits;
-    body = (
-      <div className="stack" style={{ gap: 4 }}>
-        {at !== undefined && <div>Unlocked at {plural(at, 'gym visit')}.</div>}
-        {at !== undefined && <div className="small dim">{nx ? `Your next poster comes at ${nx.visits} visits. You're at ${earned.visits}.` : 'That was the last one. Legendary.'}</div>}
-        <button className="btn sm tint" style={{ alignSelf: 'flex-start', marginTop: 6 }} onClick={() => onLook(p)}>
-          <Icon name="search" size={16} /> Look closer
-        </button>
-      </div>
-    );
-  } else if (SWITCHABLE.has(p.item)) {
-    title = `${it.name} · ${p.off ? 'off' : 'on'}`;
-    body = <span className="dim">Tap it again to switch it {p.off ? 'on' : 'off'}. {p.off ? '' : 'It glows brightest after dark.'}</span>;
-  } else if (p.item === 'board') {
-    title = 'No workout on the board yet';
-    body = 'Make a routine and the next one is always up here, with a tour of the machines it uses.';
-    link = ['#/routines', 'Make a routine'];
-  } else if (p.item === 'calendar') {
-    const m = monthOf(data);
-    title = m.title;
-    body = m.done.length ? `${plural(m.done.length, 'gym day')} so far this month.` : 'Every gym day this month gets a green dot.';
-    link = ['#/progress', 'See your workouts'];
-  } else if (p.item === 'pr-bell') {
-    const r = latestRecord(g, exMap);
-    title = 'Your latest record';
-    body = r ? (
-      <div className="stack" style={{ gap: 4 }}>
-        <div><b>{r.name}</b>: {fmtPr(r.pr)}</div>
-        <div className="small dim">Set on {fmtDate(r.date, { weekday: 'long', day: 'numeric', month: 'long' })}{r.others ? `, with ${r.others} more that day` : ''}. That makes {plural(earned.records, 'record')} so far.</div>
-      </div>
-    ) : 'Your next record goes here.';
-    if (r) link = [`#/lift/${encodeURIComponent(r.pr.exerciseId)}`, 'See its progress'];
-  } else if (p.item === 'speaker') {
-    title = music ? 'Now playing: Bro’s mixtape' : 'Speaker';
-    body = (
-      <div className="stack" style={{ gap: 8 }}>
-        <span className="dim">{music ? 'Everybody’s dancing. It plays along with your own music, too.' : 'It has one song. It’s a good one.'}</span>
-        <button className="btn sm tint" style={{ alignSelf: 'flex-start' }} onClick={() => onMusic(!music)}>{music ? 'Turn it off' : 'Play it'}</button>
-      </div>
-    );
-  } else if (p.item === 'window') {
-    title = 'The light outside';
-    body = <LightPicker value={light} onChange={onLight} />;
-  } else if (p.item === 'hoop' && ctrl) {
-    title = 'Shoot some hoops';
-    body = <HoopGame uid={p.uid} ctrl={ctrl} />;
-  } else if (p.item === 'scale') {
-    body = 'Weigh in here and your trend is on the Body tab, with your measurements.';
-    link = ['#/progress?tab=body', 'Weigh in'];
-  } else if (p.item === 'vending' || p.item.startsWith('pet-')) {
-    body = line;
-  } else if (p.item === 'banner') {
+  const item = room.placed.find((x) => x.uid === uid)?.item ?? (uid === 'board' ? 'board' : null);
+  if (!item) return null;
+  const plaque = (p: Omit<ComponentProps<typeof Plaque>, 'onClick'>, onClick = onClose) => <div className="room-card plaque-card glass"><Plaque {...p} onClick={onClick} /></div>;
+  const small = (body: ReactNode) => <div className="room-card small-card glass">{body}</div>;
+  const says = (text: string) => small(<span className="small">{text}</span>);
+
+  const s = item.startsWith('station-') ? earned.stations.get(item.slice(8) as StationId) : undefined;
+  if (s) {
+    const best = bestAt(s, g, exMap);
+    return plaque({ icon: MEDALS[s.best.tier].icon, color: MEDAL_COLORS[s.best.tier], pct: medalOf(s.best.points).pct, title: MEDALS[s.best.tier].name, value: best?.value ?? '', unit: best?.unit, note: `Your best ${best?.name ?? s.best.name}` });
+  }
+  if (item === 'trophy-shelf') {
+    const [done, total] = earned.cabinet.reduce(([a, b], x) => [a + x.done, b + x.total], [0, 0]);
+    return plaque({ icon: '🏆', color: 'var(--gold)', pct: total ? done / total : 0, title: 'Trophies', value: done, unit: `of ${total}`, note: 'Tap to see each one' }, onCabinet);
+  }
+  if (item === 'banner') {
     const nx = nextRoom(earned.level);
-    title = `${earned.rankTitle} · level ${earned.level}`;
-    body = nx ? `Your room grows to ${nx.size}×${nx.size} at ${nx.rank} (level ${nx.minLevel}).` : 'Your room is as big as it gets.';
-  } else if (p.item === 'torch') {
-    const f = earned.flame;
-    const nx = FLAMES[FLAMES.indexOf(f) + 1];
-    title = `Streak torch · ${f.name}`;
-    body = (
-      <div className="stack" style={{ gap: 4 }}>
-        <div>{earned.bestStreak ? `Your best streak: ${plural(earned.bestStreak, 'week')}.` : 'A little spark for now.'} It burns as big as your best streak, and never goes out.</div>
-        {nx && <div className="small dim">It grows into {/^[AEIOU]/.test(nx.name) ? 'an' : 'a'} {nx.name} at a {nx.min}-week streak.</div>}
+    return plaque({ icon: '🎽', color: earned.rankColor, pct: g.level.pct, title: earned.rankTitle, value: `Level ${earned.level}`, note: nx ? `Your gym grows at level ${nx.minLevel}` : undefined });
+  }
+  if (item === 'torch') {
+    const n = earned.bestStreak, nx = FLAMES[FLAMES.indexOf(earned.flame) + 1];
+    return plaque({ icon: '🔥', color: '#ff9f5a', pct: nx ? (n - earned.flame.min) / (nx.min - earned.flame.min) : 1, title: earned.flame.name, value: n, unit: n === 1 ? 'week' : 'weeks', note: 'Your best streak' });
+  }
+  if (item === 'calendar') {
+    const m = monthOf(data);
+    return plaque({ icon: '📅', title: m.title, value: m.done.length, unit: m.done.length === 1 ? 'gym day' : 'gym days' });
+  }
+  if (item === 'pr-bell') {
+    const r = latestRecord(g, exMap);
+    return r ? plaque({ icon: '🔔', color: 'var(--gold)', title: 'Latest record', value: fmtPr(r.pr), note: `${r.name}, ${fmtDate(r.date, { day: 'numeric', month: 'short' })}` }) : says('Your next record goes here.');
+  }
+  if (posterOf(item)) {
+    const at = posterOf(item)!.visits;
+    return says(at === undefined ? def(item).name : `Unlocked at ${plural(at, 'gym visit')}.`);
+  }
+  if (item === 'board') {
+    return plan ? (
+      <div className="room-card glass row" style={{ gap: 8, padding: 10 }}>
+        <a className="btn primary grow" href={draft ? '#/log' : logHref(undefined, `routine=${plan.routine.id}`)}><Icon name="play" size={17} fill /> {draft ? 'Resume' : 'Start'}</a>
+        <button className="btn tint grow" onClick={onPlan}>Details</button>
+      </div>
+    ) : small(<a className="btn primary" href="#/routines">Make your first routine</a>);
+  }
+  if (item === 'scale') return small(<a className="btn primary" href="#/progress?tab=body">Weigh in</a>);
+  if (item === 'speaker') return says('Bro’s mixtape is on. Tap the speaker again to stop it.');
+  const head = item === 'window' ? 'The light outside' : 'Shoot some hoops';
+  if (item === 'window' || (item === 'hoop' && ctrl)) {
+    return (
+      <div className="room-card glass">
+        <div className="row between" style={{ marginBottom: 6 }}>
+          <b>{head}</b>
+          <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
+        </div>
+        <div className="small">{item === 'window' ? <LightPicker value={light} onChange={onLight} /> : <HoopGame uid={uid} ctrl={ctrl!} />}</div>
       </div>
     );
   }
-  return (
-    <div className="row" style={{ alignItems: 'flex-start' }}>
-      <div className="grow stack" style={{ gap: 6 }}>
-        <div className="bold">{title}</div>
-        <div className="small">{body}</div>
-        {link && <a className="small bold" href={link[0]}>{link[1]} →</a>}
-      </div>
-      <button className="icon-btn" aria-label="Close" onClick={onClose} style={{ width: 30, height: 30 }}><Icon name="x" size={16} /></button>
-    </div>
-  );
+  return says(line); // Bro, a pet, or the tip that came with the snack
 }
 
 function Price({ it, left }: { it: ItemDef; left: number }) {

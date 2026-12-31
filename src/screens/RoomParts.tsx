@@ -1,14 +1,31 @@
-// Pieces of Bro's gym screen that stand on their own: the workout panel that walks you round the machines, the
+// Pieces of Bro's gym screen that stand on their own: the plaque a tap brings up, the workout panel that walks you round the machines, the
 // hoop's little game, a present to open, what's new since your last visit, the window's light and the picture to share.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../components/Icon';
-import { Segmented, Sheet, toast } from '../components/ui';
+import { Ring, Segmented, Sheet, toast } from '../components/ui';
 import { logHref } from '../lib/today';
 import { fmtDate, fmtKg } from '../lib/util';
 import type { News, Plan, PlanStep } from '../room/plan';
 import { STATIONS, type Gift, type LightChoice, type Placed } from '../room/room';
 import type { RoomController, Shot } from '../room/scene';
 import { hoopSound } from '../room/sound';
+
+/** What a tapped thing has to say, at a glance: its medal in a ring that fills toward the next, and one big number.
+ *  Tapping it puts it away, or does whatever `onClick` says. */
+export function Plaque({ icon, color = 'var(--accent)', pct, title, value, unit, note, onClick }: {
+  icon: string; color?: string; pct?: number; title: string; value: ReactNode; unit?: string; note?: string; onClick: () => void;
+}) {
+  return (
+    <button className="room-plaque" onClick={onClick}>
+      <Ring pct={pct ?? 0} size={64} stroke={5} color={color} track={pct === undefined ? 'transparent' : undefined}><span className="ico" aria-hidden>{icon}</span></Ring>
+      <span className="txt">
+        <b style={{ color }}>{title}</b>
+        <span className="big num">{value}{unit && <small> {unit}</small>}</span>
+        {note && <span className="note">{note}</span>}
+      </span>
+    </button>
+  );
+}
 
 const day = (iso: string) => fmtDate(iso, { day: 'numeric', month: 'short' });
 
@@ -101,7 +118,7 @@ function StepText({ s, where }: { s: PlanStep; where: 'here' | 'stored' | 'locke
         <span className="gold bold num" style={{ flex: 'none' }}>{s.target}</span>
       </div>
       <div className="small">{s.last ? `On ${day(s.last.date)} you did ${s.last.text}.` : 'You haven’t logged this one yet, so today sets the mark.'}</div>
-      {s.up && <div className="small accent bold">You hit every rep, so try {fmtKg(s.up.to)} kg.</div>}
+      {s.up && <div className="small accent bold">You hit every rep, so try {fmtKg(s.up.to)}.</div>}
       {s.note && <div className="small dim">{s.note}</div>}
       {machine && where === 'locked' && <div className="small dim">The {machine.name.toLowerCase()} joins your gym with your first Bronze medal on {machine.what}.</div>}
       {machine && where === 'stored' && <div className="small dim">Your {machine.name.toLowerCase()} is in storage. You can put it back out from the shop.</div>}

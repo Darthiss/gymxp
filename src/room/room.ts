@@ -14,7 +14,7 @@
 import { flameFor, medalOf, type Flame, type GameState } from '../lib/engine';
 import type { Exercise, Session } from '../lib/types';
 import { today, toISODate } from '../lib/util';
-import { ACHIEVEMENTS, TROPHY_GROUPS, type AchievementCategory, type AchievementDef, type Rarity } from '../lib/trophies';
+import { ACHIEVEMENTS, TROPHY_GROUPS, type AchievementCategory, type Rarity } from '../lib/trophies';
 
 // ---------- Machines: one per kind of station, earned with its first medal ----------
 
@@ -200,15 +200,8 @@ export const stationLook = (s: StationState): StationLook => ({
   ...(s.load?.kind === 'pair' ? { kg: s.load.kg } : {}),
 });
 
-/** One line for a machine's card about what's loaded on it. */
-export function loadLine(l: StationLoad): string {
-  const kg = (n: number) => `${+n.toFixed(2)}\u00a0kg`; // never split from its number
-  if (l.kind === 'pair') return `Your heaviest pair: ${kg(l.kg)} dumbbells, on ${l.name}.`;
-  if (l.kind === 'stack') return `Pinned at your best: ${kg(l.kg)} on ${l.name}.`;
-  const per = l.side.reduce((a, b) => a + b, 0);
-  const plates = l.side.length ? `${kg(per)} a side` : l.kind === 'bar' ? 'just the bar' : 'no plates yet';
-  return `Loaded with your best: ${kg(l.kg)} on ${l.name}, ${plates}.`;
-}
+/** Each medal's metal, bright enough to read as text: Bronze first, as in MEDALS. The frames in models.ts match. */
+export const MEDAL_COLORS = ['#e0a06c', '#d5dbe2', '#f5c451', '#8fdcd2', '#9fdcff', '#dcb0ff'];
 
 // ---------- The room grows with your rank ----------
 
@@ -669,18 +662,6 @@ export function trophyCabinet(g: GameState): CabinetShelf[] {
     const next = [...kinds.filter((s) => !onShelf.has(s)), ...kinds.filter((s) => onShelf.has(s))].slice(0, CABINET_SLOTS - shown.length);
     return { name, done: got.length, total: all.length, shown, next };
   });
-}
-
-/** The locked trophy you're closest to, for the cabinet's card. */
-export function closestTrophy(g: GameState): { a: AchievementDef; have: number; pct: number } | undefined {
-  let best: { a: AchievementDef; have: number; pct: number } | undefined;
-  for (const a of ACHIEVEMENTS) {
-    const have = g.progress[a.id] ?? 0;
-    if (!a.target || g.unlockedIds.has(a.id) || have <= 0) continue;
-    const pct = Math.min(1, have / a.target);
-    if (!best || pct > best.pct) best = { a, have, pct };
-  }
-  return best;
 }
 
 // ---------- Your room: what you bought and where everything is ----------

@@ -25,11 +25,11 @@ import { hardSets, MAJOR_MUSCLES, MINOR_MUSCLES, averageVolume, bandOf, fmtSets,
 import { MAPPED } from '../components/BodyMap';
 import { checkRotation, planVolume } from './routineCheck';
 import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg, whtrLabel, whtrOf } from './body';
-import { asLastHeld, e1rm, heldAs } from './engine';
+import { asLastHeld, e1rm, heldAs, MEDALS } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, giftFor, GIFTS, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, NEW_IN_SHOP, PET_LINES, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
-import { BOARD_LINES, boardOf, glimpse, gymNews, lastAt, latestRecord, monthOf, nextRoutine, planOf } from '../room/plan';
+import { balance, broWear, CABINET_SLOTS, def, earnedFrom, emptyRoom, findSpot, fits, footprint, giftFor, GIFTS, howToEarn, ITEMS, MEDAL_COLORS, nextPoster, nextRoom, normalizeRoom, NEW_IN_SHOP, PET_LINES, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
+import { bestAt, BOARD_LINES, boardOf, glimpse, gymNews, latestRecord, monthOf, nextRoutine, planOf } from '../room/plan';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -709,7 +709,9 @@ describe('trophies', () => {
     expect([visits.won.length, visits.next!.title]).toEqual([2, 'Double Digits']);
     const close = closestToWin(shelves);
     expect(close).toHaveLength(3);
-    expect(close[0].next!.id).toBe(closestTrophy(g)!.a.id); // the same one the cabinet in the gym names
+    const part = (a: { id: string; target?: number }) => (g.progress[a.id] ?? 0) / a.target!;
+    const nearest = ACHIEVEMENTS.filter((a) => a.target && !g.unlockedIds.has(a.id)).sort((a, b) => part(b) - part(a))[0];
+    expect(close[0].next!.id).toBe(nearest.id);
   });
 
   it('awards season trophies', () => {
@@ -2782,7 +2784,6 @@ describe("Bro's gym (prototype)", () => {
     const look = (id: Parameters<typeof e.stations.get>[0]) => stationLook(e.stations.get(id)!);
     // 45 kg on a 20 kg bar is 12.5 a side.
     expect(look('bench')).toEqual({ tier: 0, side: [10, 2.5] });
-    expect(loadLine(e.stations.get('bench')!.load!)).toMatch(/^Loaded with your best: 45\u00a0kg on .+, 12\.5\u00a0kg a side\.$/);
     // The rack shows your squat, even though the shrugs went heavier.
     expect(e.stations.get('rack')!.load).toMatchObject({ exerciseId: 'Barbell_Squat', kg: 60, side: [20] });
     // The leg press logs its plates, so half goes on each horn.
@@ -2949,8 +2950,34 @@ describe("Bro's gym (prototype)", () => {
     const g = game(d);
     expect(earnedFrom(g, exMap).owned.has('pr-bell')).toBe(true);
     expect(latestRecord(g, exMap)).toMatchObject({ date: '2026-01-04', pr: { exerciseId: 'Wide-Grip_Lat_Pulldown' }, others: 0 });
-    expect(lastAt('pulldown', g, exMap)).toMatchObject({ exerciseId: 'Wide-Grip_Lat_Pulldown', date: '2026-01-04' });
-    expect(lastAt('rack', g, exMap)).toBeUndefined();
+  });
+
+  it('puts your best on a machine’s card, in the exercise’s own terms', () => {
+    const d = emptyData();
+    for (let i = 0; i < 4; i++) {
+      add(d, `2026-02-0${i + 1}`, [
+        ex('Barbell_Squat', 45 + i * 5, 5), ex('Barbell_Shrug', 100, 10), // the rack's bar shows the squat, so its card does too
+        ex('Incline_Dumbbell_Press', 7.5 + i, 10),
+        ex('Assisted_Pull-Up_Machine', 40 - i * 5, 8),
+        ex('Plank', 0, 30 + i * 10),
+      ]);
+    }
+    const g = game(d), map = exerciseMap(d), at = earnedFrom(g, map).stations;
+    const says = (id: Parameters<typeof at.get>[0]) => { const b = bestAt(at.get(id)!, g, map)!; return `${b.value} ${b.unit}`; };
+    expect(says('rack')).toBe('60 kg');
+    expect(bestAt(at.get('rack')!, g, map)!.exerciseId).toBe('Barbell_Squat');
+    expect(says('dbbench')).toBe('10.5 kg each');
+    expect(says('pullup')).toBe('25 kg assist');
+    expect(says('mat')).toBe('60 s');
+    // Every medal has its own metal to show it in.
+    expect(MEDAL_COLORS).toHaveLength(MEDALS.length);
+    // With added weight on a bodyweight exercise it's what you added, and without any it's the reps.
+    const p = emptyData();
+    for (let i = 0; i < 4; i++) add(p, `2026-02-0${i + 1}`, [ex('Pullups', 0, 5 + i)]);
+    const card = () => { const g2 = game(p); const b = bestAt(earnedFrom(g2, map).stations.get('pullup')!, g2, map)!; return `${b.value} ${b.unit}`; };
+    expect(card()).toBe('8 reps');
+    add(p, '2026-02-10', [ex('Pullups', 10, 5)]);
+    expect(card()).toBe('+10 kg');
   });
 
   it('says what changed since your last visit, and only the good news', () => {
@@ -3091,7 +3118,6 @@ describe("Bro's gym (prototype)", () => {
     for (const sh of cab) expect(sh.shown.length + sh.next.length).toBeLessThanOrEqual(CABINET_SLOTS);
     // Every category on a shelf has its own figure.
     for (const t of TROPHY_GROUPS) expect(new Set(t.categories.map((c) => TROPHY_SHAPES[c])).size).toBe(t.categories.length);
-    expect(closestTrophy(g)!.pct).toBeLessThan(1);
   });
 
   it('unlocks a poster every so many visits, and hangs only the newest by itself', () => {

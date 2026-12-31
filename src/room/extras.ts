@@ -3,8 +3,8 @@
 // (see kit.ts), and scene.ts plays them.
 import * as THREE from 'three';
 import {
-  at, ball, box, canvasTex, CHROME, cyl, discZ, extrude, FRAME, glow, GLOW_BY_TIME, GRIP, group, IRONY, mat, moving, pill,
-  ring, rodX, running, shade, SHINY, spinning, swinging, tube, unlit, wash, WHITE,
+  at, ball, box, canvasTex, CHROME, cyl, discZ, extrude, FRAME, glow, GLOW_BY_TIME, GRIP, grip, group, IRONY, mat, moving, pill,
+  ring, rodX, running, seat, shade, SHINY, spinning, swinging, tube, unlit, wash, WHITE,
 } from './kit';
 import type { Board, Month } from './plan';
 import type { DayTime } from './room';
@@ -19,10 +19,14 @@ function fitText(x: CanvasRenderingContext2D, s: string, px: number, py: number,
   x.fillText(t, px, py);
 }
 
-/** A flat sheet with a drawing on it. */
-function sheet(w: number, h: number, W: number, draw: (x: CanvasRenderingContext2D, W: number, H: number) => void, rough = 0.6): THREE.Mesh {
+/** A flat sheet with a drawing on it, `W` units across. `dense` is how many pixels each of those gets: more for what
+ *  you can bring up close and read. */
+function sheet(w: number, h: number, W: number, draw: (x: CanvasRenderingContext2D, W: number, H: number) => void, rough = 0.6, dense = 1): THREE.Mesh {
   const H = Math.round((W * h) / w);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(W, H, (x) => draw(x, W, H)), roughness: rough }));
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: canvasTex(Math.round(W * dense), Math.round(H * dense), (x) => {
+    x.scale(dense, dense);
+    draw(x, W, H);
+  }), roughness: rough }));
   m.receiveShadow = true;
   return m;
 }
@@ -87,7 +91,7 @@ export function whiteboard(c: string, b: Board | null): THREE.Group {
       x.fillStyle = '#5b6470';
       x.fillText(`and ${b.more} more`, 36 + size, 112 + step * (rows - 0.5));
     }
-  }, 0.35);
+  }, 0.35, 1.8);
   const g = group(at(box(1.84, 1.1, 0.04, c, 0.02, { rough: 0.35, metal: 0.4 }), 0, 0, 0.02), at(face, 0, 0, 0.0415));
   // The tray, with a marker in each colour and the wiper.
   g.add(at(box(1.1, 0.03, 0.09, c, 0.01, { rough: 0.35, metal: 0.4 }), 0, -0.55, 0.075));
@@ -133,7 +137,7 @@ export function wallCalendar(c: string, m: Month): THREE.Group {
         x.stroke();
       }
     }
-  }, 0.9);
+  }, 0.9, 2.4);
   const g = group(at(box(0.76, 0.88, 0.016, '#e9e4da', 0.004), 0, 0, 0.008), at(page, 0, 0, 0.017));
   g.add(at(rodX(0.014, 0.7, CHROME, SHINY), 0, 0.445, 0.02)); // the wire along the top, and its nail
   g.add(at(discZ(0.02, 0.04, '#3a3d44'), 0, 0.47, 0.02));
@@ -156,6 +160,7 @@ export function recordBell(): THREE.Group {
     x.fillText('RECORD', W / 2, H / 2 + 2);
   }, 0.3);
   const g = group(
+    seat(-0.5, -1.55, 0.66, { free: true, out: true }), // on the floor under it, a hand on the rope
     at(box(0.62, 0.78, 0.045, '#8a5a3b', 0.04), 0, 0, 0.022),
     at(plaque, 0, -0.29, 0.0465),
     at(box(0.09, 0.09, 0.03, '#f0b93a', 0.02, brass), 0, 0.28, 0.055),
@@ -167,6 +172,7 @@ export function recordBell(): THREE.Group {
       at(ball(0.042, '#8a6a1e', brass), 0, -0.07, 0.26),
       at(cyl(0.012, 0.012, 0.18, '#e5484d', undefined, 8), 0, -0.19, 0.26), // the rope you pull
       at(ball(0.026, '#e5484d'), 0, -0.29, 0.26),
+      grip(1, 0, -0.27, 0.28),
     ),
   );
   return g;
@@ -304,6 +310,7 @@ export function stairClimber(c: string): THREE.Group {
   // Dark behind the steps, so they read as one staircase and not as shelves.
   g.add(at(box(0.66, 0.06, 1.3, '#17181b', 0.02), 0, 0.53, -0.09, -0.655));
   g.add(running([0, -0.2, -0.26], ...steps));
+  g.add(seat(0, 0.54, -0.26, { k: 0.64, act: 'run' }));
   g.add(at(box(0.74, 0.05, 0.05, FRAME, 0.015, IRONY), 0, 1.6, 0.56));
   g.add(at(box(0.56, 0.3, 0.07, '#1e2025', 0.03), 0, 1.74, 0.55, 0.45));
   g.add(at(box(0.3, 0.13, 0.01, '#7cc6ff', 0.004, { glow: '#7cc6ff', gi: 0.7 }), 0, 1.76, 0.505, 0.45));
@@ -324,6 +331,7 @@ export function pushSled(c: string): THREE.Group {
   parts.push(at(box(0.3, 0.04, 0.62, FRAME, 0.02, steel), 0, 0.1, 0.3));
   parts.push(at(cyl(0.028, 0.028, 0.5, CHROME, SHINY, 14), 0, 0.35, 0.3));
   for (const [y, r, col] of [[0.15, 0.24, c], [0.205, 0.24, c], [0.255, 0.17, shade(c, 0.12)], [0.298, 0.13, WHITE]] as const) parts.push(at(cyl(r, r, 0.048, col, { rough: 0.5 }, 32), 0, y, 0.3));
+  parts.push(grip(1, 0.3, 0.92, -0.26), grip(-1, -0.3, 0.92, -0.26), seat(0, 0, -0.76, { k: 0.85, rx: 0.16, act: 'push' }));
   return group(moving([0, 0, 0], [{ z: 0.3 }], ...parts));
 }
 
@@ -356,6 +364,7 @@ export function weighScale(c: string): THREE.Group {
     at(box(0.56, 0.07, 0.6, c, 0.03, { rough: 0.45 }), 0, 0.035, 0.02),
     at(box(0.44, 0.012, 0.42, '#2a2c31', 0.004, { rough: 0.95 }), 0, 0.074, 0.06),
     at(cyl(0.035, 0.04, 1.0, CHROME, SHINY, 16), 0, 0.55, -0.2),
+    seat(0, 0.075, 0.16, { k: 0.7, free: true, act: 'sit', leave: true }),
     at(discZ(0.21, 0.09, c, { rough: 0.45 }, 40), 0, 1.2, -0.165),
     at(ring(0.185, 0.016, CHROME, Math.PI * 2, SHINY), 0, 1.2, -0.118),
     at(dial, 0, 1.2, -0.1185),
@@ -460,7 +469,26 @@ function petHead(x: number, y: number, z: number, ...kids: THREE.Object3D[]): TH
   return g;
 }
 
-/** A cat, sitting, its tail round its side. */
+/** Closed eyes: two little curves. */
+function shutEyes(z: number, y: number, gap: number, color = '#101216'): THREE.Object3D[] {
+  return [-1, 1].map((s) => tube([[s * gap - 0.026, y, z - 0.004], [s * gap, y - 0.014, z + 0.004], [s * gap + 0.026, y, z - 0.004]], 0.0065, color));
+}
+/** A pet up and about, and the same one asleep. The scene shows one or the other (`doze()`). */
+function pet(awake: THREE.Group, asleep: THREE.Group): THREE.Group {
+  awake.userData.awake = true;
+  asleep.userData.asleep = true;
+  asleep.visible = false;
+  return group(awake, asleep);
+}
+/** Puts a pet to sleep, or wakes it. */
+export function doze(model: THREE.Object3D, asleep: boolean) {
+  model.traverse((o) => {
+    if (o.userData.asleep) o.visible = asleep;
+    if (o.userData.awake) o.visible = !asleep;
+  });
+}
+
+/** A cat, sitting, its tail round its side; asleep, it's curled up in a ring. */
 export function petCat(c: string): THREE.Group {
   const o = { rough: 0.9 }, light = c === '#f3efe8' ? '#ffffff' : shade(c, 0.18), stripe = shade(c, -0.12);
   const body = at(ball(0.17, c, o, 24), 0, 0.2, -0.04);
@@ -487,7 +515,17 @@ export function petCat(c: string): THREE.Group {
     g.add(thigh);
   }
   g.add(swinging([0.1, 0.08, -0.17], { rz: 0.35, rx: 0.25 }, tube([[0.06, 0.09, -0.16], [0.2, 0.07, -0.17], [0.27, 0.16, -0.12], [0.24, 0.3, -0.1], [0.28, 0.36, -0.1]], 0.03, c, o), at(ball(0.033, light, o, 12), 0.28, 0.365, -0.1)));
-  return g;
+
+  const curl = at(ball(0.2, c, o, 26), 0, 0.105, -0.02);
+  curl.scale.set(1.2, 0.55, 1.05);
+  const skull2 = at(ball(0.13, c, o, 24), 0, 0, 0);
+  skull2.scale.set(1.08, 0.85, 0.95);
+  const muzzle2 = at(ball(0.046, light, o, 14), 0, -0.04, 0.1);
+  muzzle2.scale.set(1.35, 0.8, 0.8);
+  const rest = at(group(skull2, muzzle2, ...shutEyes(0.112, 0.01, 0.055), at(ball(0.015, '#ff8fb1', undefined, 10), 0, -0.022, 0.138)), 0.09, 0.115, 0.17, 0.12, 0.35, 0.16);
+  for (const s of [-1, 1]) rest.add(at(cyl(0.004, 0.048, 0.1, c, o, 4), s * 0.078, 0.115, 0, 0, Math.PI / 4, -s * 0.3));
+  for (const x of [-0.04, 0, 0.04]) rest.add(at(box(0.014, 0.045, 0.018, stripe, 0.006, o), x, 0.09, 0.07, -0.75));
+  return pet(g, group(curl, rest, tube([[-0.2, 0.06, -0.08], [-0.25, 0.05, 0.08], [-0.16, 0.045, 0.22], [0.0, 0.045, 0.28]], 0.034, c, o), at(ball(0.036, light, o, 12), 0.01, 0.045, 0.28)));
 }
 
 /** A dog, standing, with a collar and a tail that wags. */
@@ -517,7 +555,25 @@ export function petDog(c: string): THREE.Group {
     g.add(at(pill(0.043, 0.17, c, o), s * 0.085, 0.15, z));
     g.add(at(ball(0.05, light, o, 14), s * 0.085, 0.04, z + 0.018));
   }
-  return g;
+
+  // Asleep: flat out on its belly, chin on its paws.
+  const skull2 = at(ball(0.14, c, o, 24), 0, 0, 0);
+  skull2.scale.set(1, 0.85, 1);
+  const snout2 = at(ball(0.072, light, o, 18), 0, -0.045, 0.125);
+  snout2.scale.set(0.95, 0.7, 1.15);
+  const rest = at(group(skull2, snout2, ...shutEyes(0.124, 0.02, 0.058), at(ball(0.027, '#101216', { rough: 0.3 }, 12), 0, -0.02, 0.2)), 0, 0.15, 0.24, 0.06, 0.18, 0.05);
+  for (const s of [-1, 1]) {
+    const ear = at(pill(0.043, 0.09, dark, o), s * 0.14, -0.02, 0, 0, 0, s * 0.55);
+    ear.scale.set(0.6, 1, 1);
+    rest.add(ear);
+  }
+  const flat = at(group(at(pill(0.16, 0.26, c, o), 0, 0, 0, Math.PI / 2)), 0, 0.15, -0.08);
+  const down = group(flat, rest, at(pill(0.028, 0.18, c, o), 0.05, 0.06, -0.42, Math.PI / 2 - 0.1, 0, 0.4), at(ball(0.034, light, o, 12), 0.1, 0.055, -0.52));
+  for (const s of [-1, 1]) {
+    down.add(at(pill(0.043, 0.16, c, o), s * 0.13, 0.045, 0.2, Math.PI / 2), at(ball(0.048, light, o, 14), s * 0.13, 0.045, 0.33));
+    down.add(at(pill(0.05, 0.12, c, o), s * 0.17, 0.05, -0.2, Math.PI / 2));
+  }
+  return pet(g, down);
 }
 
 /** A carpincho, lying down, entirely at peace, a mandarin balanced on its head. */
@@ -543,24 +599,18 @@ export function petCapybara(c: string): THREE.Group {
     const foot = at(pill(0.05, 0.12, dark, o), s * 0.17, 0.055, -0.24, Math.PI / 2);
     g.add(paw, foot);
   }
-  return g;
-}
 
-/** A heart that floats up from a pet when you say hello: a flat one that always faces you. */
-export function heartSprite(): THREE.Sprite {
-  const tex = canvasTex(64, 64, (x) => {
-    x.translate(32, 34);
-    x.scale(1.5, 1.5);
-    x.fillStyle = '#ff5f8f';
-    x.beginPath();
-    x.moveTo(0, 14);
-    x.bezierCurveTo(-26, -4, -14, -22, 0, -9);
-    x.bezierCurveTo(14, -22, 26, -4, 0, 14);
-    x.fill();
-  });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
-  s.scale.set(0.26, 0.26, 1);
-  s.renderOrder = 3;
-  s.raycast = () => {};
-  return s;
+  // Asleep: the same, with its chin on the floor. The mandarin stays where it is.
+  const skull2 = at(box(0.24, 0.21, 0.32, c, 0.09, o), 0, 0, 0.02);
+  const fruit = group(at(ball(0.062, '#ff9a2e', { rough: 0.55 }, 18), 0, 0.05, 0), at(cyl(0.006, 0.008, 0.02, '#5a7a2a', undefined, 6), 0, 0.112, 0), at(box(0.05, 0.006, 0.026, '#4f9f49', 0.002), 0.026, 0.117, 0, 0, 0.4, 0.2));
+  const rest = at(group(skull2, at(box(0.21, 0.16, 0.12, dark, 0.055, o), 0, -0.015, 0.17), at(fruit, 0, 0.098, 0)), 0, 0.125, 0.36, 0.04);
+  for (const s of [-1, 1]) {
+    rest.add(at(ball(0.036, dark, o, 12), s * 0.105, 0.105, -0.09), at(box(0.012, 0.012, 0.055, '#101216', 0.005), s * 0.121, 0.035, 0.07));
+    rest.add(at(ball(0.012, '#2b1a12', undefined, 8), s * 0.04, 0.01, 0.228));
+  }
+  const lump = at(ball(0.26, c, o, 26), 0, 0.215, -0.1);
+  lump.scale.set(1, 0.8, 1.4);
+  const down = group(lump, at(ball(0.16, c, o, 20), 0, 0.2, 0.18), rest);
+  for (const s of [-1, 1]) down.add(at(pill(0.045, 0.12, dark, o), s * 0.17, 0.05, 0.2, Math.PI / 2), at(pill(0.05, 0.12, dark, o), s * 0.2, 0.055, -0.24, Math.PI / 2));
+  return pet(g, down);
 }

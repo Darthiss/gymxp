@@ -4,11 +4,13 @@
 // everybody dances until you turn it off.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { disposeTree, solidBox, type Move } from './kit';
-import { heartSprite, HOOP_RIM } from './extras';
-import { buildBro, buildItem, buildShell, buildSwatch, posterPicture, WALL_H, type BroLook, type ItemCtx } from './models';
+import { armsDown, drive, hang, holdOn, movers, outTime, perform, seatAt, sip, SIP_SECS, spotIn, type BroParts, type Spot } from './actor';
+import { disposeTree, solidBox, type Act } from './kit';
+import { doze, HOOP_RIM } from './extras';
+import { buildBro, buildItem, buildShell, buildSwatch, gearFor, WALL_H, type BroLook, type Gear, type ItemCtx } from './models';
+import { puff, type Puff } from './props';
 import { picture, trophyPicture } from './thumbs';
-import { def, fits, footprint, SWITCHABLE, type DayTime, type Placed, type TrophyShape } from './room';
+import { def, fits, footprint, SWITCHABLE, type DayTime, type Placed, type StationId, type TrophyShape } from './room';
 import type { Rarity } from '../lib/trophies';
 
 export interface RoomView {
@@ -21,6 +23,7 @@ export interface RoomView {
   bro: BroLook;
   editing: boolean;
   selected: string | null;
+  busy: boolean; // a card or a panel is open: nobody wanders off meanwhile
 }
 
 export type RoomEvent =
@@ -32,8 +35,8 @@ export type RoomEvent =
 export interface RoomController {
   update(v: RoomView): void;
   hop(): void;
-  /** Looks at something: Bro for his wardrobe, or anything else from its front. Null looks at the whole room,
-   *  and with `raised` it sits higher on the screen, clear of a panel below. */
+  /** Looks at something: Bro for his wardrobe, something on a wall close enough to read, or anything else from its
+   *  front. Null looks at the whole room, and with `raised` it sits higher on the screen, clear of a panel below. */
   focus(uid: string | null, raised?: boolean): void;
   /** Moves in on something without turning, clear of the card below: what a tap on it does. */
   look(uid: string): void;
@@ -50,8 +53,6 @@ export interface RoomController {
   thumbnail(key: string, build: () => THREE.Object3D): string;
   itemThumb(id: string, color: string, ctx: ItemCtx): string;
   broThumb(look: BroLook): string;
-  /** A poster drawn large, as a picture to look at up close. */
-  posterPicture(id: string): string;
   /** One trophy from the cabinet, as a picture; no rarity draws the faint one still to come. */
   trophyThumb(shape: TrophyShape, rarity: Rarity | null): string;
   dispose(): void;
@@ -59,28 +60,24 @@ export interface RoomController {
 
 export type Shot = 'in' | 'short' | 'long';
 
-/** Things Bro gets on or under instead of standing beside, where, and what he does there. */
-type Act = 'squat' | 'lift' | 'run' | 'sit' | 'cheer';
-const ON: Record<string, { at: [number, number, number]; act: Act }> = {
-  'station-rack': { at: [0, 0.066, 0.3], act: 'squat' },
-  'station-platform': { at: [0, 0.062, 0], act: 'lift' },
-  'station-mat': { at: [0, 0.026, 0], act: 'squat' },
-  yoga: { at: [0, 0.012, 0], act: 'squat' },
-  treadmill: { at: [0, 0.18, -0.36], act: 'run' },
-  beanbag: { at: [0, 0.4, 0.05], act: 'sit' },
-  bench: { at: [0, 0.475, 0], act: 'sit' },
-  plyo: { at: [0, 0.8, 0], act: 'cheer' },
-};
-/** How many times a thing's moving parts go there and back; three when it isn't here. */
-const REPS: Record<string, number> = { fridge: 1, rower: 4, sled: 2 };
 const REP = 1.35; // seconds a rep takes
+/** How many times a thing's moving parts go there and back, and how long each takes; three reps when it isn't here. */
+const PACE: Record<string, [number, number]> = {
+  fridge: [1, 2.2], rower: [4, REP], sled: [2, 1.7], ropes: [8, 0.5], ball: [5, 0.7], reformer: [3, 1.8], 'station-bench': [3, 1.5], 'station-mat': [3, 1.5],
+};
+/** How long Bro keeps at the things he sets the time for. */
+const SECS: Partial<Record<Act, number>> = { sit: 2.4, nap: 5, jump: 4.6, stretch: 6.6, curl: 5.5, swing: 6, punch: 4.4, flex: 3.95, dbpress: REP * 3, cheer: REP * 3 };
 /** Swings a second, for things that hang or wag. */
-const SWINGS: Record<string, number> = { 'pet-dog': 4.2, 'pet-cat': 0.8, 'pr-bell': 1.7, bag: 0.85 };
+const SWINGS: Record<string, number> = { 'pet-dog': 4.2, 'pet-cat': 0.8, 'pr-bell': 1.7, bag: 1.35 };
+/** Where a cat gets up on things: how high, and how far forward. */
+const PERCH: Record<string, [number, number]> = {
+  fridge: [0.92, 0], lockers: [1.86, -0.12], vending: [1.8, -0.02], speaker: [0.86, 0], plyo: [0.8, 0], bench: [0.475, 0], beanbag: [0.44, 0.1],
+};
 
 // The camera's angle above the floor: high, like a cosy room game, so a phone held upright shows more floor.
 const EL0 = 0.92, ELEV_MIN = 0.42, ELEV_MAX = 1.2;
-// How far a pinch zooms in: far enough to read a poster across the biggest room.
-const ZOOM_MIN = 0.8, ZOOM_MAX = 4;
+// How far a pinch zooms in: far enough to read the smallest line on the calendar.
+const ZOOM_MIN = 0.8, ZOOM_MAX = 10;
 
 // The room's two real lights, by the time of day. The sun is low and warm at dawn and dusk, and at night it
 // stands in for moonlight, dim and blue, so lamps and signs carry the room. `pos` is per tile of room size.
@@ -225,10 +222,10 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     }
   }
 
-  /** Bro always turns to look at you, wherever you've turned the room. */
+  /** Bro turns to look at you, wherever you've turned the room, unless he's on something or facing it. */
   function faceBro() {
-    const e = items.get('bro');
-    if (e) e.obj.children[0].rotation.y = cam.az - e.obj.rotation.y;
+    const m = items.get('bro')?.obj.children[0];
+    if (m) m.rotation.y = yaw ?? cam.az;
   }
 
   // ---------- Keeping the scene in step with the room ----------
@@ -259,8 +256,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       obj.visible = wallShown[p.wall ?? 0];
     } else {
       const [w, d] = footprint(it, p.rot);
-      at(obj, p.x + w / 2 - h, 0, p.z + d / 2 - h, (p.rot * Math.PI) / 2);
-      // Bro or the dog, off somewhere: back to their own tile as soon as you decorate.
+      at(obj, p.x + w / 2 - h, 0, p.z + d / 2 - h, p.item === 'bro' ? 0 : (p.rot * Math.PI) / 2);
+      // Bro or a pet, off somewhere: back to their own tile as soon as you decorate.
       const gone = away.get(p.uid);
       if (gone) {
         obj.position.copy(gone.to);
@@ -272,7 +269,12 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   function update(v: RoomView) {
     const prev = view;
     view = v;
-    if (v.editing) away.clear();
+    if (v.editing && !prev?.editing) {
+      away.clear();
+      dismount();
+      for (const uid of [...sleeping]) sleep(uid, false);
+      clearView();
+    }
     const sk = `${v.size}|${v.wallpaper}|${v.flooring}`;
     if (sk !== shellKey) {
       if (shell) {
@@ -323,6 +325,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
         if (p.item === 'disco' && !p.off && items.has(p.uid)) setTimeout(() => play(p.uid), 0);
         items.set(p.uid, entry);
         scene.add(holder);
+        if (sleeping.has(p.uid)) doze(model, true);
+        if (sunk.has(p.uid)) holder.visible = false;
       }
       place(entry.obj, p, v.size);
       if (!(v.editing && v.selected === p.uid)) entry.obj.children[0].position.y = 0;
@@ -333,7 +337,23 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       disposeTree(e.obj);
       items.delete(uid);
       away.delete(uid);
+      sleeping.delete(uid);
     }
+    if (!prev && !v.editing) {
+      scatter();
+      for (const p of pets()) {
+        const o = items.get(p.uid)!.obj;
+        place(o, p, v.size);
+        doze(o, sleeping.has(p.uid));
+      }
+    }
+    // Whatever Bro's on may have been rebuilt, or be gone.
+    if (on && !items.has(on)) {
+      dismount();
+      away.delete('bro');
+      const p = placedOf('bro');
+      if (p) place(items.get('bro')!.obj, p, v.size);
+    } else if (on && !playing.has(on)) ride();
     updateOutline();
     updateWalls();
     faceBro();
@@ -500,6 +520,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   }
 
   function onDown(e: PointerEvent) {
+    touchedAt = performance.now();
     canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
@@ -548,6 +569,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     }
     if (Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0) > 6) gesture.moved = true;
     if (!gesture.moved) return;
+    if (sunk.size) clearView();
+    azBefore = null; // the view's yours now
     const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
     if (gesture.kind === 'drag') dragTo(e.clientX, e.clientY);
     else if (gesture.kind === 'pan') panBy(dx, dy);
@@ -582,6 +605,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       emit({ type: 'tap', uid: null, ...(inside ? { floor: [f.x, f.y] } : {}) });
       return;
     }
+    broAt = performance.now();
     if (uid !== 'bro') {
       poke(uid);
       use(uid);
@@ -622,24 +646,37 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   ro.observe(host);
 
   // ---------- Bro's little life: a blink now and then, a hop and a wave when tapped ----------
-  function broParts() {
-    const e = items.get('bro');
-    return e?.obj.children[0]?.userData.parts as { bob: THREE.Group; eyes: THREE.Group; armL: THREE.Group; armR: THREE.Group } | undefined;
-  }
+  const placedOf = (uid: string | null) => view?.placed.find((x) => x.uid === uid);
+  const broModel = () => items.get('bro')?.obj.children[0];
+  const broParts = () => broModel()?.userData.parts as BroParts | undefined;
+  const pets = () => view?.placed.filter((p) => p.item.startsWith('pet-')) ?? [];
+  const oneOf = <T>(list: T[]): T | undefined => list[Math.floor(Math.random() * list.length)];
   let blinkTimer = 0;
   const blink = () => {
     blinkTimer = window.setTimeout(() => {
       const b = broParts();
-      if (b && view?.bro.mood === 'happy') animate(160, (t) => (b.eyes.scale.y = t < 1 ? Math.max(0.08, Math.abs(1 - 2 * t)) : 1));
-      // Now and then a pet looks around too.
-      const pets = view?.placed.filter((p) => p.item.startsWith('pet-')) ?? [];
-      if (pets.length && Math.random() < 0.4 && !view?.editing && !bpm && !calm()) nod(pets[Math.floor(Math.random() * pets.length)].uid, 1100);
+      if (b && view?.bro.mood === 'happy' && !doing && !napping()) animate(160, (t) => (b.eyes.scale.y = t < 1 ? Math.max(0.08, Math.abs(1 - 2 * t)) : 1));
+      if (!view?.editing && !bpm && !calm() && !left()) {
+        // Now and then a pet looks around too, and whoever's asleep snores.
+        const p = Math.random() < 0.4 ? oneOf(pets()) : undefined;
+        if (p && !sleeping.has(p.uid)) nod(p.uid, 1100);
+        const s = oneOf([...sleeping, ...(napping() ? ['bro'] : [])]);
+        if (s) snore(s);
+      }
       blink();
     }, 2600 + Math.random() * 3200);
   };
   blink();
 
+  /** Tapped, Bro hops and waves; off whatever he was on first, if there's room beside it. */
   function hop() {
+    if (doing) return;
+    const p = on && !spotOf(on)?.opts.free ? placedOf(on) : undefined;
+    const to = p && beside(p);
+    if (to) leap('bro', to, wave);
+    else wave();
+  }
+  function wave() {
     // His parts are looked up every frame: he's rebuilt as his mood changes, and the hop goes on.
     animate(1100, (t) => {
       const b = broParts();
@@ -649,37 +686,109 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       const k = b.bob.userData.base ?? (b.bob.userData.base = b.bob.scale.x);
       b.bob.position.y = j * 0.32;
       b.bob.scale.set(k * (1 + land * 0.1), k * (1 - land * 0.14 + j * 0.05), k * (1 + land * 0.1));
-      b.armR.rotation.z = t < 1 ? 2.5 + Math.sin(t * Math.PI * 6) * 0.35 : b.armR.userData.rest ?? 0.62;
+      if (!doing && (!on || (spotOf(on)?.opts.free && !playing.has(on)))) b.armR.rotation.z = t < 1 ? 2.5 + Math.sin(t * Math.PI * 6) * 0.35 : b.armR.userData.rest ?? 0.62;
     });
   }
 
-  // ---------- Bro and the dog get around ----------
-  // Where they've wandered off to. Only on screen, never saved: decorating puts them back on their tiles.
-  const away = new Map<string, { to: THREE.Vector3; ry?: number }>();
+  // ---------- Getting around ----------
+  // Where Bro and the pets have got to. Only on screen, never saved: decorating puts them back on their tiles.
+  // `on` is what they're on, if it isn't the floor.
+  interface Trip { to: THREE.Vector3; ry?: number; on?: string }
+  const away = new Map<string, Trip>();
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** What Bro's on, once he's landed. He stays there, hands on it, until something else comes up. */
+  let on: string | null = null;
+  /** The way Bro's turned, or null to face you wherever you turn the room. */
+  let yaw: number | null = null;
+  const spots = new WeakMap<THREE.Object3D, Spot | null>();
+  function spotOf(uid: string): Spot | null {
+    const o = items.get(uid)?.obj;
+    if (!o) return null;
+    let s = spots.get(o);
+    if (s === undefined) spots.set(o, (s = spotIn(o)));
+    return s;
+  }
+  const napping = () => !!on && spotOf(on)?.opts.act === 'nap';
 
+  /** Bro on his own two... base: arms down, eyes open, nothing in his hands. */
+  function relax() {
+    const m = broModel(), b = broParts();
+    if (!m || !b) return;
+    m.position.y = 0;
+    m.rotation.x = m.rotation.z = 0;
+    m.scale.setScalar(1);
+    b.eyes.scale.y = 1;
+    armsDown(b);
+  }
+
+  /** Bro back to standing on the floor, wherever he was. */
+  function dismount() {
+    doing?.stop();
+    on = yaw = null;
+    const o = items.get('bro')?.obj;
+    o?.quaternion.identity();
+    o?.scale.setScalar(1);
+    relax();
+  }
+
+  /** Puts Bro where the thing he's on has him now, `s` seconds into a set and `k` of the way through a rep. */
+  function ride(s = 0, k = 0, ease = 0) {
+    const spot = on ? spotOf(on) : null, o = items.get('bro')?.obj, b = broParts();
+    if (!spot || !o || !b) return;
+    const { p, q } = seatAt(spot);
+    o.position.copy(p);
+    if (spot.opts.free) o.quaternion.identity();
+    else o.quaternion.copy(q);
+    o.scale.setScalar(spot.opts.k ?? 1);
+    perform(spot.opts.act, o.children[0], b, s, k, ease);
+    // Somewhere he only visits, like under the bell, he lets go once it's over.
+    if (!spot.opts.free || ease) holdOn(spot, b, spot.opts.free ? ease : 1);
+  }
+
+  interface How { q?: THREE.Quaternion; k?: number; yaw?: number | null; ry?: number; on?: string }
   /** One leap through the air, higher the further it goes, so it clears whatever's in between. */
-  function leap(uid: string, to: THREE.Vector3, then?: () => void) {
+  function leap(uid: string, to: THREE.Vector3, then?: () => void, how: How = {}) {
     const e = items.get(uid);
     if (!e || view?.editing) return;
-    const from = e.obj.position.clone();
+    const bro = uid === 'bro';
+    if (bro) near = null;
+    const from = e.obj.position.clone(), q0 = e.obj.quaternion.clone(), k0 = e.obj.scale.x;
+    const y0 = yaw ?? cam.az;
     const far = Math.hypot(to.x - from.x, to.z - from.z);
-    // The dog looks where it's going; Bro always looks at you.
-    const trip = { to, ...(uid === 'bro' ? {} : { ry: far > 0.05 ? Math.atan2(to.x - from.x, to.z - from.z) : e.obj.rotation.y }) };
+    // A pet looks where it's going; Bro looks at you.
+    const trip: Trip = { to, on: how.on, ...(bro ? {} : { ry: how.ry ?? (far > 0.05 ? Math.atan2(to.x - from.x, to.z - from.z) : e.obj.rotation.y) }) };
+    if (bro) dismount();
     away.set(uid, trip);
-    if (trip.ry !== undefined) e.obj.rotation.y = trip.ry;
+    if (!bro && far > 0.05) e.obj.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+    const q1 = how.q ?? new THREE.Quaternion(), k1 = how.k ?? 1;
     const land = () => {
-      items.get(uid)?.obj.position.copy(to);
+      const o = items.get(uid)?.obj;
+      o?.position.copy(to);
+      if (bro) {
+        yaw = how.yaw ?? null;
+        on = how.on ?? null;
+        o?.quaternion.copy(q1);
+        o?.scale.setScalar(k1);
+        faceBro();
+        ride();
+      } else if (o) o.rotation.y = trip.ry!;
       then?.();
       kick(60);
     };
     if (calm() || (far < 0.05 && Math.abs(to.y - from.y) < 0.05)) return land();
     const high = 0.35 + Math.min(1.3, far * 0.3);
+    const y1 = nearTurn(how.yaw ?? cam.az, y0);
     animate(380 + Math.min(480, far * 100), (t) => {
       const o = items.get(uid)?.obj;
       if (!o || away.get(uid) !== trip) return; // off somewhere else already
       o.position.lerpVectors(from, to, t);
       o.position.y += 4 * high * t * (1 - t);
+      if (bro) {
+        o.quaternion.slerpQuaternions(q0, q1, t);
+        o.scale.setScalar(k0 + (k1 - k0) * t);
+        yaw = y0 + (y1 - y0) * t;
+        faceBro();
+      }
       if (t < 1) return;
       land();
       squash(uid);
@@ -695,31 +804,35 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     });
   }
 
-  /** Whether somebody `r` wide can stand here: inside the room and clear of everything that stands. */
-  function clear(x: number, z: number, r: number, who: string): boolean {
+  /** Whether somebody `r` wide can stand here: inside the room and clear of everything that stands, but for `by`. */
+  function clear(x: number, z: number, r: number, who: string, by?: string): boolean {
     if (!view) return false;
     const h = view.size / 2;
     if (Math.max(Math.abs(x), Math.abs(z)) > h - r) return false;
     return view.placed.every((p) => {
       const it = def(p.item);
-      if (p.uid === who || it.mount !== 'floor') return true;
-      const gone = away.get(p.uid);
-      if (gone) return Math.hypot(gone.to.x - x, gone.to.z - z) > r + 0.25;
-      if (p.item === 'bro') return true; // he makes way
+      if (p.uid === who || p.uid === by || it.mount !== 'floor') return true;
+      const gone = away.get(p.uid)?.to ?? (p.item === 'bro' ? home('bro') : null);
+      if (gone) return gone.y > 0.3 || Math.hypot(gone.x - x, gone.z - z) > r + (p.item === 'bro' ? 0.45 : 0.25);
       const [w, d] = footprint(it, p.rot);
       return Math.abs(x - (p.x + w / 2 - h)) > w / 2 + r - 0.12 || Math.abs(z - (p.z + d / 2 - h)) > d / 2 + r - 0.12;
     });
   }
+  function pathClear(from: THREE.Vector3, to: THREE.Vector3, r: number, who: string): boolean {
+    const n = Math.ceil(from.distanceTo(to) / 0.2);
+    for (let i = 1; i <= n; i++) if (!clear(from.x + ((to.x - from.x) * i) / n, from.z + ((to.z - from.z) * i) / n, r, who)) return false;
+    return true;
+  }
 
   /** The best free spot to stand by something: to one side as you're looking at it, so he never hides it, and
-   *  nearer its front than its back. */
-  function beside(p: Placed, r = 0.46, who = 'bro'): THREE.Vector3 | null {
+   *  nearer its front than its back. To face it he stands a little beyond it, so you still see his face. */
+  function beside(p: Placed, r = 0.46, who = 'bro', facing = false): THREE.Vector3 | null {
     if (!view) return null;
     const it = def(p.item);
     const h = view.size / 2;
     const you = new THREE.Vector2(Math.sin(cam.tAz), Math.cos(cam.tAz));
-    const spots: { x: number; z: number; score: number }[] = [];
-    const add = (x: number, z: number, score: number) => clear(x, z, r, who) && spots.push({ x, z, score });
+    const found: { x: number; z: number; score: number }[] = [];
+    const add = (x: number, z: number, score: number) => clear(x, z, r, who) && found.push({ x, z, score });
     if (it.mount === 'wall') {
       const u = p.x + it.w / 2 - h;
       for (const out of [r + 0.15, r + 0.7]) for (const s of [-1, 1]) for (const along of [it.w / 2 + r, it.w / 2 + r + 0.5]) {
@@ -736,19 +849,27 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
         const a = (i / 24) * Math.PI * 2, dir = new THREE.Vector2(Math.sin(a), Math.cos(a));
         // Out from the middle until clear of its own footprint.
         const reach = Math.min((w / 2 + r) / Math.max(1e-3, Math.abs(dir.x)), (d / 2 + r) / Math.max(1e-3, Math.abs(dir.y)));
-        add(cx + dir.x * reach, cz + dir.y * reach, reach * 0.4 - front.dot(dir) * 0.6 + Math.abs(you.dot(dir)) - you.dot(dir) * 0.15);
+        add(cx + dir.x * reach, cz + dir.y * reach, reach * 0.4 + (facing ? Math.abs(you.dot(dir) + 0.45) * 2 : Math.abs(you.dot(dir)) - you.dot(dir) * 0.15 - front.dot(dir) * 0.6));
       }
     }
-    const best = spots.sort((a, b) => a.score - b.score)[0];
+    const best = found.sort((a, b) => a.score - b.score)[0];
     return best ? new THREE.Vector3(best.x, 0, best.z) : null;
   }
 
-  /** The dog trots after Bro. */
+  /** Somebody's own tile, where the saved room has them. */
+  function home(uid: string): THREE.Vector3 {
+    const p = placedOf(uid), h = (view?.size ?? 8) / 2;
+    if (!p) return new THREE.Vector3();
+    const [w, d] = footprint(def(p.item), p.rot);
+    return new THREE.Vector3(p.x + w / 2 - h, 0, p.z + d / 2 - h);
+  }
+
+  /** The dog trots after Bro, unless it's asleep. */
   function follow() {
     const bro = away.get('bro')?.to;
     if (!view || !bro) return;
     for (const p of view.placed) {
-      if (p.item !== 'pet-dog') continue;
+      if (p.item !== 'pet-dog' || sleeping.has(p.uid)) continue;
       const o = items.get(p.uid)?.obj;
       if (!o || Math.hypot(o.position.x - bro.x, o.position.z - bro.z) < 1.15) continue;
       let best: THREE.Vector3 | null = null, near = Infinity;
@@ -757,7 +878,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
         const far = Math.hypot(o.position.x - x, o.position.z - z);
         if (far < near && clear(x, z, 0.28, p.uid)) [best, near] = [new THREE.Vector3(x, 0, z), far];
       }
-      if (best) leap(p.uid, best, () => play(p.uid));
+      if (best) go(p.uid, best, () => play(p.uid));
     }
   }
 
@@ -767,122 +888,280 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     leap('bro', new THREE.Vector3(x, 0, z), follow);
   }
 
-  /** Bro goes to something and joins in, and it works for a moment. */
+  /** Bro gets off what he's on, and stands by it. */
+  function stepOff(then?: () => void) {
+    const p = placedOf(on);
+    leap('bro', (p && beside(p)) ?? home('bro'), then);
+  }
+
+  // Bits of the room Bro comes to look at with you, besides what he can use.
+  const COMES = new Set(['hoop', 'board', 'calendar', 'trophy-shelf', 'banner', 'speaker', 'torch', 'xmas-tree', 'xmas-grand']);
+
+  /** What Bro's standing at to use, so a closer look has them both in it. */
+  let near: string | null = null;
+
+  /** Bro goes to something and uses it, and it works for a moment. */
   function use(uid: string) {
-    const p = view?.placed.find((x) => x.uid === uid);
-    const o = items.get(uid)?.obj;
-    if (!p || !o || view?.editing) return;
-    const it = def(p.item);
+    const p = placedOf(uid);
+    if (!p || !items.has(uid) || view?.editing) return;
     if (p.item.startsWith('pet-')) return greet(uid);
-    const on = ON[p.item];
-    if (on) {
-      const to = new THREE.Vector3(...on.at).applyEuler(o.rotation).add(o.position);
-      leap('bro', to, () => { play(uid, on.act); follow(); });
-      return;
+    if (doing?.uid === uid) return;
+    if (on === uid) return play(uid);
+    const it = def(p.item);
+    const spot = spotOf(uid);
+    if (spot) {
+      const { p: to, q } = seatAt(spot), o = spot.opts;
+      // Some stand on the floor in front, where something else may be. In front of a wall, whatever's there makes way
+      // while you look closely (inTheWay()).
+      const inside = Math.max(Math.abs(to.x), Math.abs(to.z)) < view!.size / 2 - 0.42;
+      if (!o.out || (it.mount === 'wall' ? inside : clear(to.x, to.z, 0.42, 'bro', uid))) {
+        shoo(uid);
+        return leap('bro', to, () => { play(uid); if (it.mount !== 'wall') follow(); }, { on: uid, k: o.k, ...(o.free ? {} : { q, yaw: 0 }) });
+      }
     }
-    // He comes over for the machines and the toys. A lamp or a plant he leaves to you.
-    const joins = it.section === 'Machines' || it.section === 'Extras' || ['hoop', 'ball', 'ropes', 'vending', 'fridge', 'board', 'pr-bell', 'speaker', 'reformer'].includes(p.item);
-    const spot = joins ? beside(p) : null;
-    if (spot) leap('bro', spot, follow);
-    play(uid, spot && it.section === 'Machines' ? 'cheer' : undefined);
+    const gear = gearFor(p.item, view!.colorOf(p), view!.ctx.stations[p.item.slice(8) as StationId]);
+    const by = gear || spot || COMES.has(p.item) || it.id.startsWith('poster-') ? beside(p, undefined, undefined, gear?.face) : null;
+    if (!gear?.face) play(uid); // a bag waits for the first punch
+    if (!by && !gear) return;
+    const at = by ?? home('bro');
+    const o = items.get(uid)!.obj.position;
+    const turned = gear?.face ? { yaw: Math.atan2(o.x - at.x, o.z - at.z) } : {};
+    leap('bro', at, () => { if (it.mount !== 'wall') follow(); if (gear?.face) play(uid); if (gear || spot) start(uid, gear ?? { act: 'cheer' }); }, turned);
+    if (gear) near = uid;
   }
 
   // ---------- Things that work ----------
   const playing = new Set<string>();
 
-  /** Runs whatever moves on a thing for a few seconds: reps on a machine, a wheel, a belt, a bag swinging. With
-   *  `act`, Bro does his part in time with it. */
-  function play(uid: string, act?: Act) {
-    const e = items.get(uid);
-    const p = view?.placed.find((x) => x.uid === uid);
+  /** Runs whatever moves on a thing for a few seconds: reps on a machine, a wheel, a belt, a bag swinging. If Bro's
+   *  on it, he does his part in time with it. */
+  function play(uid: string) {
+    const e = items.get(uid), p = placedOf(uid);
     if (!e || !p || playing.has(uid) || calm()) return;
-    type Part = { o: THREE.Object3D; at: THREE.Vector3; turn: number };
-    const parts: Part[] = [];
-    let has = { move: false, spin: false, swing: false, drop: false };
-    e.obj.traverse((o) => {
-      const u = o.userData;
-      if (!u.move && !u.spin && !u.run && !u.swing && !u.drop) return;
-      parts.push({ o, at: o.position.clone(), turn: u.axis === 'y' ? o.rotation.y : o.rotation.x });
-      has = { move: has.move || !!u.move, spin: has.spin || !!(u.spin || u.run), swing: has.swing || !!u.swing, drop: has.drop || !!u.drop };
-    });
-    const bounce = p.item === 'ball';
-    if (!parts.length && !act && !bounce) return;
-    const reps = REPS[p.item] ?? 3;
-    const secs = has.move ? reps * REP + (parts.some((x) => x.o.userData.out) ? 0.8 : 0) : has.spin ? (p.item === 'disco' ? 9 : 4.5) : has.swing ? 2.8 : has.drop ? 2.4 : act === 'sit' ? 0.6 : bounce ? 1.6 : reps * REP;
+    const ms = movers(e.obj);
+    const mine = on === uid ? spotOf(uid) : null;
+    const act = mine?.opts.act;
+    if (!ms.length && !act) return;
+    const has = (k: string) => ms.some((x) => x.o.userData[k]);
+    const [reps, rep] = PACE[p.item] ?? [3, REP];
+    const secs = (act && SECS[act]) || (has('move') ? reps * rep + 2 * outTime(ms) : has('spin') || has('run') ? (p.item === 'disco' ? 9 : 4.6) : has('swing') ? (p.item === 'bag' ? 4.4 : 2.8) : has('drop') ? 2.4 : 1);
+    const trip = away.get('bro');
+    const held = mine && takes(uid, gearFor(p.item, view!.colorOf(p), view!.ctx.stations[p.item.slice(8) as StationId]));
+    let needle: THREE.Object3D | undefined;
+    if (mine) e.obj.traverse((o) => { if (o.userData.needle) needle = o; });
     playing.add(uid);
     animate(secs * 1000, (t) => {
-      const s = t * secs;
-      const ease = t >= 1 ? 0 : Math.min(1, s / 0.5, (secs - s) / 0.7);
-      // The bar rolls out to Bro and back, with the reps in between.
-      const edge = parts.some((x) => x.o.userData.out) ? 0.4 : 0;
-      const phase = Math.max(0, Math.min(1, (s - edge) / (secs - 2 * edge))) * reps * Math.PI * 2;
-      const pull = (1 - Math.cos(phase)) / 2;
-      for (const { o, at: base, turn } of parts) {
-        const u = o.userData;
-        if (u.move) {
-          const [a, b] = u.move as [Move, Move?];
-          const w = b ? Math.sin(phase) : pull;
-          const m = b && w < 0 ? b : a, k = Math.abs(w);
-          o.position.set(base.x + (m.x ?? 0) * k, base.y + (m.y ?? 0) * k, base.z + (m.z ?? 0) * k + (u.out ? u.out * Math.min(1, s / edge, Math.max(0, (secs - s) / edge)) : 0));
-          o.rotation.set((m.rx ?? 0) * k, (m.ry ?? 0) * k, (m.rz ?? 0) * k);
-          o.scale.set(1, 1 + (m.sy ?? 0) * k, 1 + (m.sz ?? 0) * k);
-        } else if (u.spin) o.rotation[(u.axis ?? 'x') as 'x' | 'y'] = turn + s * u.spin * Math.PI * 2;
-        else if (u.run) o.position.copy(base).addScaledVector(new THREE.Vector3(...(u.run as [number, number, number])), t >= 1 ? 0 : (s * 1.6) % 1);
-        else if (u.swing) {
-          const k = Math.sin(s * (SWINGS[p.item] ?? 1) * Math.PI * 2) * Math.exp(-s * 0.9) * (t >= 1 ? 0 : 1);
-          o.rotation.set((u.swing.rx ?? 0) * k, 0, (u.swing.rz ?? 0) * k);
-        } else if (u.drop) {
-          // Nudged off the shelf, down behind the glass, and a new one slides up at the end.
-          const f = Math.max(0, s - 0.35);
-          o.visible = t >= 1 || s < 0.75 || s > 2;
-          o.position.set(base.x, t >= 1 || s > 2 ? base.y : Math.max(0.2, base.y - 4.9 * f * f), base.z + (t >= 1 || s > 2 ? 0 : Math.min(1, s / 0.3) * 0.12));
-        }
-      }
-      if (bounce) e.obj.children[0].position.y = t >= 1 ? 0 : Math.abs(Math.sin(t * Math.PI * 3)) * 0.55 * (1 - t);
+      const s = t * secs, end = t >= 1;
+      const k = drive(ms, end ? secs : s, secs, reps, SWINGS[p.item]);
+      if (needle) needle.rotation.z = 2.1 - (end ? 0 : 1.7 * (1 - Math.exp(-s * 2.2) * Math.cos(s * 9)));
       if (p.item === 'disco') clipDots();
-      if (act) join(act, s, pull, ease, away.get('bro')?.to);
-      if (t >= 1) playing.delete(uid);
+      const here = !!mine && on === uid && away.get('bro') === trip;
+      if (here) {
+        held?.carry(s);
+        ride(s, k, end ? 0 : Math.min(1, s / 0.5, (secs - s) / 0.7));
+      }
+      if (end) {
+        playing.delete(uid);
+        held?.stop();
+        if (here && mine.opts.leave) stepOff(follow);
+      } else if (!here) held?.stop();
     });
   }
 
-  let spotOf: THREE.Vector3 | undefined;
-  /** Bro's part in it, `k` of the way through a rep. */
-  function join(act: Act, s: number, k: number, ease: number, here?: THREE.Vector3) {
-    const m = items.get('bro')?.obj.children[0];
-    if (!m) return;
-    if (s < 0.05) spotOf = here;
-    if (spotOf !== here) k = ease = 0; // he's left
-    if (act === 'run') {
-      m.position.y = Math.abs(Math.sin(s * 9)) * 0.1 * ease;
-      m.rotation.z = Math.sin(s * 9) * 0.07 * ease;
-      return;
-    }
-    if (act === 'cheer') {
-      m.position.y = k * 0.13;
-      return;
-    }
-    const down = act === 'squat' ? k * 0.29 : act === 'lift' ? (1 - k) * 0.08 * ease : ease * 0.12;
-    m.scale.set(1 + down * 0.35, 1 - down, 1 + down * 0.35);
+  // ---------- What Bro has in his hands ----------
+  /** Puts something in Bro's hands, in place of the one on its rack or table. */
+  function takes(uid: string, gear: Gear | null) {
+    if (!gear) return null;
+    const hand = () => at(new THREE.Group().add(gear.each!()), 0, -0.19, 0, 0);
+    const each = gear.each ? [hand(), hand()] : [];
+    const both = gear.both ? new THREE.Group().add(gear.both()) : null;
+    const drink = gear.drink ?? null;
+    const lend = (away: boolean) => items.get(uid)?.obj.traverse((o) => { if (o.userData.lent) o.visible = !away; });
+    let over = false;
+    return {
+      drink, both,
+      /** Kept in his hands: he's rebuilt whenever his mood changes. */
+      carry(s: number) {
+        const b = broParts();
+        if (!b || over) return;
+        lend(true);
+        each.forEach((o, i) => (i ? b.armR : b.armL).add(o));
+        for (const o of [both, drink?.cup, drink?.left]) if (o && o.parent !== b.bob) b.bob.add(o);
+        if (both) hang(both, s);
+      },
+      stop() {
+        if (over) return;
+        over = true;
+        lend(false);
+        for (const o of [...each, both, drink?.cup, drink?.left]) {
+          if (!o) continue;
+          o.removeFromParent();
+          disposeTree(o);
+        }
+      },
+    };
   }
 
-  /** Saying hello to a pet: it perks up, and a heart floats off. */
+  /** What he's doing on his feet, beside `uid`: a drink, some curls, a flex. */
+  let doing: { uid: string; stop: () => void } | null = null;
+  function start(uid: string, gear: Gear) {
+    doing?.stop();
+    if (calm()) return;
+    const held = takes(uid, gear)!;
+    const trip = away.get('bro');
+    const secs = gear.drink ? SIP_SECS : SECS[gear.act!] ?? 4;
+    const mine = { uid, stop() {
+      if (doing !== mine) return;
+      doing = null;
+      held.stop();
+      yaw = null;
+      relax();
+      faceBro();
+    } };
+    doing = mine;
+    let puffs = 0;
+    animate(secs * 1000, (t) => {
+      if (doing !== mine) return;
+      const m = broModel(), b = broParts(), s = t * secs;
+      if (t >= 1 || !m || !b || away.get('bro') !== trip) return mine.stop();
+      held.carry(s);
+      if (gear.drink) {
+        sip(gear.drink, m, b, s);
+        if (gear.drink.steam && s > 0.3 + puffs * 0.45) {
+          puffs++;
+          float('steam', gear.drink.cup.localToWorld(new THREE.Vector3(0, 0.26, 0.02)), 0.3);
+        }
+      } else perform(gear.act, m, b, s, (1 - Math.cos((s / REP) * Math.PI * 2)) / 2, Math.min(1, s / 0.45, (secs - s) / 0.45));
+    });
+  }
+
+  /** Something light that floats up and fades. */
+  function float(kind: Puff, from: THREE.Vector3, up: number, ms = 1500, size = 1) {
+    const o = puff(kind);
+    // A snore can be seen from across the room, so its size keeps to the screen.
+    const k = size * (kind === 'z' ? clamp((tall() / cam.zoom / (host.clientHeight || 1)) * 17, 0.17, 0.6) : o.scale.x);
+    scene.add(o);
+    animate(ms, (t) => {
+      const drift = kind === 'z' ? t * 0.16 : Math.sin(t * 5) * 0.05;
+      o.position.set(from.x + Math.cos(cam.az) * drift, from.y + t * up, from.z - Math.sin(cam.az) * drift);
+      o.scale.setScalar(k * (kind === 'heart' ? 1 : 0.7 + t * 0.6));
+      o.material.opacity = Math.min(1, t * 6, (1 - t) * 2.2);
+      if (t < 1) return;
+      scene.remove(o);
+      o.material.map?.dispose();
+      o.material.dispose();
+    });
+  }
+
+  // ---------- Pets ----------
+  const sleeping = new Set<string>();
+  function sleep(uid: string, yes: boolean) {
+    if (sleeping.has(uid) === yes) return;
+    if (yes) sleeping.add(uid);
+    else sleeping.delete(uid);
+    const m = items.get(uid)?.obj.children[0];
+    if (m) doze(m, yes);
+    if (!calm()) squash(uid);
+    kick(60);
+  }
+  /** Asleep: a long breath, and a couple of z's. */
+  function snore(uid: string) {
+    const o = items.get(uid)?.obj;
+    if (!o || !shown(o)) return;
+    const box = solidBox(o), from = new THREE.Vector3((box.min.x + box.max.x) / 2, Math.min(box.max.y, o.position.y + 1) - 0.02, (box.min.z + box.max.z) / 2);
+    float('z', from, 0.45, 1700, 0.8);
+    setTimeout(() => (uid === 'bro' ? napping() : sleeping.has(uid)) && float('z', from, 0.55, 1900), 550);
+    if (uid !== 'bro') animate(2200, (t) => o.children[0]?.scale.set(1, 1 + Math.sin(t * Math.PI) * 0.05, 1));
+  }
+
+  /** Little hops along the floor, looking where it's going. */
+  function walk(uid: string, to: THREE.Vector3, then?: () => void) {
+    const e = items.get(uid);
+    if (!e || view?.editing) return;
+    const from = e.obj.position.clone(), far = from.distanceTo(to), ry0 = e.obj.rotation.y;
+    const trip: Trip = { to, ry: nearTurn(Math.atan2(to.x - from.x, to.z - from.z), ry0) };
+    away.set(uid, trip);
+    const steps = Math.max(2, Math.round(far / 0.32)), TURN = 260, ms = TURN + steps * 230;
+    animate(ms, (t) => {
+      const o = items.get(uid)?.obj;
+      if (!o || away.get(uid) !== trip) return;
+      const k = Math.max(0, (t * ms - TURN) / (ms - TURN));
+      o.rotation.y = ry0 + (trip.ry! - ry0) * Math.min(1, (t * ms) / TURN);
+      o.position.lerpVectors(from, to, k);
+      o.position.y = Math.abs(Math.sin(k * steps * Math.PI)) * 0.07;
+      if (t < 1) return;
+      o.position.copy(to);
+      then?.();
+    });
+  }
+  /** On foot if the way's clear, or in one leap over whatever's there. */
+  const go = (uid: string, to: THREE.Vector3, then?: () => void) => {
+    const o = items.get(uid)?.obj;
+    if (o && o.position.y < 0.05 && !calm() && pathClear(o.position, to, 0.26, uid)) walk(uid, to, then);
+    else leap(uid, to, then);
+  };
+
+  /** A free tile for a pet: a short stroll away, or anywhere at all. */
+  function tileFor(uid: string, near?: THREE.Vector3): THREE.Vector3 | null {
+    const n = view?.size ?? 8;
+    const free: THREE.Vector3[] = [];
+    for (let x = 0; x < n; x++) for (let z = 0; z < n; z++) {
+      const to = new THREE.Vector3(x + 0.5 - n / 2, 0, z + 0.5 - n / 2);
+      if (near && (to.distanceTo(near) < 0.8 || to.distanceTo(near) > 3.3)) continue;
+      if (clear(to.x, to.z, 0.32, uid) && (!near || pathClear(near, to, 0.26, uid))) free.push(to);
+    }
+    return oneOf(free) ?? null;
+  }
+
+  /** The top of something a cat would sit on. Which is most things. */
+  function perchFor(uid: string): { to: THREE.Vector3; ry: number; on: string } | null {
+    const taken = new Set([...away].filter(([who]) => who !== uid).map(([, t]) => t.on));
+    const p = oneOf(view?.placed.filter((x) => PERCH[x.item] && !taken.has(x.uid) && !playing.has(x.uid) && away.get(uid)?.on !== x.uid) ?? []);
+    const o = p && items.get(p.uid)?.obj;
+    if (!o) return null;
+    const [y, z] = PERCH[p.item];
+    return { to: new THREE.Vector3(0, y, z).applyQuaternion(o.quaternion).add(o.position), ry: o.rotation.y, on: p.uid };
+  }
+
+  /** A change of scene for a pet: a few tiles over, or for a cat up on something. */
+  function stroll(uid: string) {
+    const p = placedOf(uid), o = items.get(uid)?.obj;
+    if (!p || !o) return;
+    const up = p.item === 'pet-cat' && Math.random() < 0.45 ? perchFor(uid) : null;
+    if (up) return leap(uid, up.to, undefined, { ry: up.ry, on: up.on });
+    const high = away.get(uid)?.on;
+    const to = high ? (placedOf(high) && beside(placedOf(high)!, 0.32, uid)) ?? tileFor(uid) : tileFor(uid, o.position);
+    if (to) go(uid, to, () => play(uid));
+  }
+  /** Off there, cat: Bro needs it. */
+  function shoo(uid: string) {
+    for (const [who, t] of away) {
+      if (who === 'bro' || t.on !== uid) continue;
+      sleep(who, false);
+      leap(who, (placedOf(uid) && beside(placedOf(uid)!, 0.32, who)) ?? home(who));
+    }
+  }
+  /** Coming in, you find the pets wherever they got to while you were out, some of them asleep. */
+  function scatter() {
+    for (const p of pets()) {
+      const up = p.item === 'pet-cat' && Math.random() < 0.45 ? perchFor(p.uid) : null;
+      const to = up ? null : Math.random() < 0.85 ? tileFor(p.uid) : null;
+      if (up) away.set(p.uid, up);
+      else if (to) away.set(p.uid, { to, ry: cam.az + (Math.random() - 0.5) * 2 });
+      if (Math.random() < (view?.ctx.time === 'night' ? 0.65 : 0.3)) sleeping.add(p.uid);
+    }
+  }
+
+  /** Saying hello to a pet: it wakes up or perks up, and a heart floats off. */
   function greet(uid: string) {
+    sleep(uid, false);
     play(uid);
     const e = items.get(uid);
     if (!e) return;
     if (!calm()) nod(uid, 1500);
-    const heart = heartSprite();
-    const top = solidBox(e.obj).max.y;
-    scene.add(heart);
-    animate(1500, (t) => {
-      heart.position.set(e.obj.position.x + Math.sin(t * 5) * 0.05, top + 0.12 + t * 0.55, e.obj.position.z);
-      heart.material.opacity = Math.min(1, (1 - t) * 2.2);
-      if (t >= 1) {
-        scene.remove(heart);
-        heart.material.map?.dispose();
-        heart.material.dispose();
-      }
-    });
+    const from = e.obj.position.clone();
+    from.y = solidBox(e.obj).max.y + 0.12;
+    float('heart', from, 0.55);
   }
 
   function nod(uid: string, ms: number) {
@@ -892,6 +1171,32 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
       });
     });
   }
+
+  // ---------- When nobody's touching anything ----------
+  // The gym goes on: a pet changes its mind about where to sit, and Bro does a set or puts the kettle on. After a
+  // few minutes untouched it all settles down, so a room left open costs next to nothing.
+  let lifeTimer = 0, touchedAt = performance.now(), broAt = performance.now();
+  const left = () => performance.now() - touchedAt > 4 * 60_000 || document.hidden;
+  const life = () => {
+    lifeTimer = window.setTimeout(() => {
+      const now = performance.now();
+      if (view && !view.editing && !view.busy && !bpm && !calm() && !left() && !doing && !playing.size && now - touchedAt > 7000) {
+        if (now - broAt > 24_000 && (Math.random() < 0.6 || !pets().length)) {
+          broAt = now;
+          const p = oneOf(view.placed.filter((x) => x.uid !== on && x.item !== 'pr-bell' && (spotOf(x.uid) || gearFor(x.item, '#c3f73a'))));
+          if (p) use(p.uid);
+        } else {
+          const p = oneOf(pets());
+          const dozy = view.ctx.time === 'night' ? 0.55 : 0.25;
+          if (p && sleeping.has(p.uid)) Math.random() < 0.3 && sleep(p.uid, false);
+          else if (p && Math.random() < dozy) sleep(p.uid, true);
+          else if (p) stroll(p.uid);
+        }
+      }
+      life();
+    }, 9000 + Math.random() * 7000);
+  };
+  life();
 
   // ---------- The hoop ----------
   function shoot(uid: string, how: Shot, landed: () => void) {
@@ -949,10 +1254,13 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     if (n === bpm) return;
     bpm = n;
     beat0 = last = performance.now();
-    if (!n) {
-      const m = items.get('bro')?.obj.children[0];
-      m?.position.setY(0);
-      if (m) m.rotation.z = 0;
+    if (n) {
+      // Nobody sleeps or sits through this.
+      doing?.stop();
+      if (on && !spotOf(on)?.opts.free) stepOff();
+      for (const uid of [...sleeping]) sleep(uid, false);
+    } else {
+      relax();
       each('speaker', (o) => o.traverse((x) => { if (x.userData.thump) x.scale.setScalar(1); }));
       each('pet-', (o) => o.traverse((x) => { if (x.userData.head) x.rotation.set(0, 0, 0); }));
     }
@@ -965,8 +1273,8 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     const hit = Math.max(0, 1 - (beat % 1) * 3);
     each('speaker', (o) => o.traverse((x) => { if (x.userData.thump) x.scale.set(1 + hit * 0.14, 1 + hit * 0.14, 1 + hit * 1.2); }));
     if (calm()) return;
-    if (!view?.editing && !playing.size) {
-      const m = items.get('bro')?.obj.children[0];
+    if (!view?.editing && !playing.size && !doing) {
+      const m = broModel();
       if (m) {
         m.position.y = Math.abs(Math.sin(beat * Math.PI)) * 0.11;
         m.rotation.z = Math.sin(beat * Math.PI) * 0.09;
@@ -1037,58 +1345,135 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
   /** Which way is up on the screen, from where the camera's going. */
   const screenUp = () => new THREE.Vector3(-Math.sin(cam.tEl) * Math.sin(cam.tAz), Math.cos(cam.tEl), -Math.sin(cam.tEl) * Math.cos(cam.tAz));
 
+  // ---------- Looking closely ----------
+  /** What's sunk into the floor, out of the way of something on a wall behind it. */
+  const sunk = new Set<string>();
+  /** Which way you were looking before a close-up turned you to face a wall. */
+  let azBefore: number | null = null;
+  function clearView(blocking = new Set<string>()) {
+    for (const uid of new Set([...sunk, ...blocking])) {
+      const down = blocking.has(uid);
+      if (down === sunk.has(uid)) continue;
+      if (down) sunk.add(uid);
+      else sunk.delete(uid);
+      const o = items.get(uid)?.obj;
+      if (!o) continue;
+      const k = o.scale.x;
+      o.visible = true;
+      const step = (t: number) => {
+        o.scale.y = k * (t >= 1 ? 1 : Math.max(0.001, down ? 1 - t : t));
+        if (t >= 1) o.visible = !sunk.has(uid);
+      };
+      if (calm()) step(1);
+      else animate(260, step);
+    }
+    kick(60);
+  }
+
+  /** Whatever would stand between you and `box`, seen from where the camera's going. */
+  function inTheWay(box: THREE.Box3, uid: string): Set<string> {
+    const right = new THREE.Vector3(Math.cos(cam.tAz), 0, -Math.sin(cam.tAz)), up = screenUp();
+    const seen = (b: THREE.Box3) => {
+      const r = [Infinity, -Infinity, Infinity, -Infinity], c = new THREE.Vector3();
+      for (let i = 0; i < 8; i++) {
+        c.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z);
+        const x = c.dot(right), y = c.dot(up);
+        r[0] = Math.min(r[0], x), r[1] = Math.max(r[1], x), r[2] = Math.min(r[2], y), r[3] = Math.max(r[3], y);
+      }
+      return r;
+    };
+    const want = seen(box), out = new Set<string>();
+    for (const p of view?.placed ?? []) {
+      const o = items.get(p.uid)?.obj;
+      if (!o || p.uid === uid || def(p.item).mount !== 'floor') continue;
+      // Bro and the pets are wherever they're off to.
+      const to = away.get(p.uid)?.to;
+      if (p.item === 'bro' && away.get('bro')?.on === uid) continue; // he's the one ringing it
+      const b = to ? new THREE.Box3(to.clone().add(new THREE.Vector3(-0.45, 0, -0.45)), to.clone().add(new THREE.Vector3(0.45, p.item === 'bro' ? 1.2 : 0.65, 0.45))) : solidBox(o);
+      const got = seen(b);
+      if (got[0] < want[1] && got[1] > want[0] && got[2] < want[3] && got[3] > want[2]) out.add(p.uid);
+    }
+    // Whoever's on it goes with it.
+    for (const [who, t] of away) if (t.on && out.has(t.on)) out.add(who);
+    return out;
+  }
+
+  /** Back from a close-up: everything's where it was, and so are you. */
+  function stepBack() {
+    clearView();
+    const bro = away.get('bro')?.to;
+    if (bro && on && spotOf(on)?.opts.out && !clear(bro.x, bro.z, 0.4, 'bro', on)) stepOff();
+    if (azBefore === null) return;
+    cam.tAz = azBefore;
+    cam.tEl = EL0;
+    cam.tZoom = 1;
+    azBefore = null;
+  }
+
+  const wide = () => camera.right - camera.left, tall = () => camera.top - camera.bottom;
+
   function focus(uid: string | null, raised = false) {
-    const p = uid ? view?.placed.find((x) => x.uid === uid) : null;
-    if (!p || !view) {
+    const p = placedOf(uid);
+    const o = p && items.get(p.uid)?.obj;
+    if (!p || !o || !view) {
+      stepBack();
       cam.tZoom = 1;
       cam.tEl = EL0;
-      cam.tTarget.set(0, 0.7, 0).addScaledVector(screenUp(), raised ? -(camera.top - camera.bottom) * 0.17 : 0);
+      cam.tTarget.set(0, 0.7, 0).addScaledVector(screenUp(), raised ? -tall() * 0.17 : 0);
       return kick();
     }
     const it = def(p.item);
-    const h = view.size / 2;
-    const mid = new THREE.Vector3();
+    const turned = (a: number) => nearTurn(a, cam.tAz);
+    if (it.mount === 'wall') {
+      // Square on and close enough to fill the screen, with whatever's in the way out of it. A hair to one side, so it
+      // still looks like a thing on a wall.
+      const front = [0, -Math.PI / 2, Math.PI, Math.PI / 2][p.wall ?? 0];
+      azBefore ??= cam.tAz;
+      cam.tAz = turned(front) + (cam.tAz < turned(front) ? -0.06 : 0.06);
+      cam.tEl = 0.14;
+      const box = solidBox(o), his = away.get('bro');
+      // On the bell's rope, Bro's in the picture too, from his chin up.
+      const ringing = his?.on === uid;
+      if (ringing) for (const s of [-0.42, 0.42]) box.expandByPoint(new THREE.Vector3(his.to.x + s, 0.3, his.to.z + s));
+      const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+      const w = (p.wall ?? 0) % 2 ? size.z : size.x;
+      cam.tZoom = clamp(Math.min(wide() / (w * (w < 1 && !ringing ? 1.35 : 1.14)), (tall() * (ringing ? 0.66 : 0.56)) / (size.y * 1.1)), 1.7, 14);
+      cam.tTarget.copy(mid).addScaledVector(screenUp(), -(tall() / cam.tZoom) * 0.08);
+      clearView(inTheWay(box, p.uid));
+      return kick();
+    }
+    stepBack();
+    const mid = home(p.uid);
     if (uid === 'bro') {
       // For his wardrobe he goes back to his own tile, where nothing's in the way.
       away.delete('bro');
-      const o = items.get('bro')?.obj;
-      if (o) place(o, p, view.size);
-      const [w, d] = footprint(it, p.rot);
-      mid.set(p.x + w / 2 - h, 0.6, p.z + d / 2 - h);
+      dismount();
+      place(o, p, view.size);
+      mid.y = 0.6;
       cam.tZoom = 2.3;
       cam.tEl = 0.5;
     } else {
       // From its front, a little to one side: whichever side is nearer to where you're looking from.
-      let front: number;
-      if (it.mount === 'wall') {
-        const u = p.x + it.w / 2 - h, y = it.y ?? 1.4;
-        front = [0, -Math.PI / 2, Math.PI, Math.PI / 2][p.wall ?? 0];
-        mid.set(p.wall === 1 ? h : p.wall === 3 ? -h : u, y, p.wall === 0 ? -h : p.wall === 2 ? h : u);
-      } else {
-        const [w, d] = footprint(it, p.rot);
-        front = (p.rot * Math.PI) / 2;
-        mid.set(p.x + w / 2 - h, 0.7, p.z + d / 2 - h);
-      }
-      const side = it.mount === 'wall' ? 0.2 : 0.62;
-      const turns = (a: number) => a + Math.round((cam.tAz - a) / (Math.PI * 2)) * Math.PI * 2;
-      const [a, b] = [turns(front - side), turns(front + side)];
+      const front = (p.rot * Math.PI) / 2;
+      const [a, b] = [turned(front - 0.62), turned(front + 0.62)];
       cam.tAz = Math.abs(a - cam.tAz) < Math.abs(b - cam.tAz) ? a : b;
-      // Close enough to fill the width with it, whatever the shape of the screen.
-      const wide = (camera.right - camera.left) / (it.mount === 'wall' ? Math.max(1.9, it.w * 1.25) : 3.6);
-      cam.tZoom = clamp(wide, 1.7, it.mount === 'wall' ? ZOOM_MAX : 3);
-      cam.tEl = it.mount === 'wall' ? 0.45 : 0.62;
+      mid.y = 0.7;
+      cam.tZoom = clamp(wide() / 3.6, 1.7, 3);
+      cam.tEl = 0.62;
     }
     // Aim below it, so it sits in the top half of the screen, clear of the card or the wardrobe.
-    cam.tTarget.copy(mid).addScaledVector(screenUp(), -((camera.top - camera.bottom) / cam.tZoom) * 0.2);
+    cam.tTarget.copy(mid).addScaledVector(screenUp(), -(tall() / cam.tZoom) * 0.2);
     kick();
   }
 
   function look(uid: string) {
     const o = items.get(uid)?.obj;
     if (!o || !view) return;
-    const h = camera.top - camera.bottom;
-    cam.tZoom = Math.max(cam.tZoom, clamp(Math.min((camera.right - camera.left) / 6, h / 9), 1.4, 2.4));
-    cam.tTarget.set(o.position.x, 0.8, o.position.z).addScaledVector(screenUp(), -(h / cam.tZoom) * 0.17);
+    stepBack();
+    const his = near === uid && away.get('bro')?.to;
+    const to = his ? o.position.clone().lerp(his, 0.6) : away.get(uid)?.to ?? o.position;
+    cam.tZoom = Math.max(cam.tZoom, clamp(Math.min(wide() / 3.9, tall() / 6), 1.5, 4.2));
+    cam.tTarget.set(to.x, 0.8 + to.y, to.z).addScaledVector(screenUp(), -(tall() / cam.tZoom) * 0.1);
     kick();
   }
 
@@ -1101,7 +1486,10 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     // As seen: what's on the screen, trimmed to the picture's shape. Otherwise close on the back of the room,
     // where everything stands, with the empty front corner out of the frame.
     const half = asSeen ? Math.min(camera.top, (camera.right * h) / w) : size * 0.55;
+    const hidden = asSeen ? [] : [...sunk].flatMap((uid) => items.get(uid)?.obj ?? []);
+    for (const o of hidden) o.visible = true;
     if (!asSeen) {
+      cam.az = azBefore ?? cam.az;
       cam.el = EL0;
       cam.zoom = 1;
       cam.target.set(-Math.sin(cam.az) * size * 0.07, 0.8, -Math.cos(cam.az) * size * 0.07);
@@ -1124,6 +1512,7 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     x.fillRect(0, 0, w, h);
     x.drawImage(renderer.domElement, 0, 0, w, h);
     // Put everything back, and draw it before the browser shows anything else.
+    for (const o of hidden) o.visible = false;
     Object.assign(cam, was);
     [camera.left, camera.right, camera.top, camera.bottom] = lens;
     renderer.setPixelRatio(ratio);
@@ -1164,11 +1553,20 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
 
   return {
     update,
-    hop,
+    hop() {
+      touchedAt = broAt = performance.now();
+      hop();
+    },
     focus,
     look,
-    wander,
-    use,
+    wander(x, z) {
+      broAt = performance.now();
+      wander(x, z);
+    },
+    use(uid) {
+      touchedAt = broAt = performance.now();
+      use(uid);
+    },
     shoot,
     dance,
     snapshot,
@@ -1176,11 +1574,11 @@ export function createRoom(host: HTMLElement, emit: (e: RoomEvent) => void): Roo
     itemThumb,
     broThumb,
     trophyThumb,
-    posterPicture: (id) => posterPicture(id),
     dispose() {
       cancelAnimationFrame(raf);
       clearTimeout(blinkTimer);
       clearTimeout(clockTimer);
+      clearTimeout(lifeTimer);
       ro.disconnect();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
@@ -1221,3 +1619,5 @@ function roundRect(p: THREE.Shape | THREE.Path, x: number, y: number, w: number,
 }
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+/** The same angle as `a`, by whole turns, but nearest to `from`. */
+const nearTurn = (a: number, from: number) => a + Math.round((from - a) / (Math.PI * 2)) * Math.PI * 2;

@@ -76,8 +76,42 @@ export function moving(pivot: [number, number, number], moves: [Move] | [Move, M
   return g;
 }
 
+/** What Bro does with something. Most follow the reps; the rest are his own (actor.ts). */
+export type Act =
+  | 'squat' | 'lift' | 'push' | 'run' | 'pedal' | 'sit' | 'nap' | 'jump' | 'bounce' | 'crunch' | 'stretch' | 'dbpress' | 'cheer'
+  | 'curl' | 'swing' | 'punch' | 'flex';
+
+export interface SeatOpts {
+  k?: number; // his size here: machines are built for people, and he's wide
+  act?: Act;
+  free?: boolean; // he turns to look at you, as he does on the floor
+  out?: boolean; // it's on the floor in front, so something else may be standing there
+  leave?: boolean; // he gets off when the set's done
+}
+
+/** Where Bro goes on something: the middle of his base, leaning back (`rx` below 0) or face down, and turned by
+ *  `ry`. Inside a `moving()` part he goes along with it. */
+export function seat(x: number, y: number, z: number, o: SeatOpts & { rx?: number; ry?: number } = {}): THREE.Group {
+  const mark = at(new THREE.Group(), 0, 0, 0, o.rx ?? 0);
+  mark.userData.seat = o;
+  return at(group(mark), x, y, z, 0, o.ry ?? 0);
+}
+
+/** Where a hand goes: 1 is his right, which is on +x when he faces you, and -1 his left. */
+export function grip(s: 1 | -1, x: number, y: number, z: number): THREE.Group {
+  const mark = at(new THREE.Group(), x, y, z);
+  mark.userData.grip = s;
+  return mark;
+}
+
+/** Something Bro borrows: hidden here while he's holding it. */
+export function lent<T extends THREE.Object3D>(o: T): T {
+  o.userData.lent = true;
+  return o;
+}
+
 /** Something hung from `pivot`: a push sets it swinging this far (radians), and it settles by itself. */
-export function swinging(pivot: [number, number, number], far: { rx?: number; rz?: number }, ...kids: THREE.Object3D[]): THREE.Group {
+export function swinging(pivot: [number, number, number], far: { rx?: number; rz?: number; fade?: number }, ...kids: THREE.Object3D[]): THREE.Group {
   const g = at(group(at(group(...kids), -pivot[0], -pivot[1], -pivot[2])), ...pivot);
   g.userData.swing = far;
   return g;

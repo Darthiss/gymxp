@@ -1,12 +1,12 @@
 // What makes Bro's gym useful between sets: the workout on its whiteboard, the month on its calendar, the
-// latest record on its bell, what you last did at each machine, and what's new since you last looked in.
+// latest record on its bell, your best at each machine, and what's new since you last looked in.
 // Pure and tested, like room.ts: it reads your data and the game, and saves nothing.
-import { FLAMES, MEDALS, type GameState, type PR } from '../lib/engine';
+import { asLastHeld, FLAMES, MEDALS, type GameState, type PR } from '../lib/engine';
 import { fmtSetList } from '../lib/exercises';
 import { activeRoutines, dayNumber, fmtTarget, goUp, lastDone, routineItems, upNextRoutine, type GoUp } from '../lib/routines';
 import type { AppData, Exercise, Routine } from '../lib/types';
 import { fmtDate, parseDate, plural, today, toISODate } from '../lib/util';
-import { posterOf, stationFor, STATIONS, VISIT_POSTERS, type Earned, type StationId } from './room';
+import { posterOf, stationFor, STATIONS, VISIT_POSTERS, type Earned, type StationId, type StationState } from './room';
 
 // ---------- The next workout, on the whiteboard ----------
 
@@ -101,16 +101,19 @@ export function latestRecord(g: GameState, exMap: Map<string, Exercise>): Latest
 
 // ---------- At each machine ----------
 
-/** The last exercise you did at a machine, for its card. */
-export function lastAt(id: StationId, g: GameState, exMap: Map<string, Exercise>): Last | undefined {
-  let best: { id: string; date: string } | undefined;
-  for (const [exerciseId, h] of g.history) {
-    const date = h.at(-1)?.date;
-    const ex = exMap.get(exerciseId);
-    if (!date || !ex || (best && date <= best.date) || stationFor(ex) !== id) continue;
-    best = { id: exerciseId, date };
-  }
-  return best && lastTime(g, exMap, best.id);
+/** Your best at a machine, as its card says it: "45", "kg", on which exercise. It's the weight you see loaded on it,
+ *  or without one, the best on whatever earned its medal. */
+export interface Best { exerciseId: string; name: string; value: string; unit: string }
+export function bestAt(s: StationState, g: GameState, exMap: Map<string, Exercise>): Best | undefined {
+  const exerciseId = s.load?.exerciseId ?? s.best.exerciseId;
+  const ex = exMap.get(exerciseId), b = g.bests.get(exerciseId);
+  if (!b) return undefined;
+  const kg = asLastHeld(b, b.maxKg);
+  const [n, unit] = ex?.benchmark ? [b.maxReps, ex.benchmark === 'ladder' ? 'rungs' : 'rounds']
+    : ex?.assisted && kg > 0 ? [kg, 'kg assist']
+    : kg > 0 ? [kg, ex?.loadFactor === 2 && !b.one ? 'kg each' : 'kg']
+    : [b.maxReps, ex?.hold ? 's' : b.maxReps === 1 ? 'rep' : 'reps'];
+  return { exerciseId, name: ex?.name ?? 'Exercise', value: `${ex?.bwFactor && kg > 0 ? '+' : ''}${+n.toFixed(2)}`, unit };
 }
 
 // ---------- What's new since your last visit ----------
