@@ -1,17 +1,17 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useGame } from '../lib/game';
 import { FLAMES, MEDALS, RANKS, RULES, SEASON_TIERS, starsForLevel } from '../lib/engine';
-import { ACHIEVEMENTS, RARITY_STARS, rarityOf, TROPHY_GROUPS, type AchievementDef, type Rarity, type UnlockedAchievement } from '../lib/trophies';
+import { ACHIEVEMENTS, RARITY_STARS, rarityOf, type AchievementDef, type Rarity } from '../lib/trophies';
 import { FEATURES } from '../lib/features';
-import { LevelCard, SeasonCard } from '../components/Progression';
+import { LevelCard, SeasonCard, SeasonMedal } from '../components/Progression';
 import { careerClock, LEGENDS, timesMoved, type Legend } from '../lib/legends';
-import { careerStory } from '../lib/career';
+import { careerStory, closestToWin, trophyShelves, type TrophyItem } from '../lib/career';
 import { fmtProgress } from '../lib/today';
 import { fmtDate, fmtKg, fmtNum, plural } from '../lib/util';
 import { navigate, type Route } from '../lib/router';
 import { Icon } from '../components/Icon';
 import { TrophyFigure } from '../components/TrophyFigure';
-import { Cell, LargeTitle, Ring, Segmented, SectionHead, Sheet, ProgressBar } from '../components/ui';
+import { Cell, Empty, InfoLine, LargeTitle, Ring, Segmented, SectionHead, Sheet, ProgressBar } from '../components/ui';
 
 type Tab = 'overview' | 'achievements' | 'legends';
 
@@ -56,12 +56,12 @@ function Overview() {
     <div className="stack-lg">
       <div className="stack">
         <SectionHead title="Season" />
-        <div className="card"><SeasonCard s={g.season} /></div>
+        <div className="card"><SeasonCard g={g} /></div>
         {past.length > 0 && (
           <div className="chips">
             {past.map((x) => {
               const t = x.tier >= 0 ? SEASON_TIERS[x.tier] : null;
-              return <span key={x.key} className="chip" style={{ cursor: 'default' }}>{t?.icon ?? '🌱'} {x.label} · <span style={{ color: t?.color ?? 'var(--text-2)' }}>{t?.name ?? 'Unranked'}</span></span>;
+              return <span key={x.key} className="chip" style={{ cursor: 'default' }}>{t && <SeasonMedal tier={x.tier} won size={20} />} {x.label} · <span style={{ color: t?.color ?? 'var(--text-2)' }}>{t?.name ?? 'No medal'}</span></span>;
             })}
           </div>
         )}
@@ -90,10 +90,11 @@ function Overview() {
             const current = r === L.rank;
             const reached = i <= idx;
             return (
-              <div key={r.title} className={`rung${current ? ' current' : ''}`} style={{ opacity: reached ? 1 : 0.5 }}>
+              <div key={r.title} className={`rung${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined} style={{ opacity: reached ? 1 : 0.5 }}>
                 <span className="dot" style={{ background: r.color }}>{reached && !current && <Icon name="check" size={11} stroke={3.5} />}</span>
                 <span className="grow">
                   <span className="bold" style={{ color: current ? r.color : undefined }}>{r.title}</span>
+                  {current && <span className="you-tag">You</span>}
                 </span>
                 <span className="tiny dim num" style={{ textAlign: 'right' }}>
                   Level {r.minLevel}
@@ -161,141 +162,166 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const RARITIES: Rarity[] = ['common', 'rare', 'epic', 'legendary', 'mythic'];
+const RARITIES: [Rarity, string][] = [
+  ['common', 'Under 3 months'], ['rare', 'Up to 1½ years'], ['epic', 'Up to 5 years'], ['legendary', 'Up to 10 years'], ['mythic', 'Longer than that'],
+];
 const cap = (x: string) => x[0].toUpperCase() + x.slice(1);
+const longDate = (d: string) => fmtDate(d, { day: 'numeric', month: 'short', year: 'numeric' });
 
-function TrophyCard({ a, u, prog }: { a: AchievementDef; u?: UnlockedAchievement; prog?: number }) {
+/** Progress toward a trophy, as a bar that fills to exactly what the numbers under it say. */
+function TrophyProgress({ a, have }: { a: AchievementDef; have: number }) {
+  if (!a.target || have <= 0) return null;
   return (
-    <div className={`ach rar-${a.rarity} ${u ? 'unlocked' : 'locked'}`}>
-      <span className="star-chip chip-corner gold">+{a.stars}★</span>
-      <div className="medal fig"><TrophyFigure a={a} won={!!u} /></div>
-      <div className="title">{a.title}</div>
-      <div className="tiny dim" style={{ lineHeight: 1.35 }}>{a.desc}</div>
-      {a.rarity !== 'common' && <div className="rarity">{cap(a.rarity)}</div>}
-      {u ? (
-        <div className="tiny gold bold" style={{ marginTop: 4 }}>✓ {fmtDate(u.date, { day: 'numeric', month: 'short', year: 'numeric' })}</div>
-      ) : a.target && prog !== undefined ? (
-        <div className="stack" style={{ gap: 4, marginTop: 6 }}>
-          <ProgressBar thin gold pct={prog / a.target} />
-          <div className="tiny muted num">{fmtProgress(a.category, prog)} / {fmtProgress(a.category, a.target)}</div>
-        </div>
-      ) : null}
+    <div className="stack" style={{ gap: 5, marginTop: 7 }}>
+      <ProgressBar thin gold pct={have / a.target} />
+      <div className="tiny dim num">{fmtProgress(a.category, have)} of {fmtProgress(a.category, a.target)}</div>
     </div>
   );
 }
 
-/** One card for a whole ladder of tiers: where you are, and what's next. */
-function FamilyCard({ name, tiers, onOpen }: { name: string; tiers: AchievementDef[]; onOpen: () => void }) {
-  const g = useGame();
-  const done = tiers.filter((t) => g.unlockedIds.has(t.id));
-  const current = done[done.length - 1];
-  const next = tiers.find((t) => !g.unlockedIds.has(t.id));
-  const prog = next ? g.progress[next.id] ?? 0 : 0;
-  const from = current?.target ?? 0;
+const Rarities = ({ a }: { a: AchievementDef }) => (a.rarity === 'common' ? null : <span className={`rarity rar-${a.rarity}`}>{cap(a.rarity)}</span>);
+
+/** Something to win: the next trophy's name, how to get it, and how far along you are. */
+function ToWinRow({ item, onOpen }: { item: TrophyItem; onOpen: () => void }) {
+  const a = item.next!;
   return (
-    <button className={`family${current ? '' : ' none'}`} onClick={onOpen} aria-label={`${name}: ${done.length} of ${tiers.length}. See all`}>
-      <div className={`medal fig rar-${(current ?? tiers[0]).rarity}`}><TrophyFigure a={current ?? tiers[0]} won={!!current} /></div>
-      <div className="grow stack" style={{ gap: 5, minWidth: 0 }}>
-        <div className="row between" style={{ gap: 8 }}>
-          <span className="bold ellipsis">{name}</span>
-          <span className="tiny dim num" style={{ flex: 'none' }}>{done.length} of {tiers.length}</span>
-        </div>
-        {next ? (
-          <>
-            <ProgressBar thin gold pct={next.target ? (prog - from) / (next.target - from) : 0} />
-            <div className="row between tiny dim num" style={{ gap: 8 }}>
-              <span className="ellipsis">{current ? `${current.title} · ` : ''}{fmtProgress(next.category, prog)} of {fmtProgress(next.category, next.target ?? 0)}</span>
-              <span className="gold" style={{ flex: 'none' }}>+{next.stars}★</span>
-            </div>
-          </>
-        ) : <div className="tiny gold bold">Complete: {current?.title}</div>}
-      </div>
+    <button className="cell to-win" onClick={onOpen}>
+      <span className="medal"><TrophyFigure a={a} won={false} /></span>
+      <span className="grow">
+        <span className="row between" style={{ gap: 8 }}>
+          <span className="cell-title">{a.title}</span>
+          <span className="star-chip gold">+{a.stars}★</span>
+        </span>
+        <span className="cell-sub" style={{ display: 'block' }}>{a.desc}</span>
+        <TrophyProgress a={a} have={item.have} />
+      </span>
     </button>
   );
 }
 
-const SINGLES_PREVIEW = 4;
+/** Something won: a ladder stands once, as its best tier, like in the cabinet in Bro's gym. */
+function WonTile({ item, onOpen }: { item: TrophyItem; onOpen: () => void }) {
+  const best = item.won[item.won.length - 1];
+  return (
+    <button className={`won-tile rar-${best.rarity}`} onClick={onOpen}>
+      <span className="medal"><TrophyFigure a={best} won /></span>
+      <b>{best.title}</b>
+      {item.tiers.length > 1
+        ? <small className="num">{item.name}<br />{item.won.length} of {item.tiers.length}</small>
+        : <small className="num">{fmtDate(best.date, { day: 'numeric', month: 'short' })}</small>}
+    </button>
+  );
+}
+
+/** Everything about one trophy, or the whole ladder with where you are on it. */
+function TrophySheet({ item, onClose }: { item: TrophyItem; onClose: () => void }) {
+  const won = new Map(item.won.map((u) => [u.id, u]));
+  if (item.tiers.length === 1) {
+    const a = item.tiers[0], u = won.get(a.id);
+    return (
+      <Sheet title={a.title} onClose={onClose}>
+        <div className={`trophy-detail rar-${a.rarity}`}>
+          <span className={`medal${u ? ' won' : ''}`}><TrophyFigure a={a} won={!!u} /></span>
+          <p>{a.desc}</p>
+          <div className="row" style={{ gap: 8 }}><Rarities a={a} /><span className="star-chip gold">+{a.stars}★</span></div>
+          {u ? <div className="small gold bold">Won on {longDate(u.date)}</div> : <div style={{ width: '100%' }}><TrophyProgress a={a} have={item.have} /></div>}
+          {u?.sessionId && <a className="btn block" href={`#/session/${u.sessionId}`}>See the workout</a>}
+        </div>
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet title={item.name} onClose={onClose}>
+      <div className="stack">
+        <p className="small dim">{item.next ? `You've won ${item.won.length} of ${item.tiers.length}. ${item.next.title} is next.` : `You've won all ${item.tiers.length}.`}</p>
+        <div className="group ladder">
+          {item.tiers.map((a) => {
+            const u = won.get(a.id), next = a === item.next;
+            return (
+              <div key={a.id} className={`rung rar-${a.rarity}${next ? ' current' : ''}${u ? '' : ' locked'}`} aria-current={next ? 'step' : undefined}>
+                <span className="dot">{u && <Icon name="check" size={11} stroke={3.5} />}</span>
+                <span className="grow">
+                  <span className="bold">{a.title}</span> <Rarities a={a} />
+                  <span className="tiny dim" style={{ display: 'block', marginTop: 1 }}>{a.desc}</span>
+                  {next && <TrophyProgress a={a} have={item.have} />}
+                </span>
+                {u ? <span className="tiny dim num">{longDate(u.date)}</span> : <span className="star-chip gold">+{a.stars}★</span>}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+const PREVIEW = 3;
 
 function Achievements() {
   const g = useGame();
-  const [group, setGroup] = useState('All');
-  const [open, setOpen] = useState<string | null>(null);
+  const [view, setView] = useState<'next' | 'won'>('next');
+  const [open, setOpen] = useState<TrophyItem | null>(null);
   const [expanded, setExpanded] = useState<string[]>([]);
-  const unlockedById = new Map(g.unlocked.map((a) => [a.id, a]));
-  const latest = g.unlocked.slice(-8).reverse();
-  const groups = group === 'All' ? TROPHY_GROUPS : TROPHY_GROUPS.filter((x) => x.name === group);
-  const openTiers = open ? ACHIEVEMENTS.filter((a) => a.family === open) : [];
+  const shelves = useMemo(() => trophyShelves(g), [g]);
+  const closest = closestToWin(shelves);
+  const total = ACHIEVEMENTS.length;
+
   return (
     <div className="stack-lg">
-      <div className="card stack" style={{ gap: 14 }}>
-        <div className="row" style={{ gap: 16 }}>
-          <Ring pct={g.unlocked.length / ACHIEVEMENTS.length} size={64} stroke={6} color="var(--gold)">
-            <Icon name="trophy" size={24} style={{ color: 'var(--gold)' }} />
-          </Ring>
-          <div className="grow">
-            <div className="display" style={{ fontSize: '1.7rem' }}>{g.unlocked.length}<span className="dim" style={{ fontSize: '1rem' }}> / {ACHIEVEMENTS.length}</span></div>
-            <div className="tiny dim" style={{ marginTop: 4 }}>Trophies unlocked · each one pays bonus stars once</div>
-          </div>
-        </div>
-        <div className="rarity-row">
-          {RARITIES.map((r) => (
-            <div key={r} className={`rar-${r}`}>
-              <b className="num">{g.unlocked.filter((a) => a.rarity === r).length}<small> / {ACHIEVEMENTS.filter((a) => a.rarity === r).length}</small></b>
-              <span>{cap(r)}</span>
-              <span>+{RARITY_STARS[r]}★</span>
+      <div className="row trophy-sum">
+        <Ring pct={g.unlocked.length / total} size={60} stroke={6} color="var(--gold)">
+          <Icon name="trophy" size={23} style={{ color: 'var(--gold)' }} />
+        </Ring>
+        <div className="grow">
+          <div className="display" style={{ fontSize: '1.4rem' }}>{g.unlocked.length} of {total} won</div>
+          <InfoLine className="small dim" style={{ marginTop: 3 }} title="Stars and rarity" more={<>
+            <p>Every trophy pays its stars once. The rarer it is, the more it pays. The times are rough, for someone training 3 times a week.</p>
+            <div className="group">
+              {RARITIES.map(([r, time]) => (
+                <Cell key={r} title={<span className={`rar-${r}`} style={{ color: 'var(--rar)' }}>{cap(r)}</span>}
+                  sub={`${time} · ${g.unlocked.filter((a) => a.rarity === r).length} of ${ACHIEVEMENTS.filter((a) => a.rarity === r).length} won`}
+                  value={<span className="star-chip gold">+{RARITY_STARS[r]}★</span>} />
+              ))}
             </div>
-          ))}
+          </>}>Rarer trophies pay more stars.</InfoLine>
         </div>
       </div>
 
-      {latest.length > 0 && (
-        <div className="stack">
-          <div className="section-title">Recently unlocked</div>
-          <div className="chips">
-            {latest.map((a) => (
-              <span key={a.id} className={`chip rchip rar-${a.rarity}`} style={{ cursor: 'default' }}>
-                {a.icon} {a.title} <span className="tiny" style={{ opacity: 0.7 }}>{fmtDate(a.date, { day: 'numeric', month: 'short' })}</span>
-              </span>
-            ))}
-          </div>
-        </div>
-      )}
-
       <div className="chips">
-        {['All', ...TROPHY_GROUPS.map((x) => x.name)].map((c) => (
-          <button key={c} className={`chip${group === c ? ' on' : ''}`} onClick={() => setGroup(c)}>{c}</button>
+        {([['next', 'Next up'], ['won', 'Won']] as const).map(([v, label]) => (
+          <button key={v} className={`chip${view === v ? ' on' : ''}`} aria-pressed={view === v} onClick={() => setView(v)}>{label}</button>
         ))}
       </div>
 
-      {groups.map((grp) => {
-        const defs = ACHIEVEMENTS.filter((a) => grp.categories.includes(a.category));
-        const families = [...new Set(defs.flatMap((a) => (a.family ? [a.family] : [])))];
-        const singles = defs.filter((a) => !a.family);
-        // A long list only when asked for: otherwise what's closest to unlocking, then what you've won.
-        const showAll = group !== 'All' || expanded.includes(grp.name) || singles.length <= SINGLES_PREVIEW;
-        const rank = (a: AchievementDef) => (unlockedById.has(a.id) ? 2 : (g.progress[a.id] ?? 0) > 0 ? 0 : 1);
-        const shown = showAll ? singles : [...singles].sort((a, b) => rank(a) - rank(b)).slice(0, SINGLES_PREVIEW);
+      {view === 'next' && closest.length > 0 && (
+        <div className="stack">
+          <SectionHead title="Closest to you" />
+          <div className="group">{closest.map((i) => <ToWinRow key={i.key} item={i} onOpen={() => setOpen(i)} />)}</div>
+        </div>
+      )}
+
+      {view === 'won' && !g.unlocked.length && <Empty title="Your first trophy is one workout away">Everything you win lands here.</Empty>}
+
+      {shelves.map((s) => {
+        const items = view === 'won' ? s.won : s.toWin.filter((i) => !closest.includes(i));
+        if (!items.length) return null;
+        const all = view === 'won' || expanded.includes(s.name) || items.length <= PREVIEW + 1;
         return (
-          <div key={grp.name} className="stack">
-            <div className="section-title">{grp.name} · {defs.filter((a) => unlockedById.has(a.id)).length}/{defs.length}</div>
-            {families.map((f) => <FamilyCard key={f} name={f} tiers={defs.filter((a) => a.family === f)} onOpen={() => setOpen(f)} />)}
-            {singles.length > 0 && (
-              <div className="ach-grid">
-                {shown.map((a) => <TrophyCard key={a.id} a={a} u={unlockedById.get(a.id)} prog={g.progress[a.id]} />)}
-              </div>
-            )}
-            {!showAll && <button className="btn sm" onClick={() => setExpanded((l) => [...l, grp.name])}>See all {singles.length}</button>}
+          <div key={s.name} className="stack">
+            <div className="section-head"><h2>{s.name}</h2><span className="small dim num">{s.done} of {s.total} won</span></div>
+            {view === 'won'
+              ? <div className="won-grid">{items.map((i) => <WonTile key={i.key} item={i} onOpen={() => setOpen(i)} />)}</div>
+              : (
+                <div className="group">
+                  {(all ? items : items.slice(0, PREVIEW)).map((i) => <ToWinRow key={i.key} item={i} onOpen={() => setOpen(i)} />)}
+                  {!all && <button className="cell more" onClick={() => setExpanded((l) => [...l, s.name])}>Show {items.length - PREVIEW} more</button>}
+                </div>
+              )}
           </div>
         );
       })}
 
-      {open && (
-        <Sheet onClose={() => setOpen(null)} title={open}>
-          <div className="ach-grid">
-            {openTiers.map((a) => <TrophyCard key={a.id} a={a} u={unlockedById.get(a.id)} prog={g.progress[a.id]} />)}
-          </div>
-        </Sheet>
-      )}
+      {open && <TrophySheet item={open} onClose={() => setOpen(null)} />}
     </div>
   );
 }

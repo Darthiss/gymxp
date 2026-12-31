@@ -1,8 +1,8 @@
 // Level card, streak card, season track, weekly challenge and goal rows.
 import type { CSSProperties, ReactNode } from 'react';
-import { RULES, SEASON_TIERS, type GameState, type QuestStatus, type SeasonState } from '../lib/engine';
-import { seasonProgress, streakNote, weekDays, weekMessage, type Goal } from '../lib/today';
-import { fmtDate, fmtNum } from '../lib/util';
+import { RULES, SEASON_TIERS, type GameState, type QuestStatus } from '../lib/engine';
+import { seasonTrack, streakNote, weekDays, weekMessage, type Goal } from '../lib/today';
+import { addDays, fmtDate, fmtNum, plural, weekKey } from '../lib/util';
 import type { Session } from '../lib/types';
 import { Icon } from './Icon';
 import { ProgressBar, Ring } from './ui';
@@ -61,32 +61,64 @@ export function StreakCard({ g, sessions }: { g: GameState; sessions: Session[] 
   );
 }
 
-/** Season card with the five medals as a track. */
-export function SeasonCard({ s }: { s: SeasonState }) {
-  const sp = seasonProgress(s);
-  const tier = s.tier >= 0 ? SEASON_TIERS[s.tier] : null;
+// What's stamped on each season medal: one, two, three stripes, then a diamond and a crown, so the order
+// reads without knowing the metals. In the order of SEASON_TIERS.
+const MEDAL_MARKS = [
+  <path d="M13 17l7 6 7-6" />,
+  <path d="M13 13.5l7 6 7-6M13 20.5l7 6 7-6" />,
+  <path d="M13 10.5l7 6 7-6M13 17l7 6 7-6M13 23.5l7 6 7-6" />,
+  <path d="M20 10.5l8 9.5-8 9.5-8-9.5z" fill="currentColor" />,
+  <path d="M11.5 26.5v-11l5 4.5 3.5-7.5 3.5 7.5 5-4.5v11z" fill="currentColor" />,
+];
+
+/** A season medal: solid in its own colour once won, a faint outline before. */
+export function SeasonMedal({ tier, won, size = 36 }: { tier: number; won: boolean; size?: number }) {
   return (
-    <div className="stack" style={{ gap: 14 }}>
-      <div className="row between">
-        <div>
-          <div className="kicker">Season · ends {fmtDate(s.end, { day: 'numeric', month: 'short' })}</div>
-          <div className="bold" style={{ fontSize: '1.1rem', marginTop: 2 }}>{s.label}</div>
+    <svg className={`season-medal${won ? ' won' : ''}`} width={size} height={size} viewBox="0 0 40 40" aria-hidden="true" style={{ '--medal': SEASON_TIERS[tier].color } as CSSProperties}>
+      <path className="disc" d="M20 2.5l15.2 8.75v17.5L20 37.5 4.8 28.75v-17.5z" />
+      <g className="mark">{MEDAL_MARKS[tier]}</g>
+    </svg>
+  );
+}
+
+/** The season: the medal you hold, where it sits among the five, and what the next one takes. */
+export function SeasonCard({ g }: { g: GameState }) {
+  const s = g.season;
+  const { medals, current, next, left, inReach } = seasonTrack(g);
+  return (
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="row" style={{ gap: 14 }}>
+        <SeasonMedal tier={Math.max(0, s.tier)} won={!!current} size={56} />
+        <div className="grow">
+          <div className="kicker">{s.label} · ends {fmtDate(s.end, { day: 'numeric', month: 'short' })}</div>
+          <div className="season-name" style={current ? { color: current.tier.color } : undefined}>{current ? `${current.tier.name} medal` : 'No medal yet'}</div>
+          <div className="tiny dim num">{plural(s.perfect, 'Perfect Week')} so far</div>
         </div>
-        <span className="tag" style={{ background: tier ? `${tier.color}22` : undefined, color: tier?.color }}>{tier ? `${tier.icon} ${tier.name}` : 'No medal yet'}</span>
       </div>
-      <div className="tiers">
-        {SEASON_TIERS.map((t, i) => (
-          <div key={t.name} className={`t${i <= s.tier ? ' got' : ''}${i === s.tier + 1 ? ' next' : ''}`}>
-            <span>{t.icon}</span>
-            {t.name}
+      <ol className={`season-track${current ? '' : ' none'}`} aria-label="Season medals">
+        {medals.map(({ tier, need, state }, i) => {
+          const won = state === 'won' || state === 'current';
+          return (
+            <li key={tier.name} className={state} aria-current={state === 'current' ? 'step' : undefined}
+              aria-label={`${tier.name}, ${plural(need, 'Perfect Week')}: ${state === 'current' ? 'you are here' : won ? 'won' : 'not won yet'}`}>
+              {current && <span className="you">{state === 'current' ? 'You' : ''}</span>}
+              <span className="spot"><SeasonMedal tier={i} won={won} size={state === 'current' ? 44 : 32} /></span>
+              <b>{tier.name}</b>
+              <small className="num">{need} weeks</small>
+            </li>
+          );
+        })}
+      </ol>
+      {next && inReach ? (
+        <div>
+          <ProgressBar gold pct={s.perfect / next.need} />
+          <div className="row between small" style={{ marginTop: 8, gap: 8 }}>
+            <span className="dim"><b className="season-left">{plural(left, 'more Perfect Week')}</b> for {next.tier.name}</span>
+            <span className="star-chip gold">+{RULES.seasonMedalStars}★</span>
           </div>
-        ))}
-      </div>
-      {sp.next ? (
-        <div>
-          <ProgressBar gold pct={sp.pct} />
-          <div className="tiny dim num" style={{ marginTop: 6 }}>{s.perfect} of {sp.target} Perfect Weeks → {sp.next.name} · +{RULES.seasonMedalStars}★</div>
         </div>
+      ) : next ? (
+        <div className="small dim">{current ? `${current.tier.name} is your medal for this season.` : 'This season is nearly over.'} A new one starts on {fmtDate(weekKey(addDays(s.end, 7)), { weekday: 'long', day: 'numeric', month: 'long' })}.</div>
       ) : <div className="small gold">Champion! A Perfect Week every week this season 👑</div>}
     </div>
   );

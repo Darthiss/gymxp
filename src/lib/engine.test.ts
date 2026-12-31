@@ -6,7 +6,7 @@ import { ACHIEVEMENTS, RARITY_STARS, rarityOf, TROPHY_GROUPS } from './trophies'
 import { allExercises, BUILTIN, exerciseMap, fmtBeat, fmtPr, fmtSet, fmtSetList, searchExercises, toBeatText } from './exercises';
 import { careerClock, LEGENDS, timesMoved } from './legends';
 import { FEATURES } from './features';
-import { bigMoments, careerStory } from './career';
+import { bigMoments, careerStory, closestToWin, trophyShelves } from './career';
 import { gameFor } from './game';
 import { emptyData, type AppData, type Exercise, type Routine, type Session } from './types';
 import { withExercise, withDays, dayNumber, activeRoutines, firstReps, fmtRest, fmtTarget, goUp, hitTarget, inOrder, lastDone, moveTo, nextPosition, planFor, repsForSet, routineItems, upNextRoutine, weightStep } from './routines';
@@ -19,7 +19,7 @@ import type { WeightEntry } from './types';
 import { mergeData, normalizeData } from './merge';
 import { addDays, parseDuration, parseWatchText, parseWorkoutLine, weekKey } from './util';
 import { deriveKey, seal, unseal } from './crypto';
-import { broSays, sessionTitle, upNext, weekMessage } from './today';
+import { broSays, seasonTrack, sessionTitle, upNext, weekMessage } from './today';
 import { hardSets, MAJOR_MUSCLES, MINOR_MUSCLES, averageVolume, bandOf, fmtSets, MUSCLES, muscleShares, ranked, relativeBands, routineEntries, sessionEntries, volumeOf, weeklyBands, weekVolume } from './muscles';
 import { MAPPED } from '../components/BodyMap';
 import { checkRotation, planVolume } from './routineCheck';
@@ -492,6 +492,29 @@ describe('seasons', () => {
     expect(result(g, ss[3]).items.find((i) => i.kind === 'season')).toMatchObject({ stars: RULES.seasonMedalStars });
     expect(g.season.key).toBe('2026-Q4');
   });
+
+  const track = (perfect: number, tier: number, date: string, perfectThisWeek = false) =>
+    seasonTrack({ season: { ...seasonOf('2026-10-12'), perfect, tier }, perfectThisWeek }, date);
+
+  it('say where you are: one current medal, one next, and what it takes', () => {
+    const none = track(1, -1, '2026-10-20');
+    expect(none.current).toBeUndefined();
+    expect(none.medals.map((m) => m.state)).toEqual(['next', 'later', 'later', 'later', 'later']);
+    const gold = track(10, 2, '2026-12-14');
+    expect(gold.medals.map((m) => [m.tier.name, m.need, m.state])).toEqual([
+      ['Bronze', 4, 'won'], ['Silver', 7, 'won'], ['Gold', 10, 'current'], ['Platinum', 12, 'next'], ['Champion', 13, 'later'],
+    ]);
+    expect(gold).toMatchObject({ left: 2, weeksLeft: 3, inReach: true });
+    const champion = track(13, 4, '2026-12-31', true);
+    expect(champion.next).toBeUndefined();
+    expect(champion.inReach).toBe(false);
+  });
+
+  it("don't dangle a medal there's no time left for", () => {
+    expect(track(10, 2, '2026-12-22')).toMatchObject({ weeksLeft: 2, inReach: true }); // this week and the last one
+    expect(track(10, 2, '2026-12-22', true)).toMatchObject({ weeksLeft: 1, inReach: false }); // this week is already counted
+    expect(track(10, 2, '2026-12-31')).toMatchObject({ weeksLeft: 1, inReach: false });
+  });
 });
 
 describe('weekly challenge', () => {
@@ -619,6 +642,31 @@ describe('trophies', () => {
     add(d, '2026-01-05', [ex('Leg_Press', 50, 10)]);
     add(d, '2026-01-07', [ex('Leg_Press', 150, 10)]);
     expect(game(d).unlockedIds.has('gain-100')).toBe(false);
+  });
+
+  it('sorts the Trophies tab into what to win next and what is won', () => {
+    const d = emptyData();
+    d.profile.weeklyGoal = 1;
+    for (let i = 0; i < 6; i++) add(d, addDays('2026-01-05', i * 7), [ex('Leg_Press', 50 + i * 5, 10, 10)]);
+    const g = game(d);
+    const shelves = trophyShelves(g);
+    expect(shelves.map((s) => s.name)).toEqual(TROPHY_GROUPS.map((t) => t.name));
+    // Nothing is lost or counted twice.
+    expect(shelves.reduce((n, s) => n + s.done, 0)).toBe(g.unlocked.length);
+    expect(shelves.reduce((n, s) => n + s.total, 0)).toBe(ACHIEVEMENTS.length);
+    for (const s of shelves) {
+      expect(s.won.reduce((n, i) => n + i.won.length, 0)).toBe(s.done);
+      expect(new Set([...s.toWin, ...s.won].flatMap((i) => i.tiers)).size).toBe(s.total);
+      expect(s.toWin.every((i) => i.next && !g.unlockedIds.has(i.next.id))).toBe(true);
+      for (let i = 1; i < s.toWin.length; i++) expect(s.toWin[i - 1].pct).toBeGreaterThanOrEqual(s.toWin[i].pct);
+    }
+    // A ladder names the tier to win next, and its bar matches its numbers.
+    const visits = shelves[0].toWin.find((i) => i.name === 'Gym visits')!;
+    expect(visits).toMatchObject({ have: 6, pct: 6 / 10 });
+    expect([visits.won.length, visits.next!.title]).toEqual([2, 'Double Digits']);
+    const close = closestToWin(shelves);
+    expect(close).toHaveLength(3);
+    expect(close[0].next!.id).toBe(closestTrophy(g)!.a.id); // the same one the cabinet in the gym names
   });
 
   it('awards season trophies', () => {

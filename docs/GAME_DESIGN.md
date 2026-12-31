@@ -350,8 +350,8 @@ The first thing it shows is what you did and how you got stronger, not a list of
 
 ### Career
 
-- **Overview:** your season medals, the rank ladder, your story, and lifetime stats.
-- **Trophies:** a rarity summary and 4 groups (showing up, getting stronger, the work, just for fun). Each trophy shows its figure from the cabinet in Bro's gym, cast in its rarity's colour once won and a faint ghost before, so the two places look alike. Each ladder is one card that opens to show all its tiers, and each group shows its 4 closest single trophies with "See all".
+- **Overview:** your season medal, the rank ladder, your story, and lifetime stats. The season card names the medal you hold, marks it "You" on a track of all five, and says how many more Perfect Weeks the next one takes. Once too few weeks are left for the next medal, it says when the new season starts instead. The rank ladder marks your rank with the same "You".
+- **Trophies:** how many you've won, then two views. **Next up** starts with the 3 you're closest to, then 4 groups (showing up, getting stronger, the work, just for fun), each with its closest first. A row names the trophy you'd win next, how to get it, and a bar that fills to exactly what its numbers say. **Won** is your collection, newest first, with a ladder shown once as its best tier. Tapping one opens its details, or its whole ladder with the next tier marked. Each trophy shows its figure from the cabinet in Bro's gym, cast in its rarity's colour once won and a faint ghost before, so the two places look alike. What each rarity pays is behind the ⓘ.
 - **Legends:** four cards with the clock, the running total and the challenges.
 
 ### "How does this work?"

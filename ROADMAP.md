@@ -45,6 +45,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **U.3** Less text on screen: an ⓘ for the details · M
 - [x] **U.4** Bro's gym in the tab bar · S
 - [x] **U.5** Pictures for the five exercises without one · S
+- [x] **U.6** Career says where you are: the season's medals and the Trophies tab · M
 
 **Phase 1: Fix daily friction**
 - [ ] **1.1** Start time always visible on iOS · S · *live, needs an iPhone check*
@@ -114,6 +115,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 **Backlog** (wanted eventually, not scheduled)
 - [ ] **B.1** Leaderboards with friends, opt-in: absolute, and fair across sex and bodyweight · L · *once friends are on the app*
 - [ ] **B.2** A name for the app, with Bro staying the mascot · S · *before Phase 6*
+- [ ] **B.3** What the December design review found: easier to read and tap, one obvious Start, a rest timer · M · *the owner picks which*
 
 ## Decisions made
 
@@ -305,6 +307,17 @@ The owner picks from screenshots. If six don't fit, the owner's choice is a menu
 **Shipped, December 2026.** All five are drawings, the machines too, so they look alike and nothing waits on a photo. `scripts/make-drawings.mjs` draws them as SVG from code, with no dependencies, the way the app icon is drawn: one faceless figure, side on, at the start and the end of the movement, in the app's dark greys and Bro's cast iron, with a lime arrow for the way it moves. The machines are generic, with no brand. The importer now takes a `.svg` as well as a `.jpg`, and a test checks that every exercise in the catalog has a picture. If the owner takes photos of the two machines, they can replace the drawings: same ids, `.jpg` in place of `.svg`.
 
 ---
+
+### U.6 Career says where you are · M
+
+**The problem,** in the owner's words: the season's medals don't say where you are, and the trophies section is confusing.
+
+**Why it happened:**
+- The season's gold ring marked the *next* medal, not yours, and the bar started again from zero after each medal, so it was empty at 10 of 12.
+- A trophy ladder's card named the tier you'd won beside the numbers for the next one ("Quarter Century · 37 of 50"), and its bar had the same fault.
+- Won and locked trophies shared one long page, in two layouts, with the locked ones first.
+
+**Shipped, 31 December 2026.** The season card names your medal, marks it "You" on a track of five drawn medals, and says how many more Perfect Weeks the next takes. If there's no time left for it, it says when the new season starts. The rank ladder has the same "You". Trophies has two views, **Next up** and **Won**, one kind of row, and bars that match their numbers. Every trophy opens. No trophy, rule or star changed. The logic is `seasonTrack()` in `today.ts` and `trophyShelves()` in `career.ts`, both tested.
 
 ## Phase A: Private accounts
 
@@ -615,6 +628,19 @@ Bro stays the mascot, and the app gets its own name.
 
 ---
 
+### B.3 What the design review found · M
+
+From the review of the whole app on 31 December 2026, most useful first. Each is small enough to ship alone.
+
+- **Easier to read and tap.** The faintest text (`--muted`) has a contrast of about 3.4:1, under the 4.5:1 guideline, and some labels are 9 to 10 px, under Apple's 11 pt minimum. Many buttons are 34 to 38 px where Apple suggests 44, and the set number that marks a warm-up is 26.
+- **One obvious Start.** Start workout opens an empty log and asks what you're training, though Today already knows which routine is next. Start that one, with the rest a tap away.
+- **A rest timer.** Routines store rest times, but nothing counts them down.
+- **Three sets of metals.** Ranks (Bronze Lifter), season medals (Gold) and machine medals (Silver) use the same words for different things, so you can be all three at once. Rename one. A product decision.
+- **A calmer Today.** Eight cards of about equal weight. Keep the week, Start and one goal, and move the rest down or into Career.
+- **Body:** logging a weigh-in sits below three cards and the measurements. Move it up.
+- **Long lists:** History and the weigh-ins show everything at once. Show the last few, then "Show more".
+- **Reduce Transparency:** the glass tab bar ignores the phone's setting.
+
 ## Requests
 
 Each request in the owner's words, shortened, and the step that answers it.
@@ -660,4 +686,6 @@ Each request in the owner's words, shortened, and the step that answers it.
 | pictures for exercises that don't have one | U.5 ✓ |
 | leaderboards with friends, optional: absolute, and relative by sex, height and weight | B.1 |
 | cool names for the app, keeping Bro as the mascot | B.2 |
+| the season's logos don't make clear where I am, and the trophies section is a bit confusing | U.6 ✓ |
+| review the whole app as a UX/UI expert: good practices, this year's trends, ideas | B.3 |
 | keep track of all this and future requests, and decide the order | [How requests are tracked](#bro-roadmap), [Up next](#up-next) |

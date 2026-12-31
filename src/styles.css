@@ -541,44 +541,36 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .confetti { position: fixed; inset: 0; pointer-events: none; z-index: 60; }
 
 /* ---------- Achievements ---------- */
-.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.ach { background: var(--surface); border-radius: var(--r-lg); padding: 14px; box-shadow: var(--card-edge); display: flex; flex-direction: column; gap: 4px; position: relative; overflow: hidden; }
-.ach .medal { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 1.5rem; background: var(--fill); margin-bottom: 6px; }
-.ach .icon { font-size: 1.6rem; line-height: 1; }
-.ach .title { font-weight: 700; font-size: 0.9rem; line-height: 1.25; }
-.ach.locked .medal, .ach.locked .icon { filter: grayscale(1); opacity: 0.4; }
-.ach.locked .title { color: var(--text-2); }
-.ach.unlocked .medal { background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--rar) 45%, transparent), color-mix(in srgb, var(--rar) 12%, transparent) 70%); box-shadow: inset 0 0 0 1px var(--rar); }
-.ach.unlocked { background: linear-gradient(165deg, color-mix(in srgb, var(--rar) 11%, transparent), var(--surface) 55%); }
-.sheet .ach { background: var(--surface-3); }
-.ach .rarity { font-size: 0.64rem; font-weight: 750; letter-spacing: 0.05em; text-transform: uppercase; color: var(--rar); margin-top: 2px; }
-.ach.locked .rarity { opacity: 0.6; }
-
 /* Rarity: one colour per tier, on trophies, chips and the reveal */
 .rar-common { --rar: #aab2bf; }
 .rar-rare { --rar: var(--info); }
 .rar-epic { --rar: var(--purple); }
 .rar-legendary { --rar: var(--gold); }
 .rar-mythic { --rar: #ff5d8f; }
-.rarity-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; border-top: 0.5px solid var(--line); padding-top: 12px; }
-.rarity-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rarity-row b { font-family: var(--font-round); font-size: 1.05rem; font-weight: 800; color: var(--rar); }
-.rarity-row b small { font-size: 0.68em; font-weight: 650; color: var(--muted); }
-.rarity-row span { font-size: 0.6rem; font-weight: 650; color: var(--text-2); white-space: nowrap; }
 .rchip { background: color-mix(in srgb, var(--rar) 15%, transparent); color: var(--rar); }
 .rchip b { font-family: var(--font-round); font-weight: 800; }
 .reward-chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .reward-chips .chip { cursor: default; height: 30px; padding: 0 11px; font-size: 0.8rem; }
 
-/* A ladder of tiers as one card */
-.family { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--card-edge); color: inherit; text-align: left; cursor: pointer; transition: transform 0.16s var(--ease); }
-.family:active { transform: scale(0.985); }
-.family .medal { width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 1.5rem; background: color-mix(in srgb, var(--rar) 16%, transparent); box-shadow: inset 0 0 0 1px var(--rar); }
-.family.none .medal { background: var(--fill); box-shadow: none; filter: grayscale(1); opacity: 0.45; }
-/* A trophy's 3D figure in place of its emoji: a little bigger, and a locked one's ghost is faint enough already. */
-.medal.fig { width: 54px; height: 54px; }
-.medal .trophy-fig { width: 48px; height: 48px; display: block; }
-.ach.locked .medal.fig:has(.trophy-fig), .family.none .medal.fig:has(.trophy-fig) { filter: none; opacity: 1; }
+/* Trophies: each one a 3D figure in a round frame, a faint ghost until it's won */
+.trophy-sum { gap: 16px; padding: 0 4px; }
+.to-win .medal, .won-tile .medal, .trophy-detail .medal { width: 54px; height: 54px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 1.5rem; background: var(--fill); }
+.trophy-fig { width: 48px; height: 48px; display: block; }
+.to-win { --inset: 82px; align-items: flex-start; padding: 13px 16px; }
+.to-win .cell-title { font-weight: 650; }
+.to-win .cell-sub { line-height: 1.35; margin-top: 2px; }
+.cell.more { justify-content: center; font-weight: 650; font-size: 0.9rem; color: var(--accent); }
+.rarity { font-size: 0.72rem; font-weight: 700; color: var(--rar); white-space: nowrap; }
+.won-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.won-tile { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; padding: 14px 8px 12px; border: 0; border-radius: var(--r-md); background: linear-gradient(170deg, color-mix(in srgb, var(--rar) 12%, var(--surface)), var(--surface) 60%); box-shadow: var(--card-edge); color: inherit; text-align: center; cursor: pointer; transition: transform 0.16s var(--ease); }
+.won-tile:active { transform: scale(0.97); }
+.won-tile .medal { margin-bottom: 5px; }
+.won-tile .medal, .trophy-detail .medal.won { background: color-mix(in srgb, var(--rar) 18%, transparent); box-shadow: inset 0 0 0 1.5px var(--rar); }
+.won-tile b { font-size: 0.82rem; line-height: 1.2; }
+.won-tile small { display: block; font-size: 0.7rem; line-height: 1.3; color: var(--text-2); }
+.trophy-detail { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+.trophy-detail .medal { width: 104px; height: 104px; font-size: 3rem; }
+.trophy-detail .trophy-fig { width: 92px; height: 92px; }
 
 /* Your story */
 .story-icon { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 1.05rem; background: var(--fill); box-shadow: inset 0 0 0 1.5px var(--rar, currentColor); }
@@ -599,21 +591,40 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .reveal .kind { font-size: 0.82rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rar); animation: rise 0.4s var(--ease) 0.2s both; }
 .reveal .name { font-family: var(--font-round); font-size: 2rem; font-weight: 850; letter-spacing: -0.02em; line-height: 1.1; animation: rise 0.4s var(--ease) 0.28s both; }
 @keyframes reveal-pop { 0% { opacity: 0; scale: 0.3; rotate: -14deg; } 100% { opacity: 1; scale: 1; rotate: 0deg; } }
-.ach .chip-corner { position: absolute; top: 14px; right: 14px; }
 
 .ladder { display: flex; flex-direction: column; }
 .ladder .rung { position: relative; display: flex; align-items: center; gap: 12px; padding: 11px 14px; }
 .ladder .rung + .rung::before { content: ''; position: absolute; top: 0; left: 44px; right: 0; height: 0.5px; background: var(--line); }
 .ladder .rung.current { background: rgba(255, 255, 255, 0.05); }
+.you-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--text); color: #000; font-size: 0.7rem; font-weight: 750; vertical-align: 0.1em; }
 .ladder .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #000; }
+/* A trophy ladder in a sheet: ticked once won, ringed for the next one, empty after it */
+.sheet .rung .dot { background: var(--rar); }
+.sheet .rung.locked .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--fill-2); }
+.sheet .rung.locked.current .dot { box-shadow: inset 0 0 0 2.5px var(--gold); }
+.sheet .rung.locked:not(.current) .bold { color: var(--text-2); }
 
-/* Season tier track */
-.tiers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-.tiers .t { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.62rem; font-weight: 650; color: var(--muted); text-align: center; }
-.tiers .t span { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 1.15rem; background: rgba(255, 255, 255, 0.05); filter: grayscale(1); opacity: 0.5; }
-.tiers .t.got { color: var(--text-2); }
-.tiers .t.got span { filter: none; opacity: 1; background: rgba(255, 255, 255, 0.08); }
-.tiers .t.next span { filter: none; opacity: 0.9; box-shadow: inset 0 0 0 1.5px var(--gold); }
+/* Season medals: solid in their own colour once won, an outline before. The current one is bigger and says "You". */
+.season-medal { display: block; flex: none; color: var(--medal); }
+.season-medal .disc { fill: none; stroke: var(--fill-2); stroke-width: 2; stroke-linejoin: round; }
+.season-medal .mark { fill: none; stroke: var(--muted); color: var(--muted); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.season-medal.won .disc { fill: var(--medal); stroke: color-mix(in srgb, var(--medal) 60%, #fff); }
+.season-medal.won .mark { stroke: rgba(0, 0, 0, 0.72); color: rgba(0, 0, 0, 0.72); }
+.season-medal .mark [fill] { stroke-width: 1.5; }
+.season-name { font-family: var(--font-round); font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.2; margin: 2px 0; }
+.season-left { color: var(--text); }
+.season-track { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); }
+.season-track li { position: relative; display: flex; flex-direction: column; align-items: center; min-width: 0; font-size: 0.7rem; color: var(--text-2); }
+.season-track .you { height: 18px; line-height: 18px; margin-bottom: 4px; font-weight: 750; color: #000; }
+.season-track .current .you { padding: 0 9px; border-radius: 999px; background: var(--text); }
+.season-track .spot { height: 46px; display: grid; place-items: center; }
+/* The line joining the medals: solid as far as the one you hold, faint after it. */
+.season-track li + li::before { content: ''; position: absolute; top: 43.5px; left: calc(-50% + 23px); right: calc(50% + 23px); height: 3px; border-radius: 2px; background: var(--fill-2); }
+.season-track.none li + li::before { top: 21.5px; }
+.season-track li.won + li::before { background: var(--gold); }
+.season-track b { margin-top: 4px; font-weight: 650; }
+.season-track .current b { color: var(--text); font-weight: 800; }
+.season-track small { font-size: inherit; color: var(--text-2); }
 
 /* ---------- Charts ---------- */
 .chart { position: relative; width: 100%; touch-action: pan-y; }

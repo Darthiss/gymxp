@@ -23,12 +23,28 @@ const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 export const fmtProgress = (cat: AchievementCategory, v: number) =>
   cat === 'Volume' ? `${fmtNum(v / 1000, 1)} t` : cat === 'Time' ? `${fmtNum(v / 60, 1)} h` : cat === 'Stronger' ? `${fmtNum(v)}%` : cat === 'Medals' ? `${fmtNum(v)} pts` : fmtNum(v);
 
-/** Season medal progress, shared by the Today goal and the Career season card. */
+/** Season medal progress toward the next one, for the Closest goal on Today. The Career card uses `seasonTrack()`. */
 export function seasonProgress(s: GameState['season']) {
   const next = SEASON_TIERS[s.tier + 1];
   const target = next ? seasonTarget(next, s) : 0;
   const from = s.tier >= 0 ? seasonTarget(SEASON_TIERS[s.tier], s) : 0;
   return { next, target, pct: next ? clamp01((s.perfect - from) / (target - from || 1)) : 1 };
+}
+
+/** Where you stand on the season's medals, for the Career card: each medal won, current or still to
+ *  come, and what's left. `inReach` is false once too few weeks remain for the next one. */
+export function seasonTrack(g: Pick<GameState, 'season' | 'perfectThisWeek'>, date = today()) {
+  const s = g.season;
+  const medals = SEASON_TIERS.map((tier, i) => ({
+    tier, need: seasonTarget(tier, s),
+    state: i < s.tier ? 'won' as const : i === s.tier ? 'current' as const : i === s.tier + 1 ? 'next' as const : 'later' as const,
+  }));
+  const next = medals.find((m) => m.state === 'next');
+  // A week belongs to the season its Monday falls in, and this one still counts until it's perfect.
+  let weeksLeft = 0;
+  for (let mon = g.perfectThisWeek ? addDays(weekKey(date), 7) : weekKey(date); mon <= s.end; mon = addDays(mon, 7)) if (mon >= s.start) weeksLeft++;
+  const left = next ? next.need - s.perfect : 0;
+  return { medals, current: medals.find((m) => m.state === 'current'), next, left, weeksLeft, inReach: !!next && left <= weeksLeft };
 }
 
 /** Every long-term unlock you're working toward, closest first. */
