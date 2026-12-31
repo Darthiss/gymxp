@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useData } from '../lib/store';
-import { fmtSet } from '../lib/exercises';
+import { fmtSetList } from '../lib/exercises';
 import { useExerciseMap, useGame } from '../lib/game';
-import { medalOf, MEDALS, sortSessions } from '../lib/engine';
+import { asLastHeld, heldOne, medalOf, MEDALS, sortSessions } from '../lib/engine';
 import { addDays, fmtDate, fmtNum, plural, today, weekKey } from '../lib/util';
 import { navigate, type Route } from '../lib/router';
 import { ColumnChart, LineChart } from '../components/charts';
@@ -149,7 +149,7 @@ function Lifts() {
                   <div className="cell-sub">{m.current ? `${m.current.icon} ${m.current.name} · ` : ''}{plural(b.sessions, 'session')} · {fmtDate(b.lastDate, { day: 'numeric', month: 'short' })}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <div className="display" style={{ fontSize: '1.1rem' }}>{reps ? b.maxReps : fmtNum(b.maxKg, 1)}<span className="tiny dim" style={{ fontFamily: 'var(--font)', fontWeight: 600 }}> {reps ? (ex?.benchmark === 'ladder' ? 'rungs' : ex?.benchmark === 'cindy' ? 'rnds' : ex?.hold ? 'sec' : 'reps') : 'kg'}</span></div>
+                  <div className="display" style={{ fontSize: '1.1rem' }}>{reps ? b.maxReps : fmtNum(asLastHeld(b, b.maxKg), 1)}<span className="tiny dim" style={{ fontFamily: 'var(--font)', fontWeight: 600 }}> {reps ? (ex?.benchmark === 'ladder' ? 'rungs' : ex?.benchmark === 'cindy' ? 'rnds' : ex?.hold ? 'sec' : 'reps') : 'kg'}</span></div>
                   <div className="tiny muted">{ex?.assisted ? 'least assist' : 'best'}</div>
                 </div>
               </a>
@@ -175,7 +175,7 @@ export function LiftDetail({ id }: { id: string }) {
   // One point per day (two workouts on the same day: best value for metrics, summed volume).
   const byDay = new Map<string, number>();
   for (const h of hist) {
-    const v = metric === 'reps' ? Math.max(...h.sets.map((x) => x.reps)) : metric === 'kg' ? h.bestKg : metric === 'e1rm' ? Math.round(h.bestE1rm * 10) / 10 : Math.round(h.volume);
+    const v = metric === 'reps' ? Math.max(...h.sets.map((x) => x.reps)) : metric === 'kg' ? asLastHeld(best, h.bestKg) : metric === 'e1rm' ? Math.round(asLastHeld(best, h.bestE1rm) * 10) / 10 : Math.round(h.volume);
     const prev = byDay.get(h.date);
     byDay.set(h.date, prev === undefined ? v : metric === 'volume' ? prev + v : ex?.assisted ? Math.min(prev, v) : Math.max(prev, v));
   }
@@ -199,7 +199,7 @@ export function LiftDetail({ id }: { id: string }) {
             <div className="grow">
               <div className="kicker">{repMode ? 'Best set' : ex?.assisted ? 'Least assistance' : 'Heaviest set'}</div>
               <div className="row" style={{ gap: 8, alignItems: 'baseline' }}>
-                <span className="display" style={{ fontSize: '2.2rem' }}>{repMode ? best.maxReps : fmtNum(best.maxKg, 1)}</span>
+                <span className="display" style={{ fontSize: '2.2rem' }}>{repMode ? best.maxReps : fmtNum(asLastHeld(best, best.maxKg), 1)}</span>
                 <span className="dim bold">{repMode ? repUnit : 'kg'}</span>
                 {change !== null && Math.abs(change) >= 0.005 && (
                   <span className={`tag ${(ex?.assisted ? change < 0 : change > 0) ? 'accent' : ''}`}>{change > 0 ? '▲' : '▼'} {Math.abs(Math.round(change * 100))}%</span>
@@ -217,6 +217,11 @@ export function LiftDetail({ id }: { id: string }) {
                 {!ex?.assisted && !ex?.hold && !repMode && <button className={`chip${metric === 'e1rm' ? ' on' : ''}`} onClick={() => setMetric('e1rm')}>Est. 1RM</button>}
                 <button className={`chip${metric === 'volume' ? ' on' : ''}`} onClick={() => setMetric('volume')}>Volume</button>
               </div>
+              {hist.some((h) => heldOne(h.sets)) && (
+                <p className="tiny dim" style={{ margin: 0 }}>
+                  {best.one ? 'Weights are for one dumbbell in both hands. Days with one in each hand count as the two together.' : 'Weights are per hand. Days with one dumbbell in both hands count as half in each.'}
+                </p>
+              )}
               <LineChart points={pts} unit={unit} label={`${ex?.name} ${metric}`} format={(v) => `${fmtNum(v, 1)} ${unit}`} />
               {metric === 'e1rm' && (
                 <InfoLine title="Estimated 1-rep max" more={<>
@@ -238,7 +243,7 @@ export function LiftDetail({ id }: { id: string }) {
               ? <div><div className="label">Fastest ladder</div><div className="value">{best.maxKg ? best.maxKg : '—'}<small>min</small></div></div>
               : <div><div className="label">{ex?.benchmark ? 'Best vest' : 'Most added'}</div><div className="value">{best.maxKg}<small>kg</small></div></div>
           ) : !ex?.assisted && !ex?.hold ? (
-            <div><div className="label">Est. 1RM</div><div className="value">{fmtNum(best.maxE1rm, 1)}<small>kg</small></div></div>
+            <div><div className="label">Est. 1RM</div><div className="value">{fmtNum(asLastHeld(best, best.maxE1rm), 1)}<small>kg</small></div></div>
           ) : (
             <div><div className="label">{ex?.hold ? 'Longest' : 'Most reps'}</div><div className="value">{best.maxReps}{ex?.hold && <small>s</small>}</div></div>
           )}
@@ -260,7 +265,7 @@ export function LiftDetail({ id }: { id: string }) {
         <div className="section-title">History</div>
         <div className="group">
           {[...hist].reverse().map((h) => (
-            <Cell key={h.sessionId} href={`#/session/${h.sessionId}`} title={fmtDate(h.date)} sub={<span className="num">{h.sets.map((s) => fmtSet(ex, s)).join('  ·  ')}</span>} />
+            <Cell key={h.sessionId} href={`#/session/${h.sessionId}`} title={fmtDate(h.date)} sub={<span className="num">{fmtSetList(ex, h.sets)}</span>} />
           ))}
           {hist.length === 0 && <Cell title="Not logged yet" sub="Your first time sets your baseline" />}
         </div>

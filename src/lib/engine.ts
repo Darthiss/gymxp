@@ -129,10 +129,24 @@ export interface Beat {
   reps: number; // change in total reps (seconds for holds, best rounds or rungs for benchmarks)
 }
 
+/** Whether these sets were done with one dumbbell held in both hands. */
+export const heldOne = (sets: SetEntry[]) => sets.some((s) => s.one);
+
+/** The same set held the other way: one 10 kg dumbbell in both hands is 5 kg in each. Anything that
+ *  compares sets needs them held the same way first. */
+export const heldAs = (s: SetEntry, one: boolean): SetEntry =>
+  !!s.one === one ? s : one ? { ...s, kg: s.kg * 2, one } : { ...s, kg: s.kg / 2, one: undefined };
+
+/** A best is kept per dumbbell. This is its weight the way you last held it. */
+export const asLastHeld = (b: { one?: boolean } | undefined, kg: number) => (b?.one ? kg * 2 : kg);
+
 /** More weight, or the same weight and more reps, compared with the last time. More weight only
- *  counts with at least half of last time's reps, so one heavy single doesn't "beat" 3 sets of 10. */
-export function compareToLast(ex: Exercise | undefined, exerciseId: string, sets: SetEntry[], last: SetEntry[] | undefined): Beat {
-  if (!last?.length) return { exerciseId, beat: true, first: true, kg: 0, reps: 0 };
+ *  counts with at least half of last time's reps, so one heavy single doesn't "beat" 3 sets of 10.
+ *  The change in weight is in the terms of the new sets, when last time you held the dumbbells differently. */
+export function compareToLast(ex: Exercise | undefined, exerciseId: string, sets: SetEntry[], prior: SetEntry[] | undefined): Beat {
+  if (!prior?.length) return { exerciseId, beat: true, first: true, kg: 0, reps: 0 };
+  const one = heldOne(sets);
+  const last = prior.map((s) => heldAs(s, one));
   const kgs = sets.map((s) => s.kg), lastKgs = last.map((s) => s.kg);
   if (ex?.benchmark) {
     const best = Math.max(...sets.map((s) => s.reps)), lastBest = Math.max(...last.map((s) => s.reps));
@@ -329,6 +343,7 @@ export interface ExerciseBest {
   lastDate: string;
   points: number; // machine medal points
   gain: number | null; // strength gained since the first session (0.37 = +37 %)
+  one?: boolean; // last held as one dumbbell in both hands: show kilos through asLastHeld()
 }
 
 export interface ExerciseHistoryPoint {
@@ -337,7 +352,7 @@ export interface ExerciseHistoryPoint {
   bestKg: number;
   bestE1rm: number;
   volume: number;
-  sets: { kg: number; reps: number }[];
+  sets: SetEntry[]; // as logged; the bests above are per dumbbell
 }
 
 export interface StreakState {
@@ -645,10 +660,12 @@ export function computeGame(data: AppData, exMap: Map<string, Exercise>): GameSt
     const strengthHits: { ex: string; kg: number }[] = [];
     for (const log of s.exercises) {
       const ex = exMap.get(log.exerciseId);
-      const done = workingSets(log.sets);
-      if (!done.length) continue;
-      const cmp = compareToLast(ex, log.exerciseId, done, lastSets.get(log.exerciseId));
-      lastSets.set(log.exerciseId, done);
+      const logged = workingSets(log.sets);
+      if (!logged.length) continue;
+      const cmp = compareToLast(ex, log.exerciseId, logged, lastSets.get(log.exerciseId));
+      lastSets.set(log.exerciseId, logged);
+      const one = heldOne(logged);
+      const done = logged.map((x) => heldAs(x, false)); // bests, records and volume all work per dumbbell
       beats.push(cmp);
       const earnsBeat = cmp.beat && !s.estimated; // imported workouts are guesses
       day.exercises.add(log.exerciseId);
@@ -717,7 +734,7 @@ export function computeGame(data: AppData, exMap: Map<string, Exercise>): GameSt
         newExercises.push(log.exerciseId);
         bests.set(log.exerciseId, {
           maxKg: bench === 'ladder' ? fullLadderMin : bestKg, maxKgDate: s.date, maxE1rm: bestE, maxE1rmDate: s.date,
-          maxReps: bestReps, maxRepsDate: s.date, sessions: 1, lastDate: s.date, points: 0, gain: null,
+          maxReps: bestReps, maxRepsDate: s.date, sessions: 1, lastDate: s.date, points: 0, gain: null, one,
         });
       } else if (prev) {
         if (bench) {
@@ -743,16 +760,17 @@ export function computeGame(data: AppData, exMap: Map<string, Exercise>): GameSt
             prev.maxKg = bestKg; prev.maxKgDate = s.date; weightPr = true;
           }
         } else if (bestKg > prev.maxKg && bestKg > 0) {
-          prs.push({ exerciseId: log.exerciseId, kind: 'weight', value: bestKg, prev: prev.maxKg });
+          prs.push({ exerciseId: log.exerciseId, kind: 'weight', value: asLastHeld({ one }, bestKg), prev: asLastHeld({ one }, prev.maxKg) });
           prev.maxKg = bestKg; prev.maxKgDate = s.date; weightPr = true;
         }
         if (!ex?.assisted && !bench && !bodyweightEx && bestE > prev.maxE1rm + 0.01) {
-          if (!weightPr) prs.push({ exerciseId: log.exerciseId, kind: 'e1rm', value: bestE, prev: prev.maxE1rm });
+          if (!weightPr) prs.push({ exerciseId: log.exerciseId, kind: 'e1rm', value: asLastHeld({ one }, bestE), prev: asLastHeld({ one }, prev.maxE1rm) });
           prev.maxE1rm = bestE; prev.maxE1rmDate = s.date;
         }
         if (bestReps > prev.maxReps) { prev.maxReps = bestReps; prev.maxRepsDate = s.date; }
         prev.sessions++;
         prev.lastDate = s.date;
+        prev.one = one;
       }
       // --- machine medal ---
       const best = bests.get(log.exerciseId);
@@ -768,7 +786,7 @@ export function computeGame(data: AppData, exMap: Map<string, Exercise>): GameSt
       }
       prStreak.set(log.exerciseId, weightPr ? (prStreak.get(log.exerciseId) ?? 0) + 1 : 0);
       const h = history.get(log.exerciseId) ?? [];
-      h.push({ date: s.date, sessionId: s.id, bestKg: bestKg === Infinity ? 0 : bestKg, bestE1rm: bestE, volume: exVol, sets: done.map((d) => ({ kg: d.kg, reps: d.reps })) });
+      h.push({ date: s.date, sessionId: s.id, bestKg: bestKg === Infinity ? 0 : bestKg, bestE1rm: bestE, volume: exVol, sets: logged.map((d) => ({ kg: d.kg, reps: d.reps, ...(d.one ? { one: true } : {}) })) });
       history.set(log.exerciseId, h);
     }
     if (groups.has('Legs')) legWeeks.add(wk);

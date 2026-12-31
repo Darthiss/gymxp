@@ -44,6 +44,7 @@ export interface SetEntry {
   kg: number;
   reps: number;
   warmup?: boolean; // left out of every stat: stars, records, volume and muscle sets
+  one?: boolean; // one dumbbell held in both hands, where the exercise is logged per dumbbell: kg is that dumbbell
 }
 
 export interface ExerciseLog {
@@ -148,6 +149,7 @@ export interface Exercise {
   assisted?: boolean;
   bwFactor?: number;
   loadFactor?: number; // 2 = weight is logged per dumbbell, both count toward volume
+  oneDumbbell?: boolean; // also done with one dumbbell in both hands: the logger offers the choice (SetEntry.one)
   barKg?: number; // free barbell: weight logged is the total (bar + plates); typical empty bar
   benchmark?: 'ladder' | 'cindy'; // Hero benchmark workouts with special logging
   vestMult?: number; // reps per logged unit that carry the vest weight (Cindy: 30 per round)

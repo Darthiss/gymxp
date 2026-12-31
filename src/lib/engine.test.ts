@@ -3,7 +3,7 @@ import {
   beatsNeeded, compareToLast, computeGame, flameFor, goalAt, levelForStars, levelInfo, medalOf, perfectWeekStars, rankFor, RANKS, RULES, seasonOf, starsForLevel, withWeeklyGoal,
 } from './engine';
 import { ACHIEVEMENTS, RARITY_STARS, rarityOf, TROPHY_GROUPS } from './trophies';
-import { allExercises, BUILTIN, exerciseMap, fmtBeat, fmtPr, fmtSet, searchExercises, toBeatText } from './exercises';
+import { allExercises, BUILTIN, exerciseMap, fmtBeat, fmtPr, fmtSet, fmtSetList, searchExercises, toBeatText } from './exercises';
 import { careerClock, LEGENDS, timesMoved } from './legends';
 import { FEATURES } from './features';
 import { bigMoments, careerStory } from './career';
@@ -24,7 +24,7 @@ import { hardSets, MAJOR_MUSCLES, MINOR_MUSCLES, averageVolume, bandOf, fmtSets,
 import { MAPPED } from '../components/BodyMap';
 import { checkRotation, planVolume } from './routineCheck';
 import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg, whtrLabel, whtrOf } from './body';
-import { e1rm } from './engine';
+import { asLastHeld, e1rm, heldAs } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
 import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
@@ -1002,6 +1002,70 @@ describe('dumbbells', () => {
   });
 });
 
+describe('one dumbbell in both hands', () => {
+  const FR = 'Front_Dumbbell_Raise';
+  const one = (kg: number, ...reps: number[]) => ({ exerciseId: FR, sets: reps.map((r) => ({ kg, reps: r, one: true })) });
+  const pr = (r: { prs: { kind: string; value: number; prev: number }[] }) => r.prs.map((p) => [p.kind, p.value, p.prev]);
+
+  it('is offered on the front raise, still logged per dumbbell otherwise', () => {
+    expect(exerciseMap(emptyData()).get(FR)).toMatchObject({ loadFactor: 2, oneDumbbell: true });
+    expect(BUILTIN.filter((e) => e.oneDumbbell && e.loadFactor !== 2)).toEqual([]); // the choice only means something there
+  });
+
+  it('counts the dumbbell once, where one in each hand counts twice', () => {
+    const d = emptyData();
+    const pair = add(d, '2026-01-05', [ex(FR, 5, 10, 10)]);
+    const single = add(d, '2026-01-07', [one(10, 10, 10)]);
+    const g = game(d);
+    expect(result(g, pair).volume).toBe(200); // 5 kg in each hand × 20
+    expect(result(g, single).volume).toBe(200); // one of 10 kg × 20
+  });
+
+  it('switching hands is neither a record nor a step back', () => {
+    const d = emptyData();
+    add(d, '2026-01-05', [ex(FR, 5, 10, 10)]);
+    const single = add(d, '2026-01-07', [one(10, 10, 10)]);
+    const back = add(d, '2026-01-09', [ex(FR, 5, 10, 10)]);
+    const g = game(d);
+    for (const s of [single, back]) {
+      expect(result(g, s).beats[0]).toMatchObject({ beat: false, kg: 0, reps: 0 });
+      expect(result(g, s).prs).toEqual([]);
+    }
+  });
+
+  it('says what improved in the terms of how you held it', () => {
+    const d = emptyData();
+    add(d, '2026-01-05', [ex(FR, 5, 10, 10)]);
+    const single = add(d, '2026-01-07', [one(12, 10, 10)]);
+    const heavier = add(d, '2026-01-09', [one(14, 10, 10)]);
+    const pair = add(d, '2026-01-12', [ex(FR, 8, 10, 10)]);
+    const g = game(d);
+    expect([single, heavier, pair].map((s) => result(g, s).beats[0].kg)).toEqual([2, 2, 1]); // 10 → 12 → 14, then 7 → 8 in each hand
+    expect(pr(result(g, single))).toEqual([['weight', 12, 10]]);
+    expect(pr(result(g, heavier))).toEqual([['weight', 14, 12]]);
+    expect(pr(result(g, pair))).toEqual([['weight', 8, 7]]);
+  });
+
+  it('keeps bests per dumbbell, and shows them the way you last held it', () => {
+    const d = emptyData();
+    add(d, '2026-01-05', [ex(FR, 5, 10)]);
+    add(d, '2026-01-07', [one(12, 10)]);
+    const b = game(d).bests.get(FR)!;
+    expect([b.maxKg, b.one, asLastHeld(b, b.maxKg)]).toEqual([6, true, 12]);
+    add(d, '2026-01-09', [ex(FR, 5, 10)]);
+    const after = game(d);
+    expect(asLastHeld(after.bests.get(FR), after.bests.get(FR)!.maxKg)).toBe(6);
+    expect(after.history.get(FR)!.map((h) => fmtSetList(undefined, h.sets))).toEqual(['5×10', '12×10 (one dumbbell)', '5×10']); // as logged
+  });
+
+  it('converts there and back, and leaves other sets alone', () => {
+    const s = { kg: 7.5, reps: 10, warmup: true };
+    expect(heldAs(s, false)).toBe(s);
+    expect(heldAs(s, true)).toEqual({ kg: 15, reps: 10, warmup: true, one: true });
+    expect(heldAs(heldAs(s, true), false)).toEqual(s);
+  });
+});
+
 describe('exercise search', () => {
   it('ranks name matches first', async () => {
     const { searchExercises } = await import('./exercises');
@@ -1013,6 +1077,18 @@ describe('exercise search', () => {
   it('has a picture of every exercise', () => {
     expect(BUILTIN.filter((e) => !e.images.length).map((e) => e.id)).toEqual([]);
     expect(BUILTIN.filter((e) => e.images.some((src) => !/^ex\/[^/]+\/\d\.(jpg|svg)$/.test(src))).map((e) => e.id)).toEqual([]);
+  });
+
+  it('has the glute med kickback: a cable exercise for the side of the hip, apart from the straight kickback', () => {
+    const exMap = exerciseMap(emptyData());
+    const k = exMap.get('Glute_Med_Kickback')!;
+    expect(k).toMatchObject({ name: 'Glute Med Kickback', group: 'Glutes', equipment: 'Cable', images: ['ex/Glute_Med_Kickback/0.svg', 'ex/Glute_Med_Kickback/1.svg'] });
+    expect(k.pattern).toBeUndefined(); // isolation work
+    expect(stationFor(k)).toBe('cable');
+    expect(volumeOf([{ exerciseId: k.id, sets: 3 }], exMap).sets).toMatchObject({ Abductors: 3, Glutes: 3, Hamstrings: 1.5 });
+    const top = (q: string) => searchExercises(allExercises(emptyData()), q)[0].id;
+    for (const q of ['glute med kickback', 'glute medius', 'diagonal kickback', 'patada de gluteo medio']) expect(top(q), q).toBe(k.id);
+    for (const q of ['cable kickback', 'glute kickback']) expect(top(q), q).toBe('One-Legged_Cable_Kickback');
   });
 
   it('has the kettlebell march: one kettlebell and seconds, as core work on the kettlebell rack', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useData } from '../lib/store';
-import { fmtBeat, fmtSet } from '../lib/exercises';
+import { fmtBeat, fmtSetList } from '../lib/exercises';
 import { useExerciseMap, useGame } from '../lib/game';
 import { sessionTitle } from '../lib/today';
 import { fmtDate, fmtKg, fmtNum } from '../lib/util';
@@ -107,7 +107,7 @@ export function SessionView({ id }: { id: string }) {
                 <ExerciseThumb ex={ex} className="thumb sm" />
                 <div className="grow">
                   <div className="cell-title">{ex?.name ?? 'Unknown'} {pr && <span className="tag gold">🏆 PR</span>}</div>
-                  <div className="cell-sub num">{e.sets.map((x) => fmtSet(ex, x)).join('  ·  ')}</div>
+                  <div className="cell-sub num">{fmtSetList(ex, e.sets)}</div>
                 </div>
                 {beat && <span className={`small bold num${beat.beat ? ' accent' : ' muted'}`} style={{ whiteSpace: 'nowrap' }}>{fmtBeat(ex, beat)}</span>}
                 <Icon name="chevR" size={16} stroke={2.4} className="chev" />

@@ -1494,6 +1494,40 @@
   ]
  },
  {
+  "id": "Glute_Med_Kickback",
+  "name": "Glute Med Kickback",
+  "aliases": [
+   "Glute Medius Kickback",
+   "Diagonal Cable Kickback",
+   "Angled Cable Kickback",
+   "45° Cable Kickback",
+   "Patada de glúteo medio",
+   "Patada diagonal en polea"
+  ],
+  "group": "Glutes",
+  "equipment": "Cable",
+  "primaryMuscles": [
+   "Abductors",
+   "Glutes"
+  ],
+  "secondaryMuscles": [
+   "Hamstrings"
+  ],
+  "look": "An ankle strap clipped to a low pulley, like the cable glute kickback, but you kick back and out to the side at an angle instead of straight back. The angle brings in the glute medius, on the side of your hip. Log the weight on the stack and the reps for one leg.",
+  "instructions": [
+   "Clip an ankle strap to the lowest pulley and put it on one ankle. Face the machine, hold the frame, and step back until the cable is tight.",
+   "Turn your body a little, so the pulley is in front of you and slightly toward your standing leg. Lean forward a little from the hips, soften your standing knee and brace your abs.",
+   "With the working leg almost straight, kick it back and out to the side, about 30 to 45° from straight behind you, until you feel the side of your glute squeeze.",
+   "Keep your hips level and your lower back still. The kick is short: if you have to lean over or arch to go higher, you've gone too far.",
+   "Hold for a second, then bring the leg back slowly without letting the weight pull it. Do all the reps on one leg, then switch.",
+   "Start lighter than on a straight kickback. The glute medius is a small muscle, so go up only when every rep looks the same."
+  ],
+  "images": [
+   "ex/Glute_Med_Kickback/0.svg",
+   "ex/Glute_Med_Kickback/1.svg"
+  ]
+ },
+ {
   "id": "Pull_Through",
   "name": "Cable Pull-Through",
   "aliases": [
@@ -1925,7 +1959,11 @@
   "id": "Front_Dumbbell_Raise",
   "name": "Dumbbell Front Raise",
   "aliases": [
-   "Front Raise"
+   "Front Raise",
+   "One-Dumbbell Front Raise",
+   "Two-Hand Front Raise",
+   "Elevaciones frontales",
+   "Elevación frontal con mancuerna"
   ],
   "group": "Shoulders",
   "equipment": "Dumbbell",
@@ -1933,18 +1971,19 @@
    "Front Delts"
   ],
   "secondaryMuscles": [],
-  "look": "Standing with dumbbells in front of your thighs. Raise them straight in front of you to shoulder height.",
+  "look": "Standing with a dumbbell in each hand in front of your thighs, or just one held in both hands. Raise it straight in front of you to shoulder height. Pick how you held it when you log. One arm at a time counts as one in each hand: log the dumbbell and the reps for one arm.",
   "instructions": [
    "Pick a couple of dumbbells and stand with a straight torso and the dumbbells on front of your thighs at arms length with the palms of the hand facing your thighs. This will be your starting position.",
    "While maintaining the torso stationary (no swinging), lift the left dumbbell to the front with a slight bend on the elbow and the palms of the hands always facing down. Continue to go up until you arm is slightly above parallel to the floor. Exhale as you execute this portion of the movement and pause for a second at the top. Inhale after the second pause.",
    "Now lower the dumbbell back down slowly to the starting position as you simultaneously lift the right dumbbell.",
-   "Continue alternating in this fashion until all of the recommended amount of repetitions have been performed for each arm."
+   "Continue alternating in this fashion until all of the recommended amount of repetitions have been performed for each arm. With only one dumbbell, hold it in both hands and raise it the same way, or do all the reps with one arm and then the other."
   ],
   "images": [
    "ex/Front_Dumbbell_Raise/0.jpg",
    "ex/Front_Dumbbell_Raise/1.jpg"
   ],
-  "loadFactor": 2
+  "loadFactor": 2,
+  "oneDumbbell": true
  },
  {
   "id": "Dumbbell_Shoulder_Press",

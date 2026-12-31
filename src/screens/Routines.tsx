@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { getStore, useData } from '../lib/store';
-import { allExercises, fmtSet } from '../lib/exercises';
+import { allExercises, fmtSetList } from '../lib/exercises';
 import { settingFor, useExerciseMap, useGame } from '../lib/game';
 import { navigate } from '../lib/router';
 import { logHref } from '../lib/today';
@@ -201,7 +201,7 @@ export function RoutineGuide({ id }: { id: string }) {
             )}
             {it.note && <div className="coach-note">“{it.note}”</div>}
             <SettingNote exerciseId={it.exerciseId} value={settingFor(data, it.exerciseId)} equipment={ex?.equipment} />
-            <div className="small dim num">{last ? `Last time: ${last.map((s) => fmtSet(ex, s)).join(' · ')}` : ex?.hold ? 'First time · go as long as your form stays solid' : 'First time · pick a weight you can do with good form'}</div>
+            <div className="small dim num">{last ? `Last time: ${fmtSetList(ex, last)}` : ex?.hold ? 'First time · go as long as your form stays solid' : 'First time · pick a weight you can do with good form'}</div>
             {hitTarget(it, last) && (() => {
               const up = goUp(ex, it, last);
               const next = up ? (ex?.assisted ? `${up.to} kg assist` : `${up.to} kg`) : ex?.hold ? 'going longer' : ex?.bwFactor ? 'adding weight' : 'a bit heavier';

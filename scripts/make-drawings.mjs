@@ -302,7 +302,55 @@ const DRAWINGS = {
       if (i === 1) pic.arrow([-0.2, 0.48], [-0.38, 0.5], [-0.5, 0.42]);
     },
   },
+
+  Glute_Med_Kickback: {
+    name: 'Glute Med Kickback', scale: 500, ox: 440, floor: 548,
+    poses: [medKick(false), medKick(true)],
+    draw(pic, p, b, i) {
+      pic.shadow(-0.3, 0.7);
+      // The cable column: base, weight stack, upright, and the low pulley the cable runs from.
+      pic.box([0.55, 0.016], 0.34, 0.032, 0, C.iron, 0.01);
+      pic.box([0.62, 0.5], 0.13, 0.94, 0, C.ironLo, 0.012);
+      for (let k = 0; k < 10; k++) pic.raw(pic.line([[0.565, 0.08 + k * 0.03], [0.675, 0.08 + k * 0.03]], 0.004, C.ink, 'butt'));
+      pic.part([{ pts: [[0.47, 0.03], [0.47, 0.95]], w: 0.04, c: C.iron }, { pts: [[0.47, 0.95], [0.66, 0.95]], w: 0.04, c: C.iron }]);
+      const pulley = [0.44, 0.09], strap = lerp(b.legs[0].ankle, b.legs[0].knee, 0.14), a = angle(b.legs[0].knee, b.legs[0].ankle);
+      figure(pic, b, {
+        behind: () => pic.raw(pic.line([pulley, strap], 0.008, C.ironHi)),
+        front: () => {
+          pic.raw(pic.line([local(strap, a, 0, -0.034), local(strap, a, 0, 0.034)], 0.034, C.pad, 'butt'));
+          pic.circle(pulley, 0.034, C.ironHi);
+          pic.circle(pulley, 0.01, C.ink, null);
+        },
+      });
+      if (i === 1) {
+        pic.arrow([-0.3, 0.05], [-0.45, 0.1], [-0.47, 0.25]);
+        fromAbove(pic);
+      }
+    },
+  },
 };
+
+function medKick(out) {
+  // Holding the column, leaning in a little; the working leg goes from beside the other to behind, almost straight.
+  const hip = [0, 0.525], trunk = 72;
+  return {
+    hip, trunk, head: 6,
+    legs: [out ? { ankle: add(hip, dir(231, LEN.thigh + LEN.shank - 0.0005)), foot: -36 } : { ankle: [0.05, 0.075], foot: -8 }, { ankle: [0.01, 0.042] }],
+    arms: [{ wrist: [0.4, 0.71], hand: 10 }, { wrist: [0.41, 0.73], hand: 10 }],
+  };
+}
+/** A corner view from above, for the part a side view can't show: the leg goes back and out, not straight back. */
+function fromAbove(pic) {
+  const o = [-0.565, 0.83], hip = add(o, [0.085, 0.045]);
+  const at = (a, r) => add(hip, dir(a, r)); // 180 is straight back, and the near side is down
+  pic.box(o, 0.56, 0.44, 0, C.bgBottom, 0.03, C.floorLine);
+  pic.box(add(o, [0.215, 0.12]), 0.05, 0.15, 0, C.iron, 0.01); // the machine
+  pic.raw(`<path d="M${pic.pt(hip)}L${pic.pt(at(180, 0.32))}" stroke="${C.ironHi}" stroke-width="3" stroke-dasharray="7 7" fill="none"/>`);
+  pic.part([{ pts: [hip, at(220, 0.25)], w: 0.044, c: C.skin }, { pts: [at(220, 0.235), at(220, 0.265)], w: 0.05, c: C.shoe }]);
+  pic.part([{ pts: [add(hip, [0.01, 0.075]), add(hip, [0.01, -0.035])], w: 0.075, c: C.skinFar }]);
+  pic.circle(add(hip, [0.035, 0.02]), 0.042, C.skin);
+  pic.arrow(at(181, 0.255), at(194, 0.27), at(207, 0.26));
+}
 
 function knee(top) {
   const kneeAt = [0, 0.048], hand = [0.345, 0.05];

@@ -1,5 +1,5 @@
 import raw from '../data/exercises.json';
-import { repsToCount, type Beat, type PR } from './engine';
+import { heldOne, repsToCount, type Beat, type PR } from './engine';
 import { FEATURES } from './features';
 import type { AppData, Exercise, SetEntry } from './types';
 
@@ -76,6 +76,10 @@ export function fmtSet(ex: Exercise | undefined, s: SetEntry): string {
   if (ex?.hold) return w + (s.kg ? `${s.kg} kg · ${s.reps} s` : `${s.reps} s`);
   return `${w}${s.kg}×${s.reps}`;
 }
+
+/** An exercise's sets on one line: "5×12 · 5×10", or "10×12 · 10×10 (one dumbbell)" when both hands held one. */
+export const fmtSetList = (ex: Exercise | undefined, sets: SetEntry[]): string =>
+  sets.map((s) => fmtSet(ex, s)).join(' · ') + (heldOne(sets) ? ' (one dumbbell)' : '');
 
 const trim = (n: number) => +n.toFixed(2);
 

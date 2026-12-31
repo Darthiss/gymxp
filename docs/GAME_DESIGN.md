@@ -132,6 +132,7 @@ A normal workout is therefore a guaranteed 2 stars. That's deliberate: no real w
 | Exercise type | How the rule applies |
 |---|---|
 | Machine, cable, barbell, dumbbell | Weight as logged |
+| One dumbbell in both hands (`oneDumbbell`): front raise | Total weight, so one of 10 kg equals 5 kg in each hand. Switching between the two is never a beat or a record by itself |
 | Assisted (`assisted`) | Less assistance counts as heavier |
 | Bodyweight (`bwFactor`) | Added weight, then reps |
 | Timed (`hold`): plank, side plank, farmer's walk | Added weight, then total seconds |

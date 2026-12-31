@@ -1,8 +1,8 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { getStore, useData } from '../lib/store';
-import { fmtBeat, fmtSet, toBeatText } from '../lib/exercises';
+import { fmtBeat, fmtSetList, toBeatText } from '../lib/exercises';
 import { gameFor, settingFor, useExerciseMap } from '../lib/game';
-import { beatsNeeded, computeGame, RULES, sortSessions, workingSets, type GameState, type PR, type SessionResult } from '../lib/engine';
+import { beatsNeeded, computeGame, heldAs, heldOne, RULES, sortSessions, workingSets, type GameState, type PR, type SessionResult } from '../lib/engine';
 import { holidayOn } from '../lib/holidays';
 import { setLogMode, type LogMode } from '../lib/today';
 import { WeatherField } from '../components/WeatherField';
@@ -15,13 +15,13 @@ import { PlateCalc } from '../components/PlateCalc';
 import { ExerciseInfo } from '../components/ExerciseInfo';
 import { ReorderSheet } from '../components/ReorderSheet';
 import { Celebration } from '../components/Celebration';
-import { Cell, CellIcon, DayNo, ExerciseThumb, PageHead, PickerField, Sheet, StarRating, toast } from '../components/ui';
+import { Cell, CellIcon, DayNo, ExerciseThumb, PageHead, PickerField, Segmented, Sheet, StarRating, toast } from '../components/ui';
 import { Icon } from '../components/Icon';
 
 interface DraftSet { kg: string; reps: string; w?: boolean } // w: a warm-up, left out of every stat
 /** "Go up" filled in heavier weights: what each working set had (`prev`) and got (`next`), so it can be undone. */
 interface DraftUp extends GoUp { prev: string[]; next: string[]; undone?: boolean }
-interface DraftEx { exerciseId: string; sets: DraftSet[]; note?: string; target?: Pick<RoutineItem, 'sets' | 'reps'>; up?: DraftUp } // target: from the routine it was loaded with
+interface DraftEx { exerciseId: string; sets: DraftSet[]; note?: string; target?: Pick<RoutineItem, 'sets' | 'reps'>; up?: DraftUp; one?: boolean } // target: from the routine it was loaded with; one: one dumbbell in both hands
 interface Draft {
   id: string;
   date: string;
@@ -59,13 +59,13 @@ function fromSession(s: Session): Draft {
     id: s.id, date: s.date, startTime: s.startTime ?? '', createdAt: s.createdAt, note: s.note ?? '',
     durationMin: str(s.watch?.durationMin), kcal: str(s.watch?.kcal), avgHr: str(s.watch?.avgHr),
     tempC: s.weather?.tempC !== undefined ? String(s.weather.tempC) : '', rain: !!s.weather?.rain,
-    exercises: s.exercises.map((e) => ({ exerciseId: e.exerciseId, note: e.note, sets: e.sets.map((x) => ({ kg: String(x.kg), reps: String(x.reps), ...(x.warmup ? { w: true } : {}) })) })),
+    exercises: s.exercises.map((e) => ({ exerciseId: e.exerciseId, note: e.note, one: heldOne(e.sets), sets: e.sets.map((x) => ({ kg: String(x.kg), reps: String(x.reps), ...(x.warmup ? { w: true } : {}) })) })),
   };
 }
 
 function toSession(d: Draft, prev?: Session): Session {
-  const sets = (xs: DraftSet[]): SetEntry[] =>
-    xs.map((x) => ({ kg: Math.max(0, num(x.kg)), reps: Math.max(0, Math.round(num(x.reps))), ...(x.w ? { warmup: true } : {}) })).filter((x) => x.reps > 0);
+  const sets = (xs: DraftSet[], one?: boolean): SetEntry[] =>
+    xs.map((x) => ({ kg: Math.max(0, num(x.kg)), reps: Math.max(0, Math.round(num(x.reps))), ...(x.w ? { warmup: true } : {}), ...(one ? { one } : {}) })).filter((x) => x.reps > 0);
   const watch = { durationMin: num(d.durationMin) || undefined, kcal: num(d.kcal) || undefined, avgHr: num(d.avgHr) || undefined };
   const hasTemp = (d.tempC ?? '').trim() !== '' && Number.isFinite(parseFloat((d.tempC ?? '').replace(',', '.')));
   const weather = { ...(hasTemp ? { tempC: Math.round(num(d.tempC ?? '')) } : {}), ...(d.rain ? { rain: true } : {}) };
@@ -77,7 +77,7 @@ function toSession(d: Draft, prev?: Session): Session {
     createdAt: prev?.createdAt ?? d.createdAt,
     ...(prev?.estimated ? { estimated: true } : {}),
     note: d.note.trim() || undefined,
-    exercises: d.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: sets(e.sets), ...(e.note ? { note: e.note } : {}) })).filter((e) => e.sets.length),
+    exercises: d.exercises.map((e) => ({ exerciseId: e.exerciseId, sets: sets(e.sets, e.one), ...(e.note ? { note: e.note } : {}) })).filter((e) => e.sets.length),
     ...(watch.durationMin || watch.kcal || watch.avgHr ? { watch } : {}),
     ...(Object.keys(weather).length ? { weather } : {}),
   };
@@ -104,14 +104,14 @@ const prText = (p: PR) =>
   : '🏆 New best set (estimated 1RM)';
 
 /** Column labels for the set table, by exercise type. */
-function cols(ex?: Exercise) {
+function cols(ex?: Exercise, one?: boolean) {
   if (ex?.benchmark === 'ladder') return { kg: 'Minutes', reps: 'Rungs /19', kgUnit: 'min', repsUnit: 'rungs' };
   if (ex?.benchmark === 'cindy') return { kg: 'Vest kg', reps: 'Rounds', kgUnit: 'kg', repsUnit: 'rnds' };
   // A plank adds a plate to your body; a carry or march logs the weight you hold.
   if (ex?.hold) return { kg: ex.loadFactor === 2 ? 'kg each' : ex.bwFactor ? '+ kg (plate)' : 'Weight', reps: 'Seconds', kgUnit: 'kg', repsUnit: 'sec' };
   if (ex?.bwFactor) return { kg: '+ kg (vest)', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
   if (ex?.assisted) return { kg: 'Assist kg', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
-  if (ex?.loadFactor === 2) return { kg: 'kg each', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
+  if (ex?.loadFactor === 2 && !one) return { kg: 'kg each', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
   if (ex?.barKg !== undefined) return { kg: 'Total kg', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
   return { kg: 'Weight', reps: 'Reps', kgUnit: 'kg', repsUnit: 'reps' };
 }
@@ -192,7 +192,7 @@ export function Log({ route }: { route: Route }) {
     const up = ex ? goUp(ex, plan ?? planFor(activeRoutines(data), exerciseId), last) : null;
     const next = up && ex ? prev.map((kg) => (kg ? String(steppedUp(ex, num(kg))) : kg)) : prev;
     const sets: DraftSet[] = [...warm.map((s) => ({ kg: String(s.kg), reps: '', w: true })), ...next.map((kg) => ({ kg, reps: '' }))];
-    return { exerciseId, sets, ...(plan ? { target: { sets: plan.sets, reps: plan.reps } } : {}), ...(up ? { up: { ...up, prev, next } } : {}) };
+    return { exerciseId, sets, one: heldOne(last ?? []), ...(plan ? { target: { sets: plan.sets, reps: plan.reps } } : {}), ...(up ? { up: { ...up, prev, next } } : {}) };
   };
 
   /** Add exercises not already in the draft; from a routine they get its planned sets and rep target. */
@@ -228,6 +228,20 @@ export function Log({ route }: { route: Route }) {
         return y.kg === up.next[k] && up.prev[k] !== undefined ? { ...y, kg: up.prev[k] } : y;
       });
       return { ...x, sets, up: { ...up, undone: true } };
+    });
+
+  /** One dumbbell in each hand, or one in both. Weights filled in from last time follow the switch (5 kg
+   *  in each hand is one of 10); the ones you typed, and the sets you've done, stay as they are. */
+  const holdOne = (i: number, one: boolean, last: SetEntry[] | null) =>
+    setEx(i, (x) => {
+      const swap = (kg: number) => heldAs({ kg, reps: 0, one: !one }, one).kg;
+      const swapText = (kg: string) => (kg ? String(swap(num(kg))) : kg);
+      const filled = new Set([...(last ?? []).map((s) => String(heldAs(s, !one).kg)), ...(x.up ? [...x.up.prev, ...x.up.next] : [])]);
+      return {
+        ...x, one,
+        sets: x.sets.map((y) => (!num(y.reps) && filled.has(y.kg) ? { ...y, kg: swapText(y.kg) } : y)),
+        up: x.up && { ...x.up, from: swap(x.up.from), to: swap(x.up.to), prev: x.up.prev.map(swapText), next: x.up.next.map(swapText) },
+      };
     });
 
   const toggleWarmup = (i: number, k: number) => {
@@ -367,12 +381,13 @@ export function Log({ route }: { route: Route }) {
 
       {draft.exercises.map((e, i) => {
         const ex = exMap.get(e.exerciseId);
-        const last = lastTime(data, e.exerciseId, draft.date, draft.id);
+        const lastRaw = lastTime(data, e.exerciseId, draft.date, draft.id);
+        const last = lastRaw && lastRaw.map((s) => heldAs(s, !!e.one)); // in today's terms, so the numbers compare
         const prs = preview?.prs.filter((p) => p.exerciseId === e.exerciseId) ?? [];
         const beat = preview?.beats.find((b) => b.exerciseId === e.exerciseId);
         const nextAt = nextPosition(draft.exercises, i, started);
         const setting = settingFor(data, e.exerciseId);
-        const c = cols(ex);
+        const c = cols(ex, e.one);
         return (
           <div key={e.exerciseId} className="ex-block">
             <div className="ex-head">
@@ -380,7 +395,7 @@ export function Log({ route }: { route: Route }) {
                 <ExerciseThumb ex={ex} className="thumb sm" />
                 <div className="grow">
                   <div className="name">{ex?.name ?? 'Unknown exercise'}</div>
-                  <div className="last ellipsis">{last ? `Last: ${workingSets(last).map((s) => fmtSet(ex, s)).join(' · ')}` : 'First time · sets your baseline'}</div>
+                  <div className="last ellipsis">{lastRaw ? `Last: ${fmtSetList(ex, workingSets(lastRaw))}${e.one && !heldOne(lastRaw) ? ' (each hand)' : ''}` : 'First time · sets your baseline'}</div>
                 </div>
               </button>
               {e.target && <span className="tag accent num" title="Your routine's target">{fmtTarget(e.target)}</span>}
@@ -412,6 +427,10 @@ export function Log({ route }: { route: Route }) {
             )}
 
             <SettingNote exerciseId={e.exerciseId} value={setting} equipment={ex?.equipment} />
+
+            {(ex?.oneDumbbell || e.one) && (
+              <Segmented value={e.one ? 'one' : 'each'} options={[['each', 'One in each hand'], ['one', 'One in both hands']]} onChange={(v) => { if ((v === 'one') !== !!e.one) holdOne(i, v === 'one', lastRaw); }} />
+            )}
 
             <div className="set-row set-head">
               <span className="center">Set</span>
@@ -447,8 +466,8 @@ export function Log({ route }: { route: Route }) {
             {showWarmupHint && i === 0 && <p className="tiny muted" style={{ margin: 0 }}>Tap a set's number to mark it as a warm-up. Warm-ups don't count toward stars, records or volume.</p>}
             <div className="row" style={{ gap: 8 }}>
               <button className="btn sm tint grow" onClick={() => setEx(i, (x) => ({ ...x, sets: [...x.sets, { kg: x.sets[x.sets.length - 1]?.kg ?? '', reps: '' }] }))}><Icon name="plus" size={15} stroke={2.6} /> Set</button>
-              {last && (
-                <button className="btn sm grow" onClick={() => setEx(i, (x) => ({ ...x, up: x.up && { ...x.up, undone: true }, sets: last.map((s) => ({ kg: String(s.kg), reps: String(s.reps), ...(s.warmup ? { w: true } : {}) })) }))}>
+              {lastRaw && (
+                <button className="btn sm grow" onClick={() => setEx(i, (x) => ({ ...x, up: x.up && { ...x.up, undone: true }, one: heldOne(lastRaw), sets: lastRaw.map((s) => ({ kg: String(s.kg), reps: String(s.reps), ...(s.warmup ? { w: true } : {}) })) }))}>
                   <Icon name="repeat" size={15} /> Same as last
                 </button>
               )}
