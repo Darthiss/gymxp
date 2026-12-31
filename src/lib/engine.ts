@@ -14,7 +14,7 @@ export const RULES = {
   workMinutes: 30, // …or logged minutes, for a cardio day
   recordCap: 3, // +1 star per record, at most this many per workout
   perfectGoalCap: 5, // goals above this pay like it: nothing should reward skipping rest days
-  importedStarCap: 960, // level 31, Gold Lifter: imported history is a head start, not a shortcut
+  importedStarCap: 960, // level 31, Seasoned Lifter: imported history is a head start, not a shortcut
   challengeStars: 2,
   surpriseStars: 1, // comeback, rain, cold or feriado, once per gym day
   seasonMedalStars: 3,
@@ -36,6 +36,7 @@ export interface Rank {
   color: string;
 }
 
+// No metals here: Bronze, Silver and Gold are the season's and the machines' medals.
 export const RANKS: Rank[] = [
   { minLevel: 1, title: 'Rookie', color: '#9aa3b2' },
   { minLevel: 2, title: 'Beginner', color: '#a3c4a8' },
@@ -43,11 +44,11 @@ export const RANKS: Rank[] = [
   { minLevel: 6, title: 'Committed', color: '#5fd0a0' },
   { minLevel: 8, title: 'Iron Apprentice', color: '#6fb1d6' },
   { minLevel: 10, title: 'Iron Adept', color: '#5a8dee' },
-  { minLevel: 15, title: 'Bronze Lifter', color: '#cd8a4f' },
-  { minLevel: 21, title: 'Silver Lifter', color: '#c7d0dc' },
-  { minLevel: 31, title: 'Gold Lifter', color: '#f5c542' },
-  { minLevel: 38, title: 'Platinum Lifter', color: '#7fe0d6' },
-  { minLevel: 45, title: 'Diamond Lifter', color: '#8fd3ff' },
+  { minLevel: 15, title: 'Steady Lifter', color: '#2ec4d6' },
+  { minLevel: 21, title: 'Strong Lifter', color: '#ff8c69' },
+  { minLevel: 31, title: 'Seasoned Lifter', color: '#f26d9b' },
+  { minLevel: 38, title: 'Veteran Lifter', color: '#b9a2ff' },
+  { minLevel: 45, title: 'Powerhouse', color: '#8fd3ff' },
   { minLevel: 53, title: 'Athlete', color: '#9fe870' },
   { minLevel: 61, title: 'Elite', color: '#b388ff' },
   { minLevel: 70, title: 'Master', color: '#d17bff' },

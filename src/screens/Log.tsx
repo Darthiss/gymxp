@@ -9,6 +9,7 @@ import { WeatherField } from '../components/WeatherField';
 import { back, navigate, type Route } from '../lib/router';
 import { fmtDate, num, nowTime, parseWatchText, plural, today, uid, type WatchImport } from '../lib/util';
 import type { AppData, Exercise, Routine, RoutineItem, Session, SetEntry } from '../lib/types';
+import { endOf, fmtMinutes, minutesBetween, timesOff, withEnd, withMinutes, withStart } from '../lib/workoutTime';
 import { activeRoutines, dayNumber, fmtTarget, goUp, inOrder, loadOrder, moveTo, nextPosition, planFor, repsForSet, routineItems, steppedUp, type GoUp } from '../lib/routines';
 import { ExercisePicker } from '../components/ExercisePicker';
 import { PlateCalc } from '../components/PlateCalc';
@@ -26,6 +27,7 @@ interface Draft {
   id: string;
   date: string;
   startTime: string;
+  endTime?: string; // see lib/workoutTime.ts: it fills in durationMin
   exercises: DraftEx[];
   durationMin: string;
   kcal: string;
@@ -51,12 +53,13 @@ function withMode(d: Draft, mode: LogMode): Draft {
   if ((d.mode ?? 'live') === mode) return d;
   // A start time the app stamped automatically is meaningless once you log afterwards.
   const stamped = d.exercises.length === 0 || d.startTime === '';
-  return { ...d, mode, startTime: mode === 'after' && stamped ? '' : mode === 'live' && !d.startTime ? nowTime() : d.startTime };
+  if (mode === 'after' && stamped) return { ...withEnd(d, ''), mode, startTime: '' };
+  return { ...(mode === 'live' && !d.startTime ? withStart(d, nowTime()) : d), mode };
 }
 
 function fromSession(s: Session): Draft {
   return {
-    id: s.id, date: s.date, startTime: s.startTime ?? '', createdAt: s.createdAt, note: s.note ?? '',
+    id: s.id, date: s.date, startTime: s.startTime ?? '', endTime: s.endTime ?? '', createdAt: s.createdAt, note: s.note ?? '',
     durationMin: str(s.watch?.durationMin), kcal: str(s.watch?.kcal), avgHr: str(s.watch?.avgHr),
     tempC: s.weather?.tempC !== undefined ? String(s.weather.tempC) : '', rain: !!s.weather?.rain,
     exercises: s.exercises.map((e) => ({ exerciseId: e.exerciseId, note: e.note, one: heldOne(e.sets), sets: e.sets.map((x) => ({ kg: String(x.kg), reps: String(x.reps), ...(x.warmup ? { w: true } : {}) })) })),
@@ -74,6 +77,7 @@ function toSession(d: Draft, prev?: Session): Session {
     updatedAt: Date.now(),
     date: d.date || today(),
     startTime: d.startTime || undefined,
+    ...(d.endTime && minutesBetween(d.startTime, d.endTime) !== null ? { endTime: d.endTime } : {}),
     createdAt: prev?.createdAt ?? d.createdAt,
     ...(prev?.estimated ? { estimated: true } : {}),
     note: d.note.trim() || undefined,
@@ -84,12 +88,11 @@ function toSession(d: Draft, prev?: Session): Session {
 }
 
 function applyWatch(d: Draft, w: WatchImport): Draft {
+  const t = withStart(d, w.start ?? d.startTime);
   return {
-    ...d,
-    durationMin: w.dur ? String(w.dur) : d.durationMin,
+    ...(w.dur ? withMinutes(t, String(w.dur)) : t),
     kcal: w.kcal ? String(w.kcal) : d.kcal,
     avgHr: w.hr ? String(w.hr) : d.avgHr,
-    startTime: w.start ?? d.startTime,
   };
 }
 
@@ -156,7 +159,10 @@ export function Log({ route }: { route: Route }) {
     (async () => {
       const q = route.query;
       const p = (k: string) => q.get(k) ?? '';
-      let d = (await getStore().loadDraft<Draft>()) ?? freshDraft(q.get('after') === '1' ? 'after' : 'live');
+      const saved = await getStore().loadDraft<Draft>();
+      // A live workout left empty isn't one: picking it up later would keep its old date and start time.
+      const empty = !!saved && saved.mode !== 'after' && !saved.exercises.length && !saved.durationMin && !saved.note;
+      let d = saved && !empty ? saved : freshDraft(q.get('after') === '1' ? 'after' : 'live');
       if (q.get('after') === '1') d = withMode(d, 'after');
       if (q.has('dur') || q.has('kcal') || q.has('hr')) {
         const w = parseWatchText(['dur', 'kcal', 'hr', 'start'].filter((k) => q.has(k)).map((k) => `${k}=${p(k)}`).join(';'));
@@ -301,6 +307,15 @@ export function Log({ route }: { route: Route }) {
   const infoEx = info ? exMap.get(info) : undefined;
   const after = !editing && draft.mode === 'after';
   const live = !editing && !after && draft.date === today() && !!draft.startTime;
+  const end = endOf(draft);
+  const ended = live && !!draft.endTime && num(draft.durationMin) > 0; // the clock stops once you say when you finished
+  const endField = (
+    <Cell icon={<CellIcon name="history" color="#5e5ce6" />} title={after ? 'Ended at' : 'End time'}
+      sub={timesOff(draft) ? "That doesn't look right. Check both times." : num(draft.durationMin) ? fmtMinutes(num(draft.durationMin)) : 'Works out how long you trained'}>
+      {live && !end && <button className="btn sm tint" onClick={() => set((d) => withEnd(d, nowTime()))}>Now</button>}
+      <PickerField type="time" value={end} label="End time" placeholder="Add time" onChange={(v) => set((d) => withEnd(d, v))} />
+    </Cell>
+  );
   const doneSets = draft.exercises.reduce((n, e) => n + e.sets.filter((x) => num(x.reps) > 0 && !x.w).length, 0);
   const showWarmupHint = !hintSeen() && !draft.exercises.some((e) => e.sets.some((x) => x.w));
   // Live stars count every exercise in the draft, so the third star can't light up after the first one.
@@ -321,8 +336,8 @@ export function Log({ route }: { route: Route }) {
         <div className="row">
           <button className="icon-btn" aria-label="Close" onClick={() => back('')}><Icon name="chevD" size={20} stroke={2.4} /></button>
           <div className="grow center">
-            {live ? <Elapsed since={draft.startTime} /> : <div className="clock" style={{ fontSize: '1.15rem' }}>{editing ? 'Edit workout' : after ? 'Log workout' : fmtDate(draft.date, { weekday: 'short', day: 'numeric', month: 'short' })}</div>}
-            <div className="sub">{live ? `Started ${draft.startTime}` : editing || after ? fmtDate(draft.date, { weekday: 'long', day: 'numeric', month: 'short' }) : 'Past workout'} · {plural(doneSets, 'set')}</div>
+            {ended ? <div className="clock">{fmtMinutes(num(draft.durationMin))}</div> : live ? <Elapsed since={draft.startTime} /> : <div className="clock" style={{ fontSize: '1.15rem' }}>{editing ? 'Edit workout' : after ? 'Log workout' : fmtDate(draft.date, { weekday: 'short', day: 'numeric', month: 'short' })}</div>}
+            <div className="sub">{ended ? `${draft.startTime}–${draft.endTime}` : live ? `Started ${draft.startTime}` : editing || after ? fmtDate(draft.date, { weekday: 'long', day: 'numeric', month: 'short' }) : 'Past workout'} · {plural(doneSets, 'set')}</div>
           </div>
           <div style={{ width: 38, flex: 'none' }} />
         </div>
@@ -345,11 +360,12 @@ export function Log({ route }: { route: Route }) {
               <PickerField type="date" value={draft.date} max={today()} label="Date" placeholder="Pick a date" onChange={(v) => set((d) => ({ ...d, date: v }))} />
             </Cell>
             <Cell icon={<CellIcon name="clock" color="#ff9f0a" />} title="Started at" sub={draft.startTime ? undefined : 'Optional · used for weather and time-of-day trophies'}>
-              <PickerField type="time" value={draft.startTime} label="Start time" placeholder="Add time" onChange={(v) => set((d) => ({ ...d, startTime: v }))} />
+              <PickerField type="time" value={draft.startTime} label="Start time" placeholder="Add time" onChange={(v) => set((d) => withStart(d, v))} />
             </Cell>
-            <Cell icon={<CellIcon name="history" color="#5e5ce6" />} title="Duration" sub="Optional · for your stats">
+            {endField}
+            <Cell icon={<CellIcon name="history" color="#5e5ce6" />} title="Duration" sub="Filled in from the times, or type it">
               <div className="unit-input" style={{ width: 96 }}>
-                <input className="input" inputMode="numeric" placeholder="—" value={draft.durationMin} onChange={(e) => set((d) => ({ ...d, durationMin: e.target.value }))} aria-label="Duration in minutes" style={{ minHeight: 36, paddingLeft: 8, paddingRight: 34 }} />
+                <input className="input" inputMode="numeric" placeholder="—" value={draft.durationMin} onChange={(e) => set((d) => withMinutes(d, e.target.value))} aria-label="Duration in minutes" style={{ minHeight: 36, paddingLeft: 8, paddingRight: 34 }} />
                 <span>min</span>
               </div>
             </Cell>
@@ -489,8 +505,9 @@ export function Log({ route }: { route: Route }) {
               <PickerField type="date" value={draft.date} max={today()} label="Date" placeholder="Pick a date" onChange={(v) => set((d) => ({ ...d, date: v }))} />
             </Cell>
             <Cell icon={<CellIcon name="clock" color="#ff9f0a" />} title="Start time">
-              <PickerField type="time" value={draft.startTime} label="Start time" placeholder="Add time" onChange={(v) => set((d) => ({ ...d, startTime: v }))} />
+              <PickerField type="time" value={draft.startTime} label="Start time" placeholder="Add time" onChange={(v) => set((d) => withStart(d, v))} />
             </Cell>
+            {endField}
           </>
         )}
         <div className="cell static" style={{ display: 'block' }}>
@@ -503,7 +520,7 @@ export function Log({ route }: { route: Route }) {
         {showWatch && (
           <div className="cell static stack" style={{ alignItems: 'stretch', gap: 10 }}>
             <div className="grid-3">
-              <label className="field">Minutes<input className="input center" inputMode="numeric" value={draft.durationMin} onChange={(e) => set((d) => ({ ...d, durationMin: e.target.value }))} /></label>
+              <label className="field">Minutes<input className="input center" inputMode="numeric" value={draft.durationMin} onChange={(e) => set((d) => withMinutes(d, e.target.value))} /></label>
               <label className="field">Active kcal<input className="input center" inputMode="numeric" value={draft.kcal} onChange={(e) => set((d) => ({ ...d, kcal: e.target.value }))} /></label>
               <label className="field">Avg ♥ bpm<input className="input center" inputMode="numeric" value={draft.avgHr} onChange={(e) => set((d) => ({ ...d, avgHr: e.target.value }))} /></label>
             </div>

@@ -33,7 +33,10 @@ export function Progress({ route }: { route: Route }) {
   );
 }
 
+const PAGE = 12; // workouts shown before "Show more"
+
 function Workouts() {
+  const [shown, setShown] = useState(PAGE);
   const data = useData();
   const g = useGame();
   const exMap = useExerciseMap();
@@ -57,14 +60,15 @@ function Workouts() {
   }, [sessions]);
 
   const byMonth = useMemo(() => {
-    const m = new Map<string, typeof sessions>();
-    for (const s of sessions) {
+    const m = new Map<string, { list: typeof sessions; days: Set<string> }>(); // the days count the whole month, shown or not
+    sessions.forEach((s, i) => {
       const k = s.date.slice(0, 7);
-      if (!m.has(k)) m.set(k, []);
-      m.get(k)!.push(s);
-    }
-    return [...m.entries()];
-  }, [sessions]);
+      if (!m.has(k)) m.set(k, { list: [], days: new Set() });
+      m.get(k)!.days.add(s.date);
+      if (i < shown) m.get(k)!.list.push(s);
+    });
+    return [...m.entries()].filter(([, x]) => x.list.length);
+  }, [sessions, shown]);
 
   if (!sessions.length)
     return (
@@ -107,14 +111,16 @@ function Workouts() {
         </div>
       )}
 
-      {byMonth.map(([month, list]) => (
+      {byMonth.map(([month, { list, days }]) => (
         <div key={month} className="stack" style={{ gap: 10 }}>
-          <div className="section-title">{fmtDate(`${month}-01`, { month: 'long', year: 'numeric' })} · {plural(new Set(list.map((s) => s.date)).size, 'visit')}</div>
+          <div className="section-title">{fmtDate(`${month}-01`, { month: 'long', year: 'numeric' })} · {plural(days.size, 'visit')}</div>
           <div className="group">
             {list.map((s) => <WorkoutRow key={s.id} s={s} r={g.sessions.get(s.id)} exMap={exMap} />)}
           </div>
         </div>
       ))}
+
+      {shown < sessions.length && <button className="btn block" onClick={() => setShown((n) => n + PAGE * 2)}>Show more</button>}
 
       <div className="group">
         <Cell href="#/import" icon={<CellIcon name="download" color="#0a84ff" />} title="Import past workouts" sub="Add training you did before Bro" />

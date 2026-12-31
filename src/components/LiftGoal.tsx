@@ -6,8 +6,8 @@ import { useGame } from '../lib/game';
 import { currentKg } from '../lib/body';
 import { liftBenchmarks, liftGoalPct, type Benchmark } from '../lib/liftGoal';
 import { num } from '../lib/util';
-import { Icon } from './Icon';
 import { InfoLine, ProgressBar, Ring, Sheet, toast } from './ui';
+import { GoalCell, GoalRow } from './Progression';
 import type { LiftGoal } from '../lib/types';
 
 const pctText = (p: number) => `${Math.round(p * 100)}%`;
@@ -70,16 +70,9 @@ export function LiftGoalRow({ goal }: { goal: LiftGoal }) {
   const bs = useBenchmarks(goal);
   const pct = liftGoalPct(bs);
   return (
-    <a href="#/progress?tab=lifts" className="card card-link row" style={{ gap: 14 }}>
-      <Ring pct={pct} size={48} stroke={4.5} color={pct >= 1 ? 'var(--gold)' : 'var(--accent)'}>
-        <span className="display" style={{ fontSize: '0.8rem' }}>{pctText(pct)}</span>
-      </Ring>
-      <div className="grow" style={{ minWidth: 0 }}>
-        <div className="bold">Lift {goal.name}</div>
-        <div className="tiny dim ellipsis">{bs.map((b) => `${b.title} ${pctText(b.pct)}`).join(' · ')}</div>
-      </div>
-      <Icon name="chevR" size={18} style={{ color: 'var(--muted)' }} />
-    </a>
+    <GoalCell href="#/progress?tab=lifts">
+      <GoalRow icon="🤲" title={`Lift ${goal.name}`} sub={bs.map((b) => `${b.title} ${pctText(b.pct)}`).join(' · ')} pct={pct} color={pct >= 1 ? 'var(--gold)' : undefined} />
+    </GoalCell>
   );
 }
 

@@ -14,7 +14,7 @@
   --grid: rgba(255, 255, 255, 0.07);
   --text: #f5f5f7;
   --text-2: rgba(235, 235, 245, 0.64);
-  --muted: rgba(235, 235, 245, 0.4);
+  --muted: rgba(235, 235, 245, 0.55); /* the faintest text: 4.5:1 on every surface */
   --accent-rgb: 195 247 58;
   --accent: #c3f73a;
   --accent-2: #62e89b;
@@ -151,7 +151,7 @@ p { margin: 0; }
 }
 .tabbar .pill a {
   flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 999px;
-  color: var(--text-2); font-size: 0.66rem; font-weight: 600; letter-spacing: 0; transition: color 0.2s, background 0.25s var(--ease);
+  color: var(--text-2); font-size: 0.69rem; font-weight: 600; letter-spacing: -0.01em; transition: color 0.2s, background 0.25s var(--ease);
 }
 .tabbar .pill a.active { color: var(--accent); background: rgba(255, 255, 255, 0.1); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06); }
 .tabbar .pill a:active { transform: scale(0.94); }
@@ -171,7 +171,8 @@ p { margin: 0; }
 }
 .tabbar .pill .menu-tab.active { color: var(--accent); background: rgba(255, 255, 255, 0.1); }
 .tabbar .pill .menu-tab:active { transform: scale(0.94); }
-@media (max-width: 380px) { .tabbar .pill a { font-size: 0.62rem; } }
+@media (max-width: 380px) { .tabbar .pill a { letter-spacing: -0.035em; } }
+@media (max-width: 340px) { .tabbar .pill a { font-size: 0.6rem; } } /* the smallest phones: five labels only fit smaller */
 
 /* Desktop: a real sidebar (brand, New workout, roomy icon + label rows). */
 @media (min-width: 900px) {
@@ -224,7 +225,7 @@ button.cell:active, a.cell:active { background: rgba(255, 255, 255, 0.05); }
 .cell-title { font-weight: 550; }
 .cell-sub { font-size: 0.8rem; color: var(--text-2); margin-top: 1px; }
 .cell-value { color: var(--text-2); font-variant-numeric: tabular-nums; text-align: right; }
-.cell input.bare, .cell select.bare { background: none; border: 0; color: var(--text-2); text-align: right; font-size: 16px; padding: 4px 0; outline: none; min-width: 0; }
+.cell input.bare, .cell select.bare { background: none; border: 0; color: var(--text-2); text-align: right; font-size: 16px; padding: 4px 0; min-height: 40px; outline: none; min-width: 0; }
 /* iOS Safari draws nothing for an empty date/time input, so the empty state shows a label with the
    real input stretched invisibly over it: any tap on the label opens the native picker. */
 .picker-field { position: relative; display: inline-flex; align-items: center; justify-content: flex-end; min-width: 96px; min-height: 36px; }
@@ -251,16 +252,17 @@ button.cell:active, a.cell:active { background: rgba(255, 255, 255, 0.05); }
 .btn.tint { background: var(--accent-soft); color: var(--accent); }
 .btn.block { width: 100%; }
 .btn.big { min-height: 58px; font-size: 1.08rem; font-family: var(--font-round); font-weight: 800; }
-.btn.sm { min-height: 36px; padding: 6px 14px; font-size: 0.86rem; }
+.btn.sm { min-height: 40px; padding: 6px 14px; font-size: 0.86rem; }
 .btn.dashed { background: transparent; box-shadow: inset 0 0 0 1.5px var(--fill-2); color: var(--text-2); }
 .icon-btn {
-  width: 38px; height: 38px; display: inline-grid; place-items: center; border-radius: 50%; flex: none;
+  width: 44px; height: 44px; display: inline-grid; place-items: center; border-radius: 50%; flex: none;
   background: var(--fill); border: 0; cursor: pointer; color: var(--text); text-decoration: none; font-size: 1rem;
   transition: transform 0.16s var(--ease), background 0.2s;
 }
 .icon-btn:active { transform: scale(0.9); }
 .icon-btn.glass { background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge); }
-.icon-btn.plain { background: transparent; color: var(--text-2); }
+.icon-btn.plain { background: transparent; color: var(--text-2); margin: -3px; } /* takes 38px of room, answers to 44 */
+.set-row .icon-btn.plain { margin: 0 -5px; }
 
 label.field, div.field { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; font-weight: 550; color: var(--text-2); }
 .input, select.input, textarea.input {
@@ -280,8 +282,8 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0; margin: 0 -16px; padding-inline: 16px; scrollbar-width: none; scroll-padding-inline: 16px; }
 .chips::-webkit-scrollbar { display: none; }
 .chip {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 14px; height: 34px; border-radius: 999px; border: 0;
-  background: var(--fill); font-size: 0.86rem; font-weight: 600; cursor: pointer; color: var(--text); white-space: nowrap; text-decoration: none;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 15px; height: 40px; border-radius: 999px; border: 0;
+  background: var(--fill); font-size: 0.88rem; font-weight: 600; cursor: pointer; color: var(--text); white-space: nowrap; text-decoration: none;
   transition: background 0.2s, color 0.2s, transform 0.16s var(--ease);
 }
 .chip:active { transform: scale(0.95); }
@@ -294,7 +296,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 
 /* Segmented control */
 .tabs { display: flex; background: var(--fill); border-radius: 999px; padding: 3px; gap: 2px; }
-.tabs button { flex: 1; border: 0; background: transparent; height: 34px; border-radius: 999px; color: var(--text-2); cursor: pointer; font-weight: 650; font-size: 0.86rem; transition: background 0.25s var(--ease), color 0.2s; }
+.tabs button { flex: 1; border: 0; background: transparent; height: 40px; border-radius: 999px; color: var(--text-2); cursor: pointer; font-weight: 650; font-size: 0.86rem; transition: background 0.25s var(--ease), color 0.2s; }
 .tabs button.on { background: rgba(255, 255, 255, 0.17); color: var(--text); box-shadow: var(--glass-edge), 0 3px 10px rgba(0, 0, 0, 0.3); }
 
 /* ---------- Progress primitives ---------- */
@@ -329,7 +331,7 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .player .meta b { color: var(--text); font-weight: 650; }
 .rank-title { font-weight: 800; font-size: 1.15rem; }
 .lvl-tile { width: 64px; height: 64px; border-radius: 20px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1.5px currentColor; }
-.lvl-tile small { font-size: 0.56rem; font-weight: 750; letter-spacing: 0.1em; color: var(--text-2); }
+.lvl-tile small { font-size: 0.69rem; font-weight: 750; letter-spacing: 0.05em; color: var(--text-2); }
 .lvl-tile b { font-family: var(--font-round); font-size: 1.6rem; font-weight: 850; font-variant-numeric: tabular-nums; margin-top: 2px; }
 
 /* ---------- Stars ---------- */
@@ -383,9 +385,9 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .split .l { font-size: 0.7rem; color: var(--text-2); margin-top: 3px; font-weight: 600; }
 
 /* Week strip */
-.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.week .d { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.68rem; font-weight: 650; color: var(--muted); }
-.week .d i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); color: var(--accent-ink); }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.week .d { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 0.72rem; font-weight: 650; color: var(--muted); }
+.week .d i { width: min(36px, 100%); aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); color: var(--accent-ink); }
 .week .d.on i { background: linear-gradient(180deg, #d6fc66, var(--accent) 65%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 0 16px rgb(var(--accent-rgb) / 0.3); }
 .week .d.today { color: var(--text); }
 .week .d.today i { box-shadow: inset 0 0 0 2px var(--text); }
@@ -409,12 +411,13 @@ select.input { appearance: none; -webkit-appearance: none; background-image: lin
 .goal .gi { font-size: 1.1rem; line-height: 1; }
 .goal .gt { font-weight: 600; font-size: 0.94rem; line-height: 1.25; }
 .goal .gs { font-size: 0.78rem; color: var(--text-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
-.goal.done { opacity: 0.55; }
+.goal.done .gt { color: var(--text-2); }
+.goal.done .star-chip { opacity: 0.75; }
 .goal.done .gt { text-decoration: line-through; text-decoration-color: var(--muted); }
 
 /* Workout rows: calendar date tile */
 .date-tile { width: 46px; height: 50px; border-radius: 14px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; flex: none; line-height: 1; }
-.date-tile .wd { font-size: 0.6rem; font-weight: 800; color: var(--danger); letter-spacing: 0.06em; text-transform: uppercase; }
+.date-tile .wd { font-size: 0.69rem; font-weight: 800; color: var(--danger); letter-spacing: 0.03em; text-transform: uppercase; }
 .date-tile .dd { font-family: var(--font-round); font-size: 1.3rem; font-weight: 800; margin-top: 3px; }
 
 /* ---------- Exercises ---------- */
@@ -471,7 +474,7 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .goal-row .bar { grid-column: 2 / 4; }
 /* ---------- Routines ---------- */
 .routine-card { gap: 6px; }
-.day-no { display: inline-grid; place-items: center; flex: none; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 0.68rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.day-no { display: inline-grid; place-items: center; flex: none; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; font-size: 0.69rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
 .day-no.big { min-width: 28px; height: 28px; box-shadow: none; background: var(--fill); color: var(--text); font-family: var(--font-round); font-size: 0.95rem; }
 .thumbs { display: flex; margin-top: 6px; }
 .thumbs .thumb { box-shadow: 0 0 0 2.5px var(--surface); margin-right: -6px; font-size: 0.75rem; }
@@ -486,13 +489,13 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
   font-variant-numeric: tabular-nums; transition: background 0.2s, color 0.2s, transform 0.16s var(--spring);
 }
 .set-dot b { font-family: var(--font-round); font-size: 1.05rem; font-weight: 800; }
-.set-dot small { font-size: 0.58rem; font-weight: 650; color: var(--text-2); margin-top: 2px; }
+.set-dot small { font-size: 0.69rem; font-weight: 650; color: var(--text-2); margin-top: 2px; }
 .set-dot:active { transform: scale(0.9); }
 .set-dot.done { background: var(--accent); color: var(--accent-ink); }
 .stepper { display: flex; align-items: center; justify-content: space-between; min-height: 46px; border-radius: 16px; background: var(--surface-2); color: var(--text); }
 .stepper span { font-size: 1.05rem; font-weight: 700; }
 .stepper button { width: 38px; height: 46px; display: grid; place-items: center; border: 0; background: none; color: var(--accent); cursor: pointer; }
-.set-head { font-size: 0.68rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.set-head { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .unit-input { position: relative; }
 .unit-input .input { padding-right: 40px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; font-family: var(--font-round); font-size: 17px; min-height: 44px; border-radius: 14px; }
 .unit-input span { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-size: 0.74rem; font-weight: 600; pointer-events: none; }
@@ -598,6 +601,8 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .ladder .rung.current { background: rgba(255, 255, 255, 0.05); }
 .you-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--text); color: #000; font-size: 0.7rem; font-weight: 750; vertical-align: 0.1em; }
 .ladder .dot { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; color: #000; }
+.ladder .rung.ahead .bold { color: var(--text-2); }
+.ladder .rung.ahead .dot { opacity: 0.45; }
 /* A trophy ladder in a sheet: ticked once won, ringed for the next one, empty after it */
 .sheet .rung .dot { background: var(--rar); }
 .sheet .rung.locked .dot { background: none; box-shadow: inset 0 0 0 1.5px var(--fill-2); }
@@ -701,7 +706,7 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .band-high { --band: var(--bm-high); }
 .bodymap { --bm-cut: var(--surface); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; justify-items: center; }
 .bodymap figure { margin: 0; width: 100%; max-width: var(--bm-w, 150px); display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.bodymap figcaption { font-size: 0.64rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.bodymap figcaption { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .bm { display: block; width: 100%; height: auto; overflow: visible; }
 .bm path { stroke: var(--bm-cut); stroke-width: 1.1; stroke-linejoin: round; }
 .bm .base { fill: var(--bm-base); }
@@ -711,12 +716,12 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .bm-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 4px; flex: none; background: var(--band); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
 .bm-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; font-size: 0.74rem; font-weight: 600; color: var(--text-2); }
 .bm-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.bm-legend small { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.bm-legend small { font-size: 0.7rem; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
 /* Where a muscle sits on the weekly scale (0 to 25 sets) */
 .band-scale { position: relative; display: grid; grid-template-columns: 4fr 6fr 10fr 5fr; gap: 2px; height: 10px; }
 .band-scale > i { border-radius: 3px; background: var(--band); }
 .band-scale .mark { position: absolute; top: -4px; width: 4px; height: 18px; border-radius: 2px; background: #fff; transform: translateX(-50%); box-shadow: 0 0 0 2px var(--sheet); }
-.band-ticks { position: relative; height: 16px; margin-top: 4px; font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.band-ticks { position: relative; height: 16px; margin-top: 4px; font-size: 0.7rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .band-ticks span { position: absolute; transform: translateX(-50%); }
 .band-ticks span:first-child { transform: none; }
 
@@ -757,6 +762,27 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
   background: var(--surface-2); box-shadow: inset 0.5px 0.5px 0 rgba(255, 255, 255, 0.1);
 }
 .loading { display: grid; justify-items: center; gap: 12px; }
+
+/* A ring with its name under it */
+.ring-label { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 0.7rem; font-weight: 650; color: var(--text-2); white-space: nowrap; }
+.ring-label .display { font-size: 0.92rem; color: var(--text); }
+
+/* Small controls answer to a finger a bit wider than they look (44px where there's room). */
+.do-next, .set-row .idx, .info-line, .section-head a, .section-head button, .section-toggle, .btn.ghost.sm, .tabbar .menu-tab { position: relative; }
+.do-next::after, .set-row button.idx::after, .info-line::after, .section-head a::after, .section-head button::after, .section-toggle::after, .btn.ghost.sm::after, .tabbar .menu-tab::after { content: ''; position: absolute; inset: -9px -6px; }
+.section-head a::after, .section-head button::after { inset: -12px -8px; }
+.tabbar .menu-tab::after { inset: 0 -2px 0 -9px; }
+
+/* The phone's own settings: solid bars instead of glass, and stronger text and edges. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root { --glass: #232427; --glass-blur: none; }
+  .overlay, .reveal { backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .overlay { background: rgba(0, 0, 0, 0.85); }
+  .room-panel.glass { background: var(--sheet); }
+}
+@media (prefers-contrast: more) {
+  :root { --text-2: rgba(235, 235, 245, 0.86); --muted: rgba(235, 235, 245, 0.74); --line: rgba(255, 255, 255, 0.28); --card-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.24); }
+}
 
 /* ---------- Bro's gym: a 3D room over a soft spotlight ---------- */
 /* Nothing in the room selects as text: on iOS a long press would otherwise bring up the magnifier. */

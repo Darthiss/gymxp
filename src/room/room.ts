@@ -213,9 +213,9 @@ export function loadLine(l: StationLoad): string {
 
 export const ROOM_SIZES: { minLevel: number; size: number; rank: string }[] = [
   { minLevel: 1, size: 10, rank: 'Rookie' },
-  { minLevel: 15, size: 11, rank: 'Bronze Lifter' },
-  { minLevel: 31, size: 12, rank: 'Gold Lifter' },
-  { minLevel: 45, size: 13, rank: 'Diamond Lifter' },
+  { minLevel: 15, size: 11, rank: 'Steady Lifter' },
+  { minLevel: 31, size: 12, rank: 'Seasoned Lifter' },
+  { minLevel: 45, size: 13, rank: 'Powerhouse' },
 ];
 
 export function roomSize(level: number): number {

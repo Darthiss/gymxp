@@ -90,7 +90,7 @@ function Overview() {
             const current = r === L.rank;
             const reached = i <= idx;
             return (
-              <div key={r.title} className={`rung${current ? ' current' : ''}`} aria-current={current ? 'step' : undefined} style={{ opacity: reached ? 1 : 0.5 }}>
+              <div key={r.title} className={`rung${current ? ' current' : ''}${reached ? '' : ' ahead'}`} aria-current={current ? 'step' : undefined}>
                 <span className="dot" style={{ background: r.color }}>{reached && !current && <Icon name="check" size={11} stroke={3.5} />}</span>
                 <span className="grow">
                   <span className="bold" style={{ color: current ? r.color : undefined }}>{r.title}</span>

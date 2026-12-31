@@ -67,11 +67,11 @@ export function Body() {
       {!p.sex && entries.length > 0 && (
         <div className="notice small">Set your sex in Settings, so body fat, healthy ranges and your pace use the right formulas.</div>
       )}
+      <LogForm entries={entries} p={p} />
       <PhaseCard s={summary} nowKg={week?.kg ?? 0} sex={p.sex} onEdit={() => setEditPhase(true)} />
       {entries.length > 0 && <WeightCard entries={entries} p={p} />}
       {entries.some((e) => e.waistCm) && <CompositionCard entries={entries} p={p} comp={comp} since={phase?.start} />}
       {entries.length > 0 && <MeasuresCard entries={entries} p={p} since={phase?.start} />}
-      <LogForm entries={entries} p={p} />
       <History entries={entries} />
       {editPhase && <PhaseSheet p={p} onClose={() => setEditPhase(false)} />}
     </div>
@@ -221,14 +221,16 @@ function WeightCard({ entries, p }: { entries: WeightEntry[]; p: Profile }) {
         </div>
         <div className="row" style={{ gap: 8 }}>
           {whtr !== null && (
-            <Ring pct={Math.min(1, Math.max(0, (whtr - 0.3) / 0.4))} size={58} stroke={5} color={whtr >= WHTR_MIN && whtr < WHTR_MAX ? 'var(--accent)' : 'var(--fire)'}>
-              <div style={{ lineHeight: 1 }}><div className="display" style={{ fontSize: '0.95rem' }}>{whtr.toFixed(2)}</div><div style={{ fontSize: '0.5rem', color: 'var(--text-2)', fontWeight: 700 }}>WAIST÷HT</div></div>
-            </Ring>
+            <div className="ring-label">
+              <Ring pct={Math.min(1, Math.max(0, (whtr - 0.3) / 0.4))} size={52} stroke={5} color={whtr >= WHTR_MIN && whtr < WHTR_MAX ? 'var(--accent)' : 'var(--fire)'}><span className="display">{whtr.toFixed(2)}</span></Ring>
+              Waist ÷ ht
+            </div>
           )}
           {bmi !== null && (
-            <Ring pct={Math.min(1, Math.max(0, (bmi - 15) / 20))} size={58} stroke={5} color={bmi >= 18.5 && bmi < 25 ? 'var(--accent)' : 'var(--fire)'}>
-              <div style={{ lineHeight: 1 }}><div className="display" style={{ fontSize: '0.95rem' }}>{fmtNum(bmi, 1)}</div><div style={{ fontSize: '0.55rem', color: 'var(--text-2)', fontWeight: 700 }}>BMI</div></div>
-            </Ring>
+            <div className="ring-label">
+              <Ring pct={Math.min(1, Math.max(0, (bmi - 15) / 20))} size={52} stroke={5} color={bmi >= 18.5 && bmi < 25 ? 'var(--accent)' : 'var(--fire)'}><span className="display">{fmtNum(bmi, 1)}</span></Ring>
+              BMI
+            </div>
           )}
         </div>
       </div>
@@ -243,7 +245,7 @@ function WeightCard({ entries, p }: { entries: WeightEntry[]; p: Profile }) {
           {p.sex === 'female' && <p>Around your period, water retention can add about half a kilo or more for a few days. The rate compares weeks 4 weeks apart, which lines up with a typical cycle, so it mostly cancels out. A heavier week around your period isn't fat.</p>}
           {goal && trend !== null && <p>Your goal weight is judged on the average of your last 3 weigh-ins: {fmtNum(trend, 1)} kg now.</p>}
           {whtr !== null && <p><b>Waist ÷ height {whtr.toFixed(2)}:</b> {whtrLabel(whtr)}. Under 0.5 is the commonly used healthy cut-off, and muscle doesn't distort it.</p>}
-          {bmi !== null && <p><b>BMI {fmtNum(bmi, 1)}:</b> {bmiLabel(bmi)}. BMI can't tell muscle from fat, so people who lift often read high{whtr === null ? '. Add your waist below for a better guide' : ''}.</p>}
+          {bmi !== null && <p><b>BMI {fmtNum(bmi, 1)}:</b> {bmiLabel(bmi)}. BMI can't tell muscle from fat, so people who lift often read high{whtr === null ? '. Add your waist for a better guide' : ''}.</p>}
           <p>{DISCLAIMER}</p>
         </>}>
           {DISCLAIMER_SHORT}
@@ -393,19 +395,24 @@ function LogForm({ entries, p }: { entries: WeightEntry[]; p: Profile }) {
     toast(measured ? '📏 Weigh-in and measurements saved' : '⚖️ Weigh-in saved');
   };
 
+  const save = <button className="btn primary grow" style={{ minWidth: 120 }} onClick={add}><Icon name="check" size={18} stroke={2.8} /> {open && existing && !kg.trim() ? 'Add to this weigh-in' : 'Save'}</button>;
+
   return (
     <div className="stack">
       <div className="section-title">Log a weigh-in</div>
       <div className="grid-2">
         <div className="unit-input">
-          <input className="input" inputMode="decimal" placeholder={existing ? String(existing.kg) : latest ? String(latest.kg) : '75.0'} value={kg} onChange={(e) => setKg(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Bodyweight in kg" />
+          <input className="input" inputMode="decimal" placeholder={existing ? String(existing.kg) : latest ? String(latest.kg) : '75.0'} value={kg} onChange={(e) => setKg(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} aria-label="Bodyweight in kg" style={{ height: '100%' }} />
           <span>kg</span>
         </div>
         <input className="input" type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value || today())} aria-label="Date" />
       </div>
-      <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
-        <Icon name={open ? 'chevU' : 'chevD'} size={15} /> Measurements{waistDue ? ' · waist due' : ''}
-      </button>
+      <div className="row" style={{ flexWrap: 'wrap' }}>
+        <button className="btn" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+          <Icon name={open ? 'chevU' : 'chevD'} size={15} /> Measurements{waistDue ? ' · waist due' : ''}
+        </button>
+        {!open && save}
+      </div>
       {open && (
         <div className="stack" style={{ gap: 10 }}>
           <div className="measure-grid">
@@ -421,12 +428,15 @@ function LogForm({ entries, p }: { entries: WeightEntry[]; p: Profile }) {
           </InfoLine>
         </div>
       )}
-      <button className="btn primary block" onClick={add}><Icon name="check" size={18} stroke={2.8} /> {existing && !kg.trim() ? 'Add to this weigh-in' : 'Save'}</button>
+      {open && save}
     </div>
   );
 }
 
+const RECENT = 7; // weigh-ins shown before "Show all"
+
 function History({ entries }: { entries: WeightEntry[] }) {
+  const [all, setAll] = useState(false);
   if (!entries.length) return <Empty title="No weigh-ins yet">Weigh in 3–4 mornings a week. Your week average shows whether you're really gaining or losing, and it makes assisted machines count correctly.</Empty>;
   const del = (id: string) =>
     getStore().update((d) => {
@@ -437,7 +447,7 @@ function History({ entries }: { entries: WeightEntry[] }) {
     <div className="stack">
       <div className="section-title">History</div>
       <div className="group">
-        {[...entries].reverse().map((w) => {
+        {[...entries].reverse().slice(0, all ? undefined : RECENT).map((w) => {
           const ms = ALL.filter((k) => w[k]).map((k) => `${LABEL[k].toLowerCase()} ${w[k]}`);
           return (
             <Cell key={w.id} title={fmtDate(w.date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })} sub={ms.length ? `${ms.join(' · ')} cm` : undefined}>
@@ -446,6 +456,7 @@ function History({ entries }: { entries: WeightEntry[] }) {
             </Cell>
           );
         })}
+        {!all && entries.length > RECENT && <button className="cell more" onClick={() => setAll(true)}>Show all {entries.length}</button>}
       </div>
     </div>
   );

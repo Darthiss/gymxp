@@ -140,7 +140,7 @@ A normal workout is therefore a guaranteed 2 stars. That's deliberate: no real w
 
 **Edge cases:**
 - **Two workouts in a day** are scored as one gym day, so 3 stars is the daily maximum.
-- **Imported from memory** (`estimated`) can't earn ★3, pay for records, add the +2 to machine medals or complete legend challenges, because the numbers are guesses. It does count for attendance: the streak, Perfect Weeks and trophies. Imported workouts also stop paying stars at 960★ (Gold Lifter), so typing in old training is a head start and can't buy the top ranks.
+- **Imported from memory** (`estimated`) can't earn ★3, pay for records, add the +2 to machine medals or complete legend challenges, because the numbers are guesses. It does count for attendance: the streak, Perfect Weeks and trophies. Imported workouts also stop paying stars at 960★ (Seasoned Lifter), so typing in old training is a head start and can't buy the top ranks.
 - **First workout ever** earns all 3 stars, whatever its size, so the game starts with a win.
 - **Deload weeks** simply don't earn ★3, and the following week beats them easily.
 
@@ -152,19 +152,19 @@ A rank is just the name and color of a band of levels, with no visit requirement
 
 | Rank | Level | Solid 3× | Flawless 5× | | Rank | Level | Solid 3× | Flawless 5× |
 |---|---|---|---|---|---|---|---|---|
-| Rookie | 1 | Start | Start | | Platinum Lifter | 38 | 17 months | 10 months |
-| Beginner | 2 | First workout | First workout | | Diamond Lifter | 45 | 2 years | 13 months |
+| Rookie | 1 | Start | Start | | Veteran Lifter | 38 | 17 months | 10 months |
+| Beginner | 2 | First workout | First workout | | Powerhouse | 45 | 2 years | 13 months |
 | Regular | 4 | Week 1 | Week 1 | | Athlete | 53 | 2.8 years | 1.5 years |
 | Committed | 6 | Week 2 | Week 1 | | Elite | 61 | 3.9 years | 2 years |
 | Iron Apprentice | 8 | Week 3 | Week 2 | | Master | 70 | 5.2 years | 2.7 years |
 | Iron Adept | 10 | Week 5 | Week 2 | | Grandmaster | 84 | 7.7 years | 3.9 years |
-| Bronze Lifter | 15 | 3 months | Week 6 | | Titan | 100 | 11 years | 5.6 years |
-| Silver Lifter | 21 | 5 months | 3 months | | Demigod | 112 | 14 years | 7.2 years |
-| Gold Lifter | 31 | 11 months | 6 months | | **Olympian** | **125** | **18 years** | **9 years** |
+| Steady Lifter | 15 | 3 months | Week 6 | | Titan | 100 | 11 years | 5.6 years |
+| Strong Lifter | 21 | 5 months | 3 months | | Demigod | 112 | 14 years | 7.2 years |
+| Seasoned Lifter | 31 | 11 months | 6 months | | **Olympian** | **125** | **18 years** | **9 years** |
 
 **Olympian is about 2,500 logged workouts,** however you get there. That's roughly a decade of hard training, close to what elite athletes put in: [Britain's 2012 Olympic track and field athletes averaged about 7 years of practice](https://journalofexpertise.org/articles/volume2_issue3), though [it varies a lot by sport](https://doaj.org/article/15c5062ea6cd4704b4cce604c77571d4). Nobody gets there in under 7 years, and that takes training every single day without a miss. See the [balance review](#balance-review-november-2026).
 
-Bronze sits at the end of the first quarter, Silver inside the 4–7 months when a gym habit tends to form, and Gold at about the one-year mark. Levels keep coming between ranks, and the summit is slow on purpose: near Olympian, a level takes 2–4 months.
+Steady Lifter sits at the end of the first quarter, Strong Lifter inside the 4–7 months when a gym habit tends to form, and Seasoned Lifter at about the one-year mark. Ranks never take a metal's name: those belong to the season and machine medals. Until December 2026 five ranks were metals (Bronze to Diamond Lifter), so you could be Bronze, Silver and Gold at once; only the names and colors changed. Levels keep coming between ranks, and the summit is slow on purpose: near Olympian, a level takes 2–4 months.
 
 ### Streak, Perfect Weeks and flames
 
@@ -276,23 +276,23 @@ Sketches from the design, November 2026. The live screens have moved on in the d
  │   One more for a Perfect Week  +6★     │
  └────────────────────────────────────────┘
 
- [ ▶  Start workout                        ]
-      Beat your last time for all 3 stars
- (Log it afterwards)  (Up next: Day B)
+ [ ▶  Start Day B · Pull                   ]
+      5 exercises · 16 sets
+ (See the plan)  (Log it afterwards)  (Day A)  (Something else)
 
- ┌────────────────────────────────────────┐
- │  LVL 23 · Silver Lifter                │
- │  ★ ▓▓▓▓▓▓▓▓▓▓▓░░░░░  31 / 47           │
- └────────────────────────────────────────┘
-
- This week    🦵 Train legs              +2★
- Closest      🛡️ Centurion · 92 of 100 visits
+ Goals        🛡️ Centurion · 92 of 100 visits  +3★
+              🦵 Train legs · this week        +2★
+              ㉓ Strong Lifter · 16★ to level 24
 
  Recent       Tue · Legs            ★ ★ ★
               Sat · Chest & Arms    ★ ★ ☆
+
+ Your gym     11 machines earned
 ```
 
-Only when a week is truly at risk (no workout by Thursday), the top card says: **"Train by Sunday to keep your 14-week streak."** If a shield would cover it, it says so. There's no alarm on a normal week. "Closest" picks the goal nearest to done and skips Common trophies, so it's always worth chasing.
+The main button starts the routine that's due, by name. With no routines, or once you've trained today, it opens an empty log as before. Everything you might aim for is one list, Goals, so the week and the button stand out.
+
+Only when a week is truly at risk (no workout by Thursday), the top card says: **"Train by Sunday to keep your 14-week streak."** If a shield would cover it, it says so. There's no alarm on a normal week. The first goal is the one nearest to done, and it skips Common trophies, so it's always worth chasing.
 
 ### The logger: the ghost of your last workout
 
@@ -600,7 +600,7 @@ A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner
 | Your heaviest set on it | Its load. Bars and the leg press carry the plates you'd really load, in competition colours (25 red, 20 blue, 15 yellow, 10 green, then smaller change plates), worked out from the logged weight less the bar. A weight stack is drawn mid-rep, with the plates your best pins (5 kg each) lifted off the rest. The adjustable bench has your heaviest pair of dumbbells, sized by weight. The squat rack shows your squat and the platform your deadlift, even if a shrug or hip thrust there went heavier. Assisted, timed and bodyweight-plus sets load nothing. It's the heaviest set ever, so like everything else it never goes down |
 | Trophies | The trophy cabinet: a shelf for each group on the Trophies tab, each trophy a figure on a base, like a real one. The figure says what it's for, one per trophy category: a sneaker for visits, a torch for streaks, a calendar with a tick for Perfect Weeks, a laurel for seasons, a cup for habits, three stars for All-Stars, a podium for records, a rising chart for getting stronger, a medal for machine medals, a loaded bar for strength, a plate for volume, a kettlebell for sets, an hourglass for time, a flame for calories, a globe for exploring, an umbrella for weather, a gift for holidays, a bolt for specials and scales for the body. Its colour says the rarity (bronze, blue, purple, gold, pink), and legendary and mythic ones glow. A ladder of tiers stands once, as its best tier, a little bigger per tier. Empty spots show faint outlines of figures still to come, a gold bar along each shelf fills with that group, and a brass plate keeps the count. Its card shows each shelf's progress and the trophy you're closest to, and opens up close: every trophy drawn, named, with its category and tiers |
 | Gym visits | Motivational posters starring Bro, a new one at 1, 5, 10, 20, 30, 40, 50, 75, 100, 150, 250, 500, 750, 1,000, 1,500 and 2,500 visits: "Hang in there", "Rest is training too", "Leg day: Bro has no legs. Train yours.", "Cardio: Bro rolls. You run." and so on, so long-time members keep finding new ones. The best few are sold in the shop instead: Bro holding up a six-pack of eggs, a bar bending under its plates, a form check in the mirror and a spotter. They cheer, joke or say rest, and never guilt. Only the newest goes up by itself; the rest wait in storage. Tap one to look at it up close. "Just do it" became "Just lift it", since the original is a brand's slogan: the jokes are always our own |
-| Rank | The rank banner, and a bigger room: 10×10 at the start, 11×11 at Bronze Lifter, 12×12 at Gold Lifter and 13×13 at Diamond Lifter. It started at 7×7, which felt cramped on a phone with a few machines in it |
+| Rank | The rank banner, and a bigger room: 10×10 at the start, 11×11 at Steady Lifter, 12×12 at Seasoned Lifter and 13×13 at Powerhouse. It started at 7×7, which felt cramped on a phone with a few machines in it |
 | Your best streak | The streak torch, there from day one. It burns as big as your *best* streak's flame, from a Spark to an Eternal blue fire, shows your best streak in weeks, and never goes out |
 | Level 31, 70 and 125 | Bro's champion belt, crown and Olympian laurel: the only clothes that are earned, so they mean something when you see them |
 

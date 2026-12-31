@@ -8,10 +8,10 @@ import { Icon } from './Icon';
 import { ProgressBar, Ring } from './ui';
 
 /** Your identity: level, rank name, and the stars filling the current level. */
-export function LevelCard({ g, href }: { g: GameState; href?: string }) {
+export function LevelCard({ g }: { g: GameState }) {
   const L = g.level;
-  const body = (
-    <div className="row" style={{ gap: 14 }}>
+  return (
+    <div className="card glow player" style={{ '--glow': L.rank.color, flexDirection: 'row', alignItems: 'center', gap: 14 } as CSSProperties}>
       <div className="lvl-tile" style={{ color: L.rank.color }}><small>LVL</small><b>{L.level}</b></div>
       <div className="grow stack" style={{ gap: 6 }}>
         <div className="rank-name" style={{ color: L.rank.color }}>{L.rank.title}</div>
@@ -23,8 +23,6 @@ export function LevelCard({ g, href }: { g: GameState; href?: string }) {
       </div>
     </div>
   );
-  const style = { '--glow': L.rank.color } as CSSProperties;
-  return href ? <a href={href} className="card card-link glow player" style={style}>{body}</a> : <div className="card glow player" style={style}>{body}</div>;
 }
 
 /** The habit: streak, flame, shields, this week's days and what the week still needs. */
@@ -125,7 +123,7 @@ export function SeasonCard({ g }: { g: GameState }) {
 }
 
 /** A goal with a progress ring around its icon. */
-export function GoalRow({ icon, title, sub, pct, stars, done, color }: { icon: string; title: ReactNode; sub?: ReactNode; pct: number; stars?: number; done?: boolean; color?: string }) {
+export function GoalRow({ icon, title, sub, pct, stars, done, color }: { icon: ReactNode; title: ReactNode; sub?: ReactNode; pct: number; stars?: number; done?: boolean; color?: string }) {
   return (
     <div className={`goal${done ? ' done' : ''}`}>
       <Ring pct={done ? 1 : pct} size={42} stroke={3.5} color={done ? 'var(--accent)' : color ?? 'var(--accent)'}>
@@ -140,31 +138,38 @@ export function GoalRow({ icon, title, sub, pct, stars, done, color }: { icon: s
   );
 }
 
-export function GoalList({ goals }: { goals: Goal[] }) {
+/** A row of the goals list on Today. */
+export function GoalCell({ href, children }: { href?: string; children: ReactNode }) {
+  const style = { '--inset': '70px' } as CSSProperties;
+  const body = <div className="grow" style={{ minWidth: 0 }}>{children}</div>;
+  return href ? <a className="cell" href={href} style={style}>{body}</a> : <div className="cell static" style={style}>{body}</div>;
+}
+
+/** Your level as one line, for Today. Career has the full card. */
+export function LevelRow({ g }: { g: GameState }) {
+  const L = g.level;
   return (
-    <div className="group">
-      {goals.map((x) => (
-        <a key={x.id} className="cell" href={x.href} style={{ '--inset': '70px' } as CSSProperties}>
-          <div className="grow">
-            <GoalRow icon={x.icon} title={x.title} sub={x.sub} pct={x.pct} stars={x.stars} color={x.color} />
-          </div>
-        </a>
-      ))}
-    </div>
+    <GoalCell href="#/awards">
+      <GoalRow icon={<b className="num" style={{ fontFamily: 'var(--font-round)', color: L.rank.color }}>{L.level}</b>} title={L.rank.title} sub={`${fmtNum(L.span - L.into)}★ to level ${L.level + 1}`} pct={L.pct} color={L.rank.color} />
+    </GoalCell>
   );
+}
+
+export function UpNextRow({ x }: { x: Goal }) {
+  return <GoalCell href={x.href}><GoalRow icon={x.icon} title={x.title} sub={x.sub} pct={x.pct} stars={x.stars} color={x.color} /></GoalCell>;
 }
 
 export function ChallengeRow({ c }: { c: QuestStatus }) {
   return (
-    <div className="card">
+    <GoalCell>
       <GoalRow
         icon={c.icon}
         title={c.title}
         done={c.done}
         pct={c.value / c.target}
-        sub={c.done ? 'Done' : c.target > 1 ? `This week's challenge · ${fmtNum(Math.min(c.value, c.target))} of ${fmtNum(c.target)}` : "This week's challenge"}
+        sub={c.done ? 'This week\'s challenge, done' : c.target > 1 ? `This week's challenge · ${fmtNum(Math.min(c.value, c.target))} of ${fmtNum(c.target)}` : "This week's challenge"}
         stars={c.stars}
       />
-    </div>
+    </GoalCell>
   );
 }

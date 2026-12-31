@@ -19,6 +19,7 @@ import type { WeightEntry } from './types';
 import { mergeData, normalizeData } from './merge';
 import { addDays, parseDuration, parseWatchText, parseWorkoutLine, weekKey } from './util';
 import { deriveKey, seal, unseal } from './crypto';
+import { endOf, fmtMinutes, minutesBetween, timesOff, withEnd, withMinutes, withStart } from './workoutTime';
 import { broSays, seasonTrack, sessionTitle, upNext, weekMessage } from './today';
 import { hardSets, MAJOR_MUSCLES, MINOR_MUSCLES, averageVolume, bandOf, fmtSets, MUSCLES, muscleShares, ranked, relativeBands, routineEntries, sessionEntries, volumeOf, weeklyBands, weekVolume } from './muscles';
 import { MAPPED } from '../components/BodyMap';
@@ -65,14 +66,14 @@ describe('levels and ranks', () => {
   it('reports progress inside a level', () => {
     const L = levelInfo(starsForLevel(23) + 31);
     expect(L).toMatchObject({ level: 23, into: 31, span: 47 });
-    expect(L.rank.title).toBe('Silver Lifter');
-    expect(L.nextRank?.title).toBe('Gold Lifter');
+    expect(L.rank.title).toBe('Strong Lifter');
+    expect(L.nextRank?.title).toBe('Seasoned Lifter');
   });
 
   it('ranks come from the level alone', () => {
     expect(rankFor(1).title).toBe('Rookie');
     expect(rankFor(2).title).toBe('Beginner');
-    expect(rankFor(31).title).toBe('Gold Lifter');
+    expect(rankFor(31).title).toBe('Seasoned Lifter');
     expect(rankFor(100).title).toBe('Titan');
     expect(rankFor(124).title).toBe('Demigod');
     expect(rankFor(125).title).toBe('Olympian');
@@ -471,6 +472,47 @@ describe('streak, shields and Perfect Weeks', () => {
   });
 });
 
+describe('workout times', () => {
+  const t = (startTime: string, durationMin = '', endTime = '') => ({ startTime, durationMin, endTime });
+
+  it('works out the minutes from the start and the end', () => {
+    expect(minutesBetween('18:30', '19:35')).toBe(65);
+    expect(minutesBetween('23:30', '00:15')).toBe(45); // past midnight
+    expect(minutesBetween('18:30', '17:30')).toBeNull(); // 23 hours: a typo
+    expect(minutesBetween('18:30', '18:30')).toBeNull();
+    expect(minutesBetween('', '19:35')).toBeNull();
+    expect([5, 60, 65, 120].map(fmtMinutes)).toEqual(['5 min', '1 h', '1 h 5 min', '2 h']);
+  });
+
+  it('keeps the start, the end and the minutes in step', () => {
+    const typed = withEnd(t('18:30'), '19:35');
+    expect(typed).toMatchObject({ endTime: '19:35', durationMin: '65' });
+    expect(withStart(typed, '18:45').durationMin).toBe('50'); // the end stays put
+    expect(withEnd(typed, '')).toMatchObject({ endTime: '', durationMin: '' });
+    // Typed or Watch minutes win over an end time, and show one of their own.
+    const watch = withMinutes(typed, '58');
+    expect(watch).toMatchObject({ endTime: '', durationMin: '58' });
+    expect(endOf(watch)).toBe('19:28');
+    expect(withStart(watch, '18:00').durationMin).toBe('58');
+    // An end time first: the minutes wait for a start, or give you one.
+    expect(withStart(withEnd(t(''), '19:35'), '18:30').durationMin).toBe('65');
+    expect(withEnd(t('', '60'), '19:35')).toMatchObject({ startTime: '18:35', durationMin: '60' });
+  });
+
+  it("doesn't count times that can't be right", () => {
+    const bad = withEnd(t('18:30'), '17:30');
+    expect(timesOff(bad)).toBe(true);
+    expect(bad.durationMin).toBe('');
+    expect(timesOff(withEnd(t('18:30'), '19:30'))).toBe(false);
+  });
+});
+
+describe('the rank names', () => {
+  it('never reuse the medals', () => {
+    for (const r of RANKS) for (const m of ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond']) expect(r.title).not.toContain(m);
+  });
+});
+
 describe('seasons', () => {
   atDate('2026-11-30');
 
@@ -816,7 +858,7 @@ describe('imported history', () => {
     importYears(d, 10);
     const g = game(d);
     expect(g.totalStars).toBe(RULES.importedStarCap);
-    expect(g.level.rank.title).toBe('Gold Lifter');
+    expect(g.level.rank.title).toBe('Seasoned Lifter');
     expect(g.unlockedIds.has('visits-1000')).toBe(true); // still counts for trophies
     expect(g.streak.best).toBeGreaterThan(500); // and for the streak
     for (const r of g.sessions.values()) expect(r.items.reduce((n, i) => n + i.stars, 0)).toBe(r.stars);
@@ -2824,7 +2866,7 @@ describe("Bro's gym (prototype)", () => {
     expect(roomSize(1)).toBe(10);
     expect(roomSize(15)).toBe(11);
     expect(roomSize(500)).toBe(13);
-    expect(nextRoom(15)).toMatchObject({ size: 12, rank: 'Gold Lifter' });
+    expect(nextRoom(15)).toMatchObject({ size: 12, rank: 'Seasoned Lifter' });
     expect(nextRoom(45)).toBeUndefined();
     expect(howToEarn(def('crown'))).toBe('Reach level 70');
     expect(howToEarn(def('station-cable'))).toBe('Earn a Bronze medal on a cable exercise');

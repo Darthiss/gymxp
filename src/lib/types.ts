@@ -67,6 +67,7 @@ export interface SessionWeather {
 export interface Session extends Rec {
   date: string; // YYYY-MM-DD (local)
   startTime?: string; // HH:MM
+  endTime?: string; // HH:MM, when you gave one: watch.durationMin is worked out from it
   exercises: ExerciseLog[];
   watch?: WatchStats;
   weather?: SessionWeather;

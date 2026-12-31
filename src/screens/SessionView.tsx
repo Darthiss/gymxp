@@ -35,7 +35,7 @@ export function SessionView({ id }: { id: string }) {
   const hit = ranked(vol).filter((m) => vol[m] > 0);
   const shade = relativeBands(vol);
   const conditions = [
-    s.startTime && `🕒 ${s.startTime}`,
+    s.startTime && `🕒 ${s.startTime}${s.endTime ? `–${s.endTime}` : ''}`,
     s.weather?.tempC !== undefined && `🌡️ ${s.weather.tempC} °C`,
     s.weather && (s.weather.rain ? '🌧️ Rain' : '☀️ Dry'),
     r.holiday && `🧉 ${r.holiday}`,

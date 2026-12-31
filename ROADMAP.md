@@ -46,6 +46,11 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **U.4** Bro's gym in the tab bar · S
 - [x] **U.5** Pictures for the five exercises without one · S
 - [x] **U.6** Career says where you are: the season's medals and the Trophies tab · M
+- [x] **U.7** Easier to read and tap · M
+- [x] **U.8** Today: one obvious Start, and one list of goals · M
+- [x] **U.9** Start and end times, and the duration worked out from them · S
+- [x] **U.10** Ranks without metal names · S
+- [x] **U.11** Weigh-in at the top of Body, and shorter lists · S
 
 **Phase 1: Fix daily friction**
 - [ ] **1.1** Start time always visible on iOS · S · *live, needs an iPhone check*
@@ -115,7 +120,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 **Backlog** (wanted eventually, not scheduled)
 - [ ] **B.1** Leaderboards with friends, opt-in: absolute, and fair across sex and bodyweight · L · *once friends are on the app*
 - [ ] **B.2** A name for the app, with Bro staying the mascot · S · *before Phase 6*
-- [ ] **B.3** What the December design review found: easier to read and tap, one obvious Start, a rest timer · M · *the owner picks which*
+- [x] **B.3** What the December design review found · M · *became U.7, U.8, U.10 and U.11; the rest timer was declined*
 
 ## Decisions made
 
@@ -125,7 +130,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 | Third star | Stays at half your exercises. The first real log ran high, which is expected early, and a stricter rule would break the long term |
 | Trophies | A big collection on purpose: plenty to unlock, each worth having. Rep Factory and Volume Beast stayed at the owner's request, even if rarely reached |
 | Olympian | About 2,500 workouts, roughly a decade of hard training. Level 125. Nobody gets there in under 7 years |
-| Imported history | A head start, not a shortcut: it earns stars up to Gold Lifter, then only logged workouts do |
+| Imported history | A head start, not a shortcut: it earns stars up to Seasoned Lifter (960★), then only logged workouts do |
 | Hero Physique | Shelved behind a flag, with code and tests kept. Decide its future before Phase 6 |
 | Legends | Shelved behind a flag in November 2026, at the owner's request, with code and tests kept. Their challenges pay no stars while off. Decide with Hero |
 | Spanish register | Neutral Latin American |
@@ -136,6 +141,8 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 | Training insights | Rule-based, not AI. An LLM would need a new CSP host, an API key in a client-only app, and training data sent to a third party, for checks that plain rules handle well |
 | Trophy naming | "Trophy" everywhere a person reads it (December 2026). The code keeps `ACHIEVEMENTS` and every trophy id |
 | Seasonal decor and new posters | Some free, the best bought with stars (December 2026). Whatever is for sale stays for sale all year, so nothing has to be bought before it disappears |
+| Rank names | No metals: Bronze, Silver, Gold, Platinum and Diamond Lifter became Steady, Strong, Seasoned and Veteran Lifter, and Powerhouse (December 2026). Metals belong to season and machine medals. Levels didn't move |
+| Rest timer | Declined by the owner (December 2026). Routines still show their rest times |
 | Tracking requests | All in this roadmap: steps in phases, unscheduled ideas in the Backlog, the owner's words in Requests. No issue tracker, so the order, the reasons and the decisions stay in the one file every session reads first (December 2026) |
 
 ## Open question
@@ -318,6 +325,16 @@ The owner picks from screenshots. If six don't fit, the owner's choice is a menu
 - Won and locked trophies shared one long page, in two layouts, with the locked ones first.
 
 **Shipped, 31 December 2026.** The season card names your medal, marks it "You" on a track of five drawn medals, and says how many more Perfect Weeks the next takes. If there's no time left for it, it says when the new season starts. The rank ladder has the same "You". Trophies has two views, **Next up** and **Won**, one kind of row, and bars that match their numbers. Every trophy opens. No trophy, rule or star changed. The logic is `seasonTrack()` in `today.ts` and `trophyShelves()` in `career.ts`, both tested.
+
+### U.7 to U.11 The rest of the design review
+
+From [B.3](#b3-what-the-design-review-found--m), minus the rest timer, plus the owner's idea for start and end times. Built 31 December 2026.
+
+- **U.7 Easier to read and tap.** The faintest text went from about 3.4:1 contrast to at least 4.5:1. No label is under 11 px, except the tab bar's on phones under 340 px wide. Buttons, chips and tabs are 40 to 44 px, and small controls answer to a wider area than they show. With Reduce Transparency or Increase Contrast on, the glass bars turn solid, and Increase Contrast also strengthens faint text and edges.
+- **U.8 Today.** The main button names the routine that's due and opens it, with the plan, the other days and an empty log a tap away. The closest goal, the week's challenge, the strength goal and the level are one list. Bro's gym moved to the bottom.
+- **U.9 Start and end times.** Type both, or tap **Now** when you finish, and the minutes fill in. Past midnight works, and more than 6 hours asks you to check the times. Minutes that are typed or come from the Watch replace the end time, so the three always agree. They count exactly as logged minutes always have. The logic is `lib/workoutTime.ts`.
+- **U.10 Ranks.** See Rank names under [Decisions made](#decisions-made).
+- **U.11 Body and lists.** The weigh-in form opens the Body tab. The weigh-ins show the last 7 and Activity the last 12 workouts, with the rest behind a button.
 
 ## Phase A: Private accounts
 
@@ -630,16 +647,7 @@ Bro stays the mascot, and the app gets its own name.
 
 ### B.3 What the design review found · M
 
-From the review of the whole app on 31 December 2026, most useful first. Each is small enough to ship alone.
-
-- **Easier to read and tap.** The faintest text (`--muted`) has a contrast of about 3.4:1, under the 4.5:1 guideline, and some labels are 9 to 10 px, under Apple's 11 pt minimum. Many buttons are 34 to 38 px where Apple suggests 44, and the set number that marks a warm-up is 26.
-- **One obvious Start.** Start workout opens an empty log and asks what you're training, though Today already knows which routine is next. Start that one, with the rest a tap away.
-- **A rest timer.** Routines store rest times, but nothing counts them down.
-- **Three sets of metals.** Ranks (Bronze Lifter), season medals (Gold) and machine medals (Silver) use the same words for different things, so you can be all three at once. Rename one. A product decision.
-- **A calmer Today.** Eight cards of about equal weight. Keep the week, Start and one goal, and move the rest down or into Career.
-- **Body:** logging a weigh-in sits below three cards and the measurements. Move it up.
-- **Long lists:** History and the weigh-ins show everything at once. Show the last few, then "Show more".
-- **Reduce Transparency:** the glass tab bar ignores the phone's setting.
+From the review of the whole app on 31 December 2026. The owner took all of it but the rest timer, so it became [U.7 to U.11](#u7-to-u11-the-rest-of-the-design-review).
 
 ## Requests
 
@@ -687,5 +695,6 @@ Each request in the owner's words, shortened, and the step that answers it.
 | leaderboards with friends, optional: absolute, and relative by sex, height and weight | B.1 |
 | cool names for the app, keeping Bro as the mascot | B.2 |
 | the season's logos don't make clear where I am, and the trophies section is a bit confusing | U.6 ✓ |
-| review the whole app as a UX/UI expert: good practices, this year's trends, ideas | B.3 |
+| review the whole app as a UX/UI expert: good practices, this year's trends, ideas | B.3, then U.7, U.8, U.10, U.11 ✓ |
+| put start and end times and have the duration calculated | U.9 ✓ |
 | keep track of all this and future requests, and decide the order | [How requests are tracked](#bro-roadmap), [Up next](#up-next) |

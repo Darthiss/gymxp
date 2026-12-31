@@ -23,7 +23,7 @@ export function RoomCard() {
     <a className="card card-link row" href="#/room" style={{ gap: 14 }}>
       <Bro size={48} arms />
       <div className="grow">
-        <div className="bold">Your gym <span className="tag accent" style={{ marginLeft: 4 }}>New</span></div>
+        <div className="bold">Your gym</div>
         <div className="small dim">{plural(earned.stations.size, 'machine')} earned · <span className="gold">★ {balance(g, room)}</span> to spend</div>
       </div>
       <Icon name="chevR" size={18} stroke={2.4} className="muted" />

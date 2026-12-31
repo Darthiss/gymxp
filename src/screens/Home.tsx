@@ -2,11 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { getStore, useData } from '../lib/store';
 import { useExerciseMap, useGame } from '../lib/game';
 import { sortSessions } from '../lib/engine';
-import { ChallengeRow, GoalList, LevelCard, StreakCard } from '../components/Progression';
+import { ChallengeRow, LevelRow, StreakCard, UpNextRow } from '../components/Progression';
 import { WorkoutRow } from '../components/WorkoutRow';
 import { broSays, greeting, logHref, logMode, upNext } from '../lib/today';
 import { holidayOn } from '../lib/holidays';
-import { activeRoutines, dayNumber, lastDone, upNextRoutine } from '../lib/routines';
+import { activeRoutines, dayNumber, lastDone, routineItems, totalSets, upNextRoutine } from '../lib/routines';
 import { fmtDate, plural, today } from '../lib/util';
 import { Icon } from '../components/Icon';
 import { DayNo, SectionHead, SyncBadge } from '../components/ui';
@@ -49,6 +49,7 @@ export function Home() {
   const name = data.profile.name.split(' ')[0];
   const mode = logMode(); // how you last logged: live at the gym, or afterwards
   const after = mode === 'after' && !draft;
+  const plan = !draft && !trainedToday ? routines.find((x) => x.next)?.r : undefined; // the workout the main button starts
   const say = broSays(g, { trainedToday, draft: !!draft });
 
   return (
@@ -77,13 +78,14 @@ export function Home() {
             📏 <span><b>Gain check-in:</b> {checkIn === 'up' ? `your waist is up ${WAIST_CHECK_CM}+ cm since the gain began` : 'your waist has reached half your height'}. See Body.</span>
           </a>
         )}
-        <a href={draft ? '#/log' : logHref(mode)} className="cta">
+        <a href={draft ? '#/log' : logHref(mode, plan && `routine=${plan.id}`)} className="cta">
           <span className="cta-ico"><Icon name={draft ? 'play' : after ? 'pencil' : 'dumbbell'} size={24} stroke={2.4} fill={!!draft} /></span>
           <span className="grow">
-            <div className="t">{draft ? 'Resume workout' : after ? (trainedToday ? 'Log another workout' : 'Log today’s workout') : trainedToday ? 'Start another workout' : 'Start workout'}</div>
+            <div className="t">{draft ? 'Resume workout' : plan ? `${after ? 'Log' : 'Start'} ${plan.name}` : after ? (trainedToday ? 'Log another workout' : 'Log today’s workout') : trainedToday ? 'Start another workout' : 'Start workout'}</div>
             <div className="s">
               {draft
                 ? `${plural(draft.exercises.length, 'exercise')}${draft.startTime ? ` · started ${draft.startTime}` : ''}`
+                : plan ? `${plural(routineItems(plan).length, 'exercise')} · ${plural(totalSets(plan), 'set')}`
                 : after ? 'Fill it in after the gym, no phone needed there'
                 : trainedToday ? 'For a second session today, like cardio later on' : 'Beat your last time for all 3 stars'}
             </div>
@@ -92,32 +94,29 @@ export function Home() {
         </a>
         {!draft && (
           <div className="chips">
-            <a className="chip" href={logHref(after ? 'live' : 'after')} style={{ color: 'var(--text-2)' }}>
+            {plan && <a className="chip accent" href={`#/routines/${plan.id}`}><Icon name="list" size={14} /> See the plan</a>}
+            <a className="chip" href={logHref(after ? 'live' : 'after', plan && `routine=${plan.id}`)}>
               <Icon name={after ? 'clock' : 'history'} size={14} /> {after ? 'Start live instead' : 'Log it afterwards'}
             </a>
-            {routines.map(({ r, next, day }) => (
-              <a key={r.id} className={`chip${next ? ' accent' : ''}`} href={`#/routines/${r.id}`}>
-                {day ? <DayNo n={day} /> : <Icon name="list" size={14} />} {next ? `Up next: ${r.name}` : r.name}
+            {routines.filter(({ r }) => r !== plan).map(({ r, day }) => (
+              <a key={r.id} className="chip" href={logHref(mode, `routine=${r.id}`)}>
+                {day ? <DayNo n={day} /> : <Icon name="dumbbell" size={14} />} {r.name}
               </a>
             ))}
+            {plan && <a className="chip" href={logHref(mode)}><Icon name="plus" size={14} /> Something else</a>}
           </div>
         )}
       </div>
 
-      <LevelCard g={g} href="#/awards" />
-
-      <RoomCard />
-
-      {data.profile.liftGoal && <LiftGoalRow goal={data.profile.liftGoal} />}
-
-      {g.challenge && <ChallengeRow c={g.challenge} />}
-
-      {closest.length > 0 && (
-        <div className="stack">
-          <SectionHead title="Closest" link="#/awards" linkLabel="Career" />
-          <GoalList goals={closest} />
+      <div className="stack">
+        <SectionHead title="Goals" link="#/awards" linkLabel="Career" />
+        <div className="group">
+          {closest.map((x) => <UpNextRow key={x.id} x={x} />)}
+          {g.challenge && <ChallengeRow c={g.challenge} />}
+          {data.profile.liftGoal && <LiftGoalRow goal={data.profile.liftGoal} />}
+          <LevelRow g={g} />
         </div>
-      )}
+      </div>
 
       <div className="stack">
         <SectionHead title="Recent" link={recent.length ? '#/progress' : undefined} linkLabel="History" />
@@ -133,6 +132,8 @@ export function Home() {
           </div>
         )}
       </div>
+
+      <RoomCard />
     </div>
   );
 }

@@ -211,7 +211,7 @@ const ALL: RawDef[] = [
   { id: 'hab-anniversary-10', category: 'Habits', icon: '🍾', title: 'A Decade of Iron', desc: 'Still training ten years after your first workout', value: 10000 },
   ...tierDefs('explorer', 'Explorer', EXPLORER_TIERS, (t) => `Train ${t.n} different exercises`),
   ...tierDefs('sets', 'Sets', SET_TIERS, (t) => `Complete ${fmt(t.n)} sets`),
-  ...tierDefs('time', 'Time', TIME_TIERS, (t) => `Log ${fmt(t.n / 60)} hours of workouts from your watch`),
+  ...tierDefs('time', 'Time', TIME_TIERS, (t) => `Log ${fmt(t.n / 60)} hours of workouts`),
   ...tierDefs('burn', 'Burn', BURN_TIERS, (t) => `Burn ${fmt(t.n)} active kcal in total: ${t.desc}`),
   { id: 'wx-rain-1', category: 'Weather', icon: '🌧️', title: 'Rainy Day Warrior', desc: 'Train while it rains', value: 75 },
   { id: 'wx-rain-10', category: 'Weather', icon: '⛈️', title: 'Storm Chaser', desc: 'Train in the rain 10 times', value: 300, target: 10 },
