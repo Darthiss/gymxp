@@ -4,7 +4,8 @@
 // import() only, like the rest of src/room/ that touches three.js.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { buildTrophy, disposeTree } from './models';
+import { disposeTree, solidBox } from './kit';
+import { buildTrophy } from './models';
 import { TROPHY_SHAPES, type TrophyShape } from './room';
 import type { AchievementCategory, Rarity } from '../lib/trophies';
 
@@ -36,7 +37,7 @@ export function picture(build: () => THREE.Object3D): string {
   const { r, scene, cam } = renderer();
   const obj = build();
   scene.add(obj);
-  const sphere = new THREE.Box3().setFromObject(obj).getBoundingSphere(new THREE.Sphere());
+  const sphere = solidBox(obj).getBoundingSphere(new THREE.Sphere());
   // Bro is seen nearly face on, flat things from well above, everything else from a little to the right and above.
   const dir = (obj.userData.parts ? new THREE.Vector3(0.3, 0.32, 1) : obj.userData.flat ? new THREE.Vector3(0.35, 1.5, 1) : new THREE.Vector3(0.75, 0.55, 1)).normalize();
   const dist = (sphere.radius / Math.sin(THREE.MathUtils.degToRad(12))) * 1.02;

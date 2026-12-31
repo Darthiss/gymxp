@@ -10,6 +10,7 @@ import { uid } from './util';
 
 const DRAFT_KEY = 'gymxp:draft';
 export const IMPORT_DRAFT_KEY = 'gymxp:import';
+export const GYM_KEY = 'gymxp:gym'; // the gym as you last saw it, for Today's card and "since your last visit"
 
 export type SyncStatus = 'loading' | 'synced' | 'saving' | 'offline' | 'error';
 
@@ -89,7 +90,7 @@ export class Store {
 
   /** Replace the encryption key (after a PIN change) and re-encrypt the cache. */
   async rekey(key: CryptoKey, remote: Remote) {
-    const drafts = await Promise.all([DRAFT_KEY, IMPORT_DRAFT_KEY].map(async (k) => [k, await this.loadDraft(k)] as const));
+    const drafts = await Promise.all([DRAFT_KEY, IMPORT_DRAFT_KEY, GYM_KEY].map(async (k) => [k, await this.loadDraft(k)] as const));
     this.key = key;
     this.remote = remote;
     await this.writeCache();

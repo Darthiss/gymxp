@@ -1,31 +1,53 @@
 // Bro's gym: a little 3D room that grows with your training. The 3D code loads only here.
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useStore } from '../lib/store';
-import { useGame } from '../lib/game';
+import { getStore, GYM_KEY, openStore, useStore } from '../lib/store';
+import { useExerciseMap, useGame } from '../lib/game';
+import { fmtPr } from '../lib/exercises';
+import { activeRoutines } from '../lib/routines';
 import { useEarned } from '../components/RoomCard';
-import { broSays, fmtProgress } from '../lib/today';
+import { broSays, fmtProgress, logHref } from '../lib/today';
 import { back } from '../lib/router';
 import { FLAMES, MEDALS } from '../lib/engine';
 import { ACHIEVEMENTS, type Rarity } from '../lib/trophies';
-import { plural, today, uid as newId } from '../lib/util';
+import { fmtDate, plural, today, uid as newId } from '../lib/util';
 import { Icon } from '../components/Icon';
 import { Bro } from '../components/Bro';
 import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
 import {
-  balance, closestTrophy, dayTime, def, findSpot, fits, has, howToEarn, inSeason, ITEMS, loadLine, nextPoster, nextRoom, outNow, posterOf, RARITY_COLORS, seasonOf, STATIONS, stationLook, stored, switched, SWITCHABLE, turnStep,
-  type DayTime, type Earned, type ItemDef, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
+  balance, closestTrophy, dayTime, def, findSpot, fits, has, howToEarn, inSeason, ITEMS, loadLine, NEW_IN_SHOP, nextPoster, nextRoom, outNow, PET_LINES, posterOf, RARITY_COLORS, seasonOf, STATIONS, stationLook, stored, switched, SWITCHABLE, TIPS, turnStep,
+  type DayTime, type Earned, type ItemDef, type LightChoice, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
 } from '../room/room';
+import { boardOf, glimpse, gymNews, lastAt, latestRecord, monthOf, nextRoutine, planOf, type GymPeek, type News, type Plan } from '../room/plan';
+import { BPM, clunk, ringBell, startMusic, stopMusic } from '../room/sound';
 import { keepRoom, setRoom, useRoom } from '../room/store';
+import { HoopGame, LightPicker, NewsCard, PhotoSheet, WorkoutPanel } from './RoomParts';
 import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
 const trophies = (n: number) => `${n} ${n === 1 ? 'trophy' : 'trophies'}`;
-const SHOP: Section[] = ['Plants', 'Furniture', 'Zones', 'Extras', 'Fun', 'Argentina', 'Pink', 'Walls', 'Posters', 'Room', 'Wardrobe'];
+const SHOP: Section[] = ['Lights', 'Pets', 'Fun', 'Extras', 'Furniture', 'Plants', 'Walls', 'Posters', 'Zones', 'Argentina', 'Pink', 'Room', 'Wardrobe'];
 const SECTION_TITLES: Partial<Record<Section, string>> = {
   Zones: 'Zones and markings', Extras: 'Gym extras', Argentina: 'An Argentine corner', Pink: 'A pink corner', Room: 'Walls and floors', Walls: 'On the walls', Posters: 'Bro posters', Wardrobe: 'Bro’s wardrobe', Christmas: 'Christmas',
 };
 const ROOM_LINES = ['Best gym in town. And it’s ours.', 'Nice place. The plants were a good call.', 'I’d train here every week. Oh wait, we do.'];
 const WEAR_SLOTS: Slot[] = ['head', 'face', 'hands', 'waist'];
+
+/** Short names for the chips that jump to a part of the shop. */
+const SECTION_CHIPS: Partial<Record<Section, string>> = { Walls: 'Wall decor', Room: 'Walls and floors', Zones: 'Zones', Pink: 'Pink corner', Wardrobe: 'For Bro' };
+/** Tapping these brings the camera in: there's something to read, or to watch. */
+const CLOSE_WALL = new Set(['calendar', 'pr-bell', 'trophy-shelf', 'banner']);
+const CLOSE_FLOOR = new Set(['hoop', 'vending', 'torch', 'fridge', 'treadmill', 'spin-bike', 'rower', 'stairs', 'sled', 'bag']);
+const LIGHT_KEY = 'gymxp:gymlight'; // this phone's choice of light at the window
+const HINT_KEY = 'gymxp:gymhint'; // set once you've tapped something in the room
+const stash = (key: string, v?: string): string | null => {
+  try {
+    if (v !== undefined) localStorage.setItem(key, v);
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const lightNow = (c: LightChoice): DayTime => (c === 'clock' ? dayTime(new Date().getHours()) : c);
 
 /** The uid of something you're trying out before you buy it. */
 const TRIAL = 'trial';
@@ -76,14 +98,16 @@ export default function Room() {
   const host = useRef<HTMLDivElement>(null);
   const [ctrl, setCtrl] = useState<RoomController | null>(null);
   const [failed, setFailed] = useState(false);
-  // The light follows the clock when the room opens. In development, ?time=night (or dusk, day) picks one.
-  const [time] = useState<DayTime>(() => {
-    const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get('time') : null;
-    return asked === 'day' || asked === 'dusk' || asked === 'night' ? asked : dayTime(new Date().getHours());
+  // The light follows the clock when the room opens, unless you've picked one at the window. In development,
+  // ?time=night (or dusk, day) picks one.
+  const [light, setLight] = useState<LightChoice>(() => {
+    const asked = (import.meta.env.DEV && new URLSearchParams(location.search).get('time')) || stash(LIGHT_KEY);
+    return asked === 'day' || asked === 'dusk' || asked === 'night' ? asked : 'clock';
   });
+  const time = useMemo(() => lightNow(light), [light]);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
-  const [panel, setPanel] = useState<null | 'shop' | 'bro'>(null);
+  const [panel, setPanel] = useState<null | 'shop' | 'bro' | 'plan'>(null);
   const [card, setCard] = useState<string | null>(null);
   const [hyped, setHyped] = useState(false);
   const [line, setLine] = useState('');
@@ -94,6 +118,22 @@ export default function Room() {
   const [startSlot, setStartSlot] = useState<Slot | 'band'>('head');
   const [drag, setDrag] = useState<Placed | null>(null); // where something is being dragged, saved when it's dropped
   const [closeup, setCloseup] = useState<Placed | null>(null); // a poster or the trophy cabinet, up close
+  const [music, setMusic] = useState(false);
+  const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
+  const [news, setNews] = useState<News[]>([]);
+  const [hint, setHint] = useState(() => !stash(HINT_KEY));
+  const exMap = useExerciseMap();
+
+  // Every routine laid out on the machines, the next one first. The whiteboard shows that one.
+  const plans = useMemo<Plan[]>(() => {
+    const all = activeRoutines(data);
+    const next = nextRoutine(data);
+    return (next ? [next, ...all.filter((r) => r !== next)] : all).map((r) => planOf(r, all, g, exMap));
+  }, [data, g, exMap]);
+  const board = useMemo(() => boardOf(plans[0] ?? null), [plans]);
+  const month = useMemo(() => monthOf(data), [data]);
+  const [step, setStep] = useState<{ plan: string; i: number | null }>({ plan: '', i: null });
+  const [draft, setDraft] = useState(false); // a workout already under way on this phone
 
   // Save where training put new things, but only with the data fresh from the cloud: a phone that's behind
   // would otherwise save its old room over a newer one.
@@ -123,7 +163,9 @@ export default function Room() {
     bestStreak: earned.bestStreak,
     stations: Object.fromEntries([...earned.stations].map(([k, s]) => [k, stationLook(s)])) as Partial<Record<StationId, StationLook>>,
     time,
-  }), [earned, time]);
+    board,
+    month,
+  }), [earned, time, board, month]);
 
   // The scene talks back through events; a ref keeps the handler current without rebuilding the scene.
   const onEvent = useRef<(e: RoomEvent) => void>(() => {});
@@ -137,15 +179,135 @@ export default function Room() {
       setDrag(null);
     } else if (e.type === 'select') {
       if (!trial) setSelected(e.uid);
+    } else if (panel === 'plan') {
+      // Walking through the workout, a tap on one of its machines goes to that exercise.
+      const plan = plans.find((p) => p.routine.id === step.plan) ?? plans[0];
+      const i = plan?.steps.findIndex((s) => `station-${s.station}` === out.find((p) => p.uid === e.uid)?.item) ?? -1;
+      if (i >= 0) setStep({ plan: plan.routine.id, i });
     } else if (e.uid === 'bro') {
+      seenHint();
       ctrl?.hop();
-      setHyped(true);
-      setTimeout(() => setHyped(false), 1600);
+      cheer();
       setLine(Math.random() < 0.5 ? say.text : ROOM_LINES[Math.floor(Math.random() * ROOM_LINES.length)]);
       setCard('bro');
-    } else setCard(e.uid);
+    } else {
+      const p = out.find((x) => x.uid === e.uid);
+      if (!p) {
+        // The floor: closes what's open, or else sends Bro there.
+        if (card) closeCard();
+        else if (e.floor) ctrl?.wander(...e.floor);
+        return;
+      }
+      seenHint();
+      touched(p);
+      if (p.item === 'board' && plans.length) return openPlan();
+      // Move in on whatever has something to show you. A lamp or a plant isn't worth the trip.
+      if (def(p.item).mount === 'wall' ? CLOSE_WALL.has(p.item) || !!posterOf(p.item) : p.item.startsWith('station-') || p.item.startsWith('pet-') || CLOSE_FLOOR.has(p.item)) {
+        if (def(p.item).mount === 'wall') ctrl?.focus(p.uid);
+        else ctrl?.look(p.uid);
+        lookedAt.current = true;
+      }
+      setCard(p.uid);
+    }
+  };
+  const closeCard = () => {
+    setCard(null);
+    lookBack();
   };
 
+  const seenHint = () => {
+    if (!hint) return;
+    stash(HINT_KEY, '1');
+    setHint(false);
+  };
+  /** Bro's happy about something. */
+  const cheer = () => {
+    setHyped(true);
+    setTimeout(() => setHyped(false), 1600);
+  };
+  const play = (on: boolean) => {
+    const going = on && startMusic();
+    if (!on) stopMusic();
+    setMusic(going);
+    ctrl?.dance(going ? BPM : 0);
+  };
+  /** What a tap does by itself, before its card says anything: lights switch, the bell rings, the speaker plays. */
+  const touched = (p: Placed) => {
+    if (SWITCHABLE.has(p.item)) edit((r) => ({ ...r, placed: r.placed.map((x) => (x.uid === p.uid ? switched(x) : x)) }), 'Switch a light in the gym');
+    else if (p.item === 'speaker') play(!music);
+    else if (p.item === 'pr-bell') {
+      ringBell();
+      cheer();
+    } else if (p.item === 'vending') {
+      clunk();
+      setLine(TIPS[Math.floor(Math.random() * TIPS.length)]);
+    } else if (PET_LINES[p.item]) setLine(PET_LINES[p.item][Math.floor(Math.random() * PET_LINES[p.item].length)]);
+  };
+  const openPlan = () => {
+    setCard(null);
+    setStep({ plan: plans[0]?.routine.id ?? '', i: null });
+    setPanel('plan');
+  };
+  /** Takes you to something in the room, or out of storage's way if it isn't out. */
+  const goSee = (item: string) => {
+    const p = out.find((x) => x.item === item);
+    if (!p) return setPanel('shop');
+    ctrl?.focus(p.uid);
+    ctrl?.use(p.uid);
+    lookedAt.current = true;
+    setCard(p.uid);
+  };
+  /** Back to the whole room, if it was us who moved the camera. A view you set yourself stays. */
+  const lookedAt = useRef(false);
+  const lookBack = () => {
+    if (lookedAt.current) ctrl?.focus(null);
+    lookedAt.current = false;
+  };
+
+  // What this phone remembers of the room: how it looked when you left, to say what's new, and a picture of it for
+  // the card on Today. It's read once, before this visit writes over it.
+  const now = useRef(earned);
+  now.current = earned;
+  useEffect(() => {
+    if (!ctrl) return;
+    let live = true, read = false;
+    const store = getStore();
+    const keep = () => {
+      if (!read || openStore() !== store) return; // locked or signed out meanwhile: leave nothing behind
+      let photo: string | undefined;
+      try {
+        photo = ctrl.snapshot(720, 420, false).toDataURL('image/jpeg', 0.72);
+      } catch { /* the card does without */ }
+      void store.saveDraft({ was: glimpse(now.current), photo } satisfies GymPeek, GYM_KEY);
+    };
+    void store.loadDraft<GymPeek>(GYM_KEY).then((peek) => {
+      if (!live) return;
+      read = true;
+      const fresh = peek?.was ? gymNews(peek.was, now.current) : [];
+      if (fresh.length) {
+        setNews(fresh);
+        setCard((c) => c ?? 'news');
+      }
+    });
+    void store.loadDraft<{ exercises?: unknown[] }>().then((d) => live && setDraft(!!d?.exercises?.length));
+    const settle = setTimeout(keep, 2500);
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') {
+        keep();
+        play(false);
+      }
+    };
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      live = false;
+      clearTimeout(settle);
+      document.removeEventListener('visibilitychange', onHide);
+      keep();
+      stopMusic();
+    };
+  }, [ctrl]);
+
+  // After the one above, so on the way out the picture is taken first and the renderer put away last.
   useEffect(() => {
     let alive = true;
     let c: RoomController | null = null;
@@ -167,6 +329,19 @@ export default function Room() {
     };
   }, []);
 
+  // In development, gym('station-rack') in the console taps a thing, for checking a card without hunting for it.
+  useEffect(() => {
+    if (!import.meta.env.DEV || !ctrl) return;
+    Object.assign(window, { gym: (item: string) => {
+      const p = things.current.find((x) => x.item === item);
+      if (!p) return;
+      if (item !== 'bro') ctrl.use(p.uid);
+      onEvent.current({ type: 'tap', uid: p.uid });
+    } });
+  }, [ctrl]);
+  const things = useRef(out);
+  things.current = out;
+
   const tdef = trial ? def(trial.item) : null;
   const placed = drag ? out.map((p) => (p.uid === drag.uid ? drag : p)) : out;
   const view: RoomView = {
@@ -185,13 +360,14 @@ export default function Room() {
   });
 
   useEffect(() => {
-    ctrl?.focus(panel === 'bro' ? 'bro' : null);
+    if (panel !== 'plan') ctrl?.focus(panel === 'bro' ? 'bro' : null);
   }, [panel, ctrl]);
 
   const sel = selected ? placed.find((p) => p.uid === selected) : undefined;
   const selDef = sel ? def(sel.item) : undefined;
 
   const decorate = (on: boolean) => {
+    lookBack();
     setEditing(on);
     setSelected(null);
     setCard(null);
@@ -322,6 +498,7 @@ export default function Room() {
           <div className="room-title">Your gym</div>
           <div className="room-sub">{earned.rankTitle} · {earned.size}×{earned.size} room</div>
         </div>
+        {ctrl && <button className="icon-btn glass" aria-label="Take a picture" onClick={() => setPhoto(ctrl.snapshot(1080, 1350, true))}><Icon name="camera" size={20} /></button>}
         <button className="room-stars glass" onClick={() => setPanel('shop')} aria-label={`${left} stars to spend`}>
           <Icon name="star" size={16} fill /> {left}
         </button>
@@ -331,12 +508,18 @@ export default function Room() {
         <div className="room-tag glass">Trying it out{trial.placed && tdef.mount !== 'wall' ? ': drag it anywhere' : trial.placed ? ': drag it along the walls' : ''}</div>
       )}
 
+      {hint && ctrl && !card && !editing && !trial && panel === null && <div className="room-tag glass">{earned.stations.size ? 'Tap anything. Bro joins in.' : 'Your first medal brings in your first machine.'}</div>}
+
       {card && !editing && !trial && panel === null && (
         <div className="room-card glass" key={card + line}>
-          <InfoCard uid={card} earned={earned} line={line} onLook={setCloseup} onClose={() => setCard(null)}
-            onSwitch={(p) => edit((r) => ({ ...r, placed: r.placed.map((x) => (x.uid === p.uid ? switched(x) : x)) }), 'Switch a light in the gym')} />
+          {card === 'news'
+            ? <NewsCard news={news} onGo={goSee} onClose={closeCard} />
+            : <InfoCard uid={card} earned={earned} line={line} plan={plans[0]} ctrl={ctrl} music={music} light={light} onLook={setCloseup}
+                onMusic={play} onLight={(l) => { stash(LIGHT_KEY, l); setLight(l); }} onClose={closeCard} />}
         </div>
       )}
+
+      {photo && <PhotoSheet canvas={photo} caption={`${earned.rankTitle} · level ${earned.level} · ${plural(earned.stations.size, 'machine')}`} onClose={() => setPhoto(null)} />}
 
       {closeup && ctrl && (closeup.item === 'trophy-shelf'
         ? <CabinetCloseup ctrl={ctrl} earned={earned} onClose={() => setCloseup(null)} />
@@ -346,6 +529,11 @@ export default function Room() {
         <Wardrobe
           room={room} earned={earned} left={left} look={{ ...look, mood: 'happy' }} ctrl={ctrl} tryOn={tryOn} setTryOn={setTryOn}
           startSlot={startSlot} onBuy={buy} onClose={() => { setTryOn(null); setPanel(null); }}
+        />
+      ) : panel === 'plan' && plans.length > 0 ? (
+        <WorkoutPanel
+          plans={plans} start={plans[0].routine.id} step={step} setStep={setStep} placed={out} has={(id) => earned.stations.has(id as StationId)}
+          ctrl={ctrl} draft={draft} onClose={() => setPanel(null)}
         />
       ) : trial && tdef ? (
         <div className="room-bar glass">
@@ -387,6 +575,7 @@ export default function Room() {
         </div>
       ) : (
         <div className="room-bar glass">
+          <BarBtn icon={<Icon name="dumbbell" size={21} />} label="Workout" on onClick={() => (plans.length ? openPlan() : setCard(out.find((p) => p.item === 'board')?.uid ?? 'board'))} />
           <BarBtn icon={<Icon name="sparkles" size={21} />} label="Shop" onClick={() => setPanel('shop')} />
           <BarBtn icon={<Icon name="pencil" size={21} />} label="Decorate" onClick={() => decorate(true)} />
           <BarBtn icon={<Icon name="bro" size={21} />} label="Bro" onClick={() => { setCard(null); setStartSlot('head'); setPanel('bro'); }} />
@@ -471,12 +660,16 @@ function CabinetCloseup({ ctrl, earned, onClose }: { ctrl: RoomController; earne
   );
 }
 
-function InfoCard({ uid, earned, line, onLook, onSwitch, onClose }: {
-  uid: string; earned: Earned; line: string; onLook: (p: Placed) => void; onSwitch: (p: Placed) => void; onClose: () => void;
+function InfoCard({ uid, earned, line, plan, ctrl, music, light, onLook, onMusic, onLight, onClose }: {
+  uid: string; earned: Earned; line: string; plan?: Plan; ctrl: RoomController | null; music: boolean; light: LightChoice;
+  onLook: (p: Placed) => void; onMusic: (on: boolean) => void; onLight: (l: LightChoice) => void; onClose: () => void;
 }) {
   const g = useGame();
+  const exMap = useExerciseMap();
+  const { data } = useStore();
   const room = useRoom(earned);
-  const p = room.placed.find((x) => x.uid === uid);
+  // The Workout button opens the board's card even when the board itself is in storage.
+  const p = room.placed.find((x) => x.uid === uid) ?? (uid === 'board' ? { uid, item: 'board', color: 0, rot: 0, x: 0, z: 0 } : undefined);
   if (!p) return null;
   const it = def(p.item);
   let title: ReactNode = it.name;
@@ -491,16 +684,28 @@ function InfoCard({ uid, earned, line, onLook, onSwitch, onClose }: {
     if (s) {
       const medal = MEDALS[s.best.tier];
       const nx = MEDALS[s.best.tier + 1];
+      const last = lastAt(id, g, exMap);
+      const planned = plan?.steps.filter((x) => x.station === id) ?? [];
       title = `${it.name} · ${medal.name} frame`;
       body = (
         <div className="stack" style={{ gap: 4 }}>
-          <div>From your {medal.icon} {medal.name} on {s.best.name}.</div>
-          {s.load && <div>{loadLine(s.load)}</div>}
-          <div className="small dim">{nx ? `Earn ${nx.icon} ${nx.name} on ${STATIONS.find((x) => x.id === id)!.what} to upgrade the frame.` : 'The best frame there is.'}</div>
-          {s.medals.length > 1 && <div className="small dim">Also here: {s.medals.slice(1, 4).map((x) => `${x.name} ${MEDALS[x.tier].icon}`).join(' · ')}{s.medals.length > 4 ? ` and ${s.medals.length - 4} more` : ''}</div>}
+          {planned.map((x) => <div key={x.exerciseId}><b>In your next workout:</b> {x.name}, {x.target}.</div>)}
+          {last && <div>On {fmtDate(last.date, { day: 'numeric', month: 'short' })} you did {last.name}, {last.text}.</div>}
+          <div className="row" style={{ gap: 14, margin: '8px 0 4px' }}>
+            <a className="btn sm primary" href={logHref(undefined, `add=${encodeURIComponent((planned[0] ?? last ?? s.best).exerciseId)}`)}><Icon name="plus" size={16} /> Log it</a>
+            <a className="small bold" href={`#/lift/${encodeURIComponent((planned[0] ?? last ?? s.best).exerciseId)}`}>See its progress →</a>
+          </div>
+          <details className="room-more">
+            <summary>About this machine</summary>
+            <div className="stack" style={{ gap: 4 }}>
+              {s.load && <div>{loadLine(s.load)}</div>}
+              <div>The frame is from your {medal.icon} {medal.name} on {s.best.name}.</div>
+              <div className="small dim">{nx ? `Earn ${nx.icon} ${nx.name} on ${STATIONS.find((x) => x.id === id)!.what} to upgrade the frame.` : 'The best frame there is.'}</div>
+              {s.medals.length > 1 && <div className="small dim">Also here: {s.medals.slice(1, 4).map((x) => `${x.name} ${MEDALS[x.tier].icon}`).join(' · ')}{s.medals.length > 4 ? ` and ${s.medals.length - 4} more` : ''}</div>}
+            </div>
+          </details>
         </div>
       );
-      link = [`#/lift/${encodeURIComponent(s.best.exerciseId)}`, 'See its progress'];
     }
   } else if (p.item === 'trophy-shelf') {
     const done = earned.cabinet.reduce((n, s) => n + s.done, 0);
@@ -535,14 +740,46 @@ function InfoCard({ uid, earned, line, onLook, onSwitch, onClose }: {
       </div>
     );
   } else if (SWITCHABLE.has(p.item)) {
+    title = `${it.name} · ${p.off ? 'off' : 'on'}`;
+    body = <span className="dim">Tap it again to switch it {p.off ? 'on' : 'off'}. {p.off ? '' : 'It glows brightest after dark.'}</span>;
+  } else if (p.item === 'board') {
+    title = 'No workout on the board yet';
+    body = 'Make a routine and the next one is always up here, with a tour of the machines it uses.';
+    link = ['#/routines', 'Make a routine'];
+  } else if (p.item === 'calendar') {
+    const m = monthOf(data);
+    title = m.title;
+    body = m.done.length ? `${plural(m.done.length, 'gym day')} so far this month.` : 'Every gym day this month gets a green dot.';
+    link = ['#/progress', 'See your workouts'];
+  } else if (p.item === 'pr-bell') {
+    const r = latestRecord(g, exMap);
+    title = 'Your latest record';
+    body = r ? (
+      <div className="stack" style={{ gap: 4 }}>
+        <div><b>{r.name}</b>: {fmtPr(r.pr)}</div>
+        <div className="small dim">Set on {fmtDate(r.date, { weekday: 'long', day: 'numeric', month: 'long' })}{r.others ? `, with ${r.others} more that day` : ''}. That makes {plural(earned.records, 'record')} so far.</div>
+      </div>
+    ) : 'Your next record goes here.';
+    if (r) link = [`#/lift/${encodeURIComponent(r.pr.exerciseId)}`, 'See its progress'];
+  } else if (p.item === 'speaker') {
+    title = music ? 'Now playing: Bro’s mixtape' : 'Speaker';
     body = (
-      <div className="stack" style={{ gap: 6 }}>
-        <div className="dim">{p.off ? "It's switched off." : 'It glows brightest after dark.'} Tap Decorate to move it.</div>
-        <button className="btn sm tint" style={{ alignSelf: 'flex-start' }} onClick={() => onSwitch(p)}>
-          <Icon name="bolt" size={16} /> {p.off ? 'Switch it on' : 'Switch it off'}
-        </button>
+      <div className="stack" style={{ gap: 8 }}>
+        <span className="dim">{music ? 'Everybody’s dancing. It plays along with your own music, too.' : 'It has one song. It’s a good one.'}</span>
+        <button className="btn sm tint" style={{ alignSelf: 'flex-start' }} onClick={() => onMusic(!music)}>{music ? 'Turn it off' : 'Play it'}</button>
       </div>
     );
+  } else if (p.item === 'window') {
+    title = 'The light outside';
+    body = <LightPicker value={light} onChange={onLight} />;
+  } else if (p.item === 'hoop' && ctrl) {
+    title = 'Shoot some hoops';
+    body = <HoopGame uid={p.uid} ctrl={ctrl} />;
+  } else if (p.item === 'scale') {
+    body = 'Weigh in here and your trend is on the Body tab, with your measurements.';
+    link = ['#/progress?tab=body', 'Weigh in'];
+  } else if (p.item === 'vending' || p.item.startsWith('pet-')) {
+    body = line;
   } else if (p.item === 'banner') {
     const nx = nextRoom(earned.level);
     title = `${earned.rankTitle} · level ${earned.level}`;
@@ -623,6 +860,18 @@ function Shop({ room, earned, left, look, ctx, onBuy, onTry, onPlace, onClose }:
     return <Thumb k={`${id}|${c}`} make={() => ctx.ctrl.itemThumb(id, def(id).colors[c] ?? '#c3f73a', ctx.ctx)} />;
   };
   const box = stored(room, earned);
+  const sections: { id: Section | 'New'; title: string; chip: string; items: ItemDef[] }[] = [
+    { id: 'New', title: 'New in the shop', chip: 'New', items: NEW_IN_SHOP.map(def) },
+    ...(earned.season ? ['Christmas' as Section, ...SHOP] : [...SHOP, 'Christmas' as Section]).map((id) => ({
+      id, title: `${SECTION_TITLES[id] ?? id}${id === 'Christmas' && earned.season !== 'xmas' ? ' · out from 1 December' : ''}`,
+      chip: SECTION_CHIPS[id] ?? SECTION_TITLES[id] ?? id, items: ITEMS.filter((i) => i.section === id && !i.earn),
+    })),
+  ];
+  const list = useRef<HTMLDivElement>(null);
+  const jump = (id: string) => {
+    const at = list.current?.querySelector<HTMLElement>(`[data-sec="${id}"]`);
+    if (at && list.current) list.current.scrollTo({ top: at.offsetTop - list.current.offsetTop, behavior: 'smooth' });
+  };
   const earnedGrid = (keep: (it: ItemDef) => boolean) => (
     <div className="room-grid">
       {ITEMS.filter((i) => i.earn && keep(i)).map((it) => (
@@ -665,12 +914,17 @@ function Shop({ room, earned, left, look, ctx, onBuy, onTry, onPlace, onClose }:
   return (
     <Sheet onClose={onClose} full title={<span>Shop <span className="gold" style={{ fontSize: '0.95rem', marginLeft: 6 }}>★ {left} to spend</span></span>}>
       <Segmented value={tab} onChange={setTab} options={[['shop', 'Shop'], ['earned', 'Earned'], ['storage', `Storage${box.length ? ` · ${box.length}` : ''}`]]} />
-      <div className="stack" style={{ marginTop: 14, overflow: 'auto', flex: 1 }}>
-        {tab === 'shop' && (earned.season ? ['Christmas' as Section, ...SHOP] : [...SHOP, 'Christmas' as Section]).map((sec) => (
-          <div key={sec} className="stack" style={{ gap: 8 }}>
-            <div className="section-title">{SECTION_TITLES[sec] ?? sec}{sec === 'Christmas' && earned.season !== 'xmas' ? ' · out from 1 December' : ''}</div>
+      {tab === 'shop' && (
+        <div className="chips" style={{ marginTop: 12 }}>
+          {sections.map((s) => <button key={s.id} className={`chip${s.id === 'New' ? ' accent' : ''}`} onClick={() => jump(s.id)}>{s.chip}</button>)}
+        </div>
+      )}
+      <div className="stack" ref={list} style={{ marginTop: 14, overflow: 'auto', flex: 1 }}>
+        {tab === 'shop' && sections.map((sec) => (
+          <div key={sec.id} data-sec={sec.id} className="stack" style={{ gap: 8 }}>
+            <div className="section-title">{sec.title}</div>
             <div className="room-grid">
-              {ITEMS.filter((i) => i.section === sec && !i.earn).map((it) => {
+              {sec.items.map((it) => {
                 const using = room.wallpaper === it.id || room.flooring === it.id || Object.values(room.wear).includes(it.id);
                 const mine = (it.mount === 'wallpaper' || it.mount === 'flooring' || it.mount === 'wear') && has(room, earned, it.id);
                 return (

@@ -6,7 +6,10 @@ import { memoryRemote } from '../lib/remote';
 import type { Unlocked } from '../lib/vault';
 import { addDays, today, uid } from '../lib/util';
 import { emptyData, type AppData, type Session } from '../lib/types';
-import { emptyRoom, ITEM } from '../room/room';
+import { earnedFrom, emptyRoom, ITEM } from '../room/room';
+import { glimpse } from '../room/plan';
+import { computeGame } from '../lib/engine';
+import { exerciseMap } from '../lib/exercises';
 
 const PLANS: Record<string, [string, number, number][]> = {
   // exercise id, start kg, end kg
@@ -14,6 +17,11 @@ const PLANS: Record<string, [string, number, number][]> = {
   Pull: [['Wide-Grip_Lat_Pulldown', 35, 50], ['Seated_Cable_Rows', 30, 45], ['Assisted_Pull-Up_Machine', 45, 32], ['Face_Pull', 15, 20], ['Machine_Bicep_Curl', 15, 25]],
   Legs: [['Barbell_Deadlift', 60, 85], ['Goblet_Squat', 14, 22], ['Leg_Press', 80, 130], ['Seated_Leg_Curl', 25, 40], ['Front_Carry', 16, 28], ['Hanging_Leg_Raise', 0, 0]],
 };
+// ?demo&full adds these, so every machine in Bro's gym is earned and loaded.
+const EVERY_MACHINE: [string, number, number][] = [
+  ['Barbell_Bench_Press_-_Medium_Grip', 40, 72.5], ['Barbell_Squat', 50, 100], ['Incline_Dumbbell_Press', 12, 24], ['Dumbbell_Bicep_Curl', 8, 14],
+  ['Leg_Extensions', 30, 55], ['Thigh_Adductor', 30, 50], ['Standing_Calf_Raises', 40, 70], ['Hip_Thrust_Machine', 40, 80], ['Plank', 0, 0],
+];
 const WARM_UP = new Set(['Barbell_Deadlift', 'Machine_Bench_Press']); // demo warm-ups: one set at half the weight first
 
 function rng(seed: number) {
@@ -22,6 +30,8 @@ function rng(seed: number) {
 
 function sampleData(): AppData {
   const d = emptyData();
+  // ?demo&new is somebody's first day: no workouts and no routines.
+  if (new URLSearchParams(location.search).has('new')) return { ...d, profile: { ...d.profile, name: 'Alex', updatedAt: 1 } };
   const r = rng(42);
   const t = today();
   d.profile = {
@@ -53,6 +63,15 @@ function sampleData(): AppData {
     };
     d.sessions.push(s);
   });
+  if (new URLSearchParams(location.search).has('full')) {
+    for (let i = 0; i < 9; i++) {
+      d.sessions.push({
+        id: uid(), updatedAt: 1, createdAt: 2, date: addDays(t, -75 + i * 8), startTime: '08:00',
+        exercises: EVERY_MACHINE.map(([exerciseId, a, b]) => ({ exerciseId, sets: Array.from({ length: 3 }, () => ({ kg: Math.round((a + ((b - a) * i) / 8) / 2.5) * 2.5, reps: exerciseId === 'Plank' ? 30 + i * 5 : 8 })) })),
+        watch: { durationMin: 60 },
+      });
+    }
+  }
   // A lean gain: three mornings a week, about +0.9 kg a month, the waist every 2 weeks and the rest monthly.
   // ?demo&female shows a woman's body tab instead: her measurements, about +0.5 kg a month.
   const female = location.search.includes('female');
@@ -118,6 +137,13 @@ export async function openDemo(): Promise<{ unlocked: Unlocked; store: Store }> 
   const store = new Store(key, memoryRemote());
   const drafts = new Map<string, unknown>();
   if (location.search.includes('draft')) drafts.set('gymxp:draft', sampleDraft());
+  // ?demo&news: the gym as it looked a month of workouts ago, so it has something new to say.
+  if (new URLSearchParams(location.search).has('news')) {
+    const d = sampleData();
+    d.sessions = d.sessions.sort((a, b) => a.date.localeCompare(b.date)).slice(0, -12);
+    const exMap = exerciseMap(d);
+    drafts.set('gymxp:gym', { was: glimpse(earnedFrom(computeGame(d, exMap), exMap)) });
+  }
   // Keep everything in memory: never touch GitHub or the real encrypted cache.
   const s = store as unknown as Record<string, unknown>;
   s.pull = async () => {};

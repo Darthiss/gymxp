@@ -3,122 +3,18 @@
 // tile is 1. Floor models stand on y = 0, centred on their footprint, facing +z. Wall models are centred
 // on their mount point, with their back on the wall, facing +z.
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import {
+  mat, IRONY, SHINY, mesh, at, box, cyl, ball, pill, ring, group, rodX, discZ, moving, swinging, spinning,
+  running, tube, extrude, canvasTex, shade, FRAME, WHITE, GLOW_BY_TIME, glow, unlit, seeded, CHROME, GRIP, IRON,
+  WOOD, SOIL, LEAF, LEAF2, CACTUS, type MatOpts,
+} from './kit';
+import {
+  basketballHoop, discoBall, hand, ledStrip, neonBro, petCapybara, petCat, petDog, pushSled, recordBell, stairClimber, trackLights,
+  vendingMachine, wallCalendar, weighScale, whiteboard,
+} from './extras';
+import type { Board, Month } from './plan';
 import type { Rarity } from '../lib/trophies';
 import { CABINET_SLOTS, ITEM, POSTERS, RARITY_COLORS, ZONES, type CabinetShelf, type DayTime, type StationId, type StationLook, type TrophyShape, type Zone } from './room';
-
-// ---------- Kit ----------
-
-const mats = new Map<string, THREE.MeshStandardMaterial>();
-interface MatOpts { rough?: number; metal?: number; glow?: string; gi?: number; opacity?: number; map?: THREE.Texture }
-
-/** Shared materials, one per look, so a room full of things stays cheap to draw. */
-export function mat(color: string, o: MatOpts = {}): THREE.MeshStandardMaterial {
-  const key = o.map ? '' : `${color}|${o.rough ?? 0.72}|${o.metal ?? 0}|${o.glow ?? ''}|${o.gi ?? 0}|${o.opacity ?? 1}`;
-  const hit = key && mats.get(key);
-  if (hit) return hit;
-  const m = new THREE.MeshStandardMaterial({
-    color, roughness: o.rough ?? 0.72, metalness: o.metal ?? 0,
-    ...(o.glow ? { emissive: new THREE.Color(o.glow), emissiveIntensity: o.gi ?? 1 } : {}),
-    ...(o.opacity !== undefined ? { transparent: true, opacity: o.opacity } : {}),
-    ...(o.map ? { map: o.map } : {}),
-  });
-  if (key) {
-    m.userData.shared = true;
-    mats.set(key, m);
-  }
-  return m;
-}
-
-const IRONY = { rough: 0.45, metal: 0.45 };
-const SHINY = { rough: 0.25, metal: 0.85 };
-
-function mesh(geo: THREE.BufferGeometry, color: string, o?: MatOpts): THREE.Mesh {
-  const m = new THREE.Mesh(geo, mat(color, o));
-  m.castShadow = true;
-  m.receiveShadow = true;
-  return m;
-}
-
-function at<T extends THREE.Object3D>(o: T, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0): T {
-  o.position.set(x, y, z);
-  o.rotation.set(rx, ry, rz);
-  return o;
-}
-
-const box = (w: number, h: number, d: number, color: string, r = 0.035, o?: MatOpts) =>
-  mesh(new RoundedBoxGeometry(w, h, d, 2, Math.max(0.001, Math.min(r, w / 2 - 0.002, h / 2 - 0.002, d / 2 - 0.002))), color, o);
-const cyl = (rt: number, rb: number, h: number, color: string, o?: MatOpts, seg = 24) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), color, o);
-const ball = (r: number, color: string, o?: MatOpts, seg = 20) => mesh(new THREE.SphereGeometry(r, seg, Math.round(seg * 0.75)), color, o);
-const pill = (r: number, len: number, color: string, o?: MatOpts) => mesh(new THREE.CapsuleGeometry(r, len, 6, 14), color, o);
-const ring = (R: number, r: number, color: string, arc = Math.PI * 2, o?: MatOpts) => mesh(new THREE.TorusGeometry(R, r, 10, 32, arc), color, o);
-
-function group(...kids: THREE.Object3D[]): THREE.Group {
-  const g = new THREE.Group();
-  for (const k of kids) g.add(k);
-  return g;
-}
-
-// These two come wrapped in a group, so `at()` can place and turn them without undoing the turn that
-// lays them down: a bare rotated cylinder passed to `at()` stands back up.
-/** A cylinder lying along x, like a barbell or a roller pad. */
-const rodX = (r: number, len: number, color: string, o?: MatOpts, seg = 16) => group(at(cyl(r, r, len, color, o, seg), 0, 0, 0, 0, 0, Math.PI / 2));
-/** A cylinder facing +z, like a plate on a wall or a speaker cone. */
-const discZ = (r: number, t: number, color: string, o?: MatOpts, seg = 28) => group(at(cyl(r, r, t, color, o, seg), 0, 0, 0, Math.PI / 2));
-
-function tube(points: [number, number, number][], r: number, color: string, o?: MatOpts): THREE.Mesh {
-  const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p)), false, 'centripetal');
-  return mesh(new THREE.TubeGeometry(curve, Math.max(8, points.length * 6), r, 10), color, o);
-}
-
-function extrude(shape: THREE.Shape, depth: number, color: string, o?: MatOpts, bevel = 0.006): THREE.Mesh {
-  const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 16 });
-  return mesh(geo, color, o);
-}
-
-function canvasTex(w: number, h: number, draw: (c: CanvasRenderingContext2D) => void, repeat?: [number, number]): THREE.CanvasTexture {
-  const cv = document.createElement('canvas');
-  cv.width = w;
-  cv.height = h;
-  draw(cv.getContext('2d')!);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  if (repeat) {
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(...repeat);
-  }
-  return t;
-}
-
-/** Frees what a model owns. Shared materials stay cached for the next model. */
-export function disposeTree(o: THREE.Object3D) {
-  o.traverse((x) => {
-    const m = x as THREE.Mesh;
-    if (!m.isMesh && !(x as THREE.Sprite).isSprite) return;
-    if (m.isMesh) m.geometry.dispose(); // sprites share one built-in geometry
-    const list = Array.isArray(m.material) ? m.material : [m.material];
-    for (const mt of list) {
-      if (mt.userData.shared) continue;
-      const map = (mt as THREE.MeshStandardMaterial).map;
-      if (map && !map.userData.shared) map.dispose();
-      (mt as THREE.MeshStandardMaterial).emissiveMap?.dispose();
-      mt.dispose();
-    }
-  });
-}
-
-const shade = (hex: string, k: number) => {
-  const c = new THREE.Color(hex);
-  const hsl = { h: 0, s: 0, l: 0 };
-  c.getHSL(hsl);
-  return '#' + new THREE.Color().setHSL(hsl.h, hsl.s, Math.max(0, Math.min(1, hsl.l + k))).getHexString();
-};
-
-// ---------- Palette ----------
-
-const FRAME = '#4b505b', CHROME = '#d5dae1', GRIP = '#1e2025', IRON = '#4d525d';
-const WHITE = '#f3efe8', WOOD = '#c89263', SOIL = '#6b4a35', LEAF = '#5cb85c', LEAF2 = '#45a05a', CACTUS = '#6cc07a';
 
 // ---------- Machines ----------
 
@@ -188,14 +84,17 @@ function weightStack(n: number, plate: string, top: string, pins = 0): THREE.Gro
   const g = new THREE.Group();
   const k = Math.min(pins, n);
   const lift = k ? 0.15 : 0;
-  for (let i = 0; i < n; i++) g.add(at(box(0.34, 0.04, 0.2, plate, 0.012, IRONY), 0, 0.09 + i * 0.05 + (i >= n - k ? lift : 0), 0));
+  // What a rep moves: the pinned plates, the top one and the rod, down onto the rest and up again.
+  const up = k ? moving([0, 0, 0], [{ y: -lift }, { y: 0.1 }]) : g;
+  for (let i = 0; i < n; i++) (i >= n - k ? up : g).add(at(box(0.34, 0.04, 0.2, plate, 0.012, IRONY), 0, 0.09 + i * 0.05 + (i >= n - k ? lift : 0), 0));
   const top_ = 0.09 + n * 0.05 + lift;
-  g.add(at(box(0.36, 0.05, 0.22, top, 0.015), 0, top_, 0));
-  g.add(at(cyl(0.012, 0.012, 0.22, CHROME, SHINY, 8), 0, top_ + 0.13, 0));
+  up.add(at(box(0.36, 0.05, 0.22, top, 0.015), 0, top_, 0));
+  up.add(at(cyl(0.012, 0.012, 0.22, CHROME, SHINY, 8), 0, top_ + 0.13, 0));
   if (k) {
     const y = 0.09 + (n - k) * 0.05 + lift;
-    g.add(at(cyl(0.008, 0.008, 0.1, CHROME, SHINY, 8), 0, y, 0.12, Math.PI / 2));
-    g.add(at(ball(0.024, '#e5484d'), 0, y, 0.17));
+    up.add(at(cyl(0.008, 0.008, 0.1, CHROME, SHINY, 8), 0, y, 0.12, Math.PI / 2));
+    up.add(at(ball(0.024, '#e5484d'), 0, y, 0.17));
+    g.add(up);
   }
   const h = n * 0.05 + 0.45;
   for (const x of [-0.1, 0.1]) g.add(at(cyl(0.012, 0.012, h, CHROME, SHINY, 10), x, 0.05 + h / 2, 0));
@@ -219,13 +118,18 @@ function pressMachine(c: string, t: Trim, l: StationLook): THREE.Group {
   g.add(at(weightStack(14, IRON, c, l.pins), 0, 0, -0.8));
   g.add(at(fb(t, 0.1, 0.42, 0.1, true), 0, 0.29, 0.3));
   g.add(at(box(0.52, 0.11, 0.46, c, 0.05), 0, 0.55, 0.32));
-  g.add(at(fb(t, 0.1, 0.85, 0.1, true), 0, 0.72, -0.1));
+  g.add(at(fb(t, 0.1, 1.1, 0.1, true), 0, 0.62, -0.1));
   g.add(at(box(0.5, 0.72, 0.11, c, 0.05), 0, 1.0, 0.0, -0.1));
+  // A boom from the tower carries the axle, and the arms hang from it with a grip at the end of each.
+  g.add(at(fb(t, 0.1, 0.1, 0.62, true), 0, 1.7, -0.5));
+  g.add(at(rodX(0.03, 0.8, CHROME, SHINY), 0, 1.68, -0.22));
+  const arms = moving([0, 1.68, -0.22], [{ rx: 0.2 }, { rx: -0.3 }]);
   for (const s of [-1, 1]) {
-    g.add(at(fb(t, 0.07, 0.7, 0.07, true), s * 0.36, 1.35, -0.35, 0.55));
-    g.add(at(cyl(0.024, 0.024, 0.5, CHROME, SHINY), s * 0.36, 1.08, 0.12, Math.PI / 2));
-    g.add(at(cyl(0.032, 0.032, 0.17, GRIP), s * 0.36, 1.08, 0.38));
+    arms.children[0].add(at(fb(t, 0.07, 0.72, 0.07, true), s * 0.36, 1.39, -0.065, -0.5));
+    arms.children[0].add(at(cyl(0.024, 0.024, 0.32, CHROME, SHINY), s * 0.36, 1.08, 0.24, Math.PI / 2));
+    arms.children[0].add(at(cyl(0.032, 0.032, 0.17, GRIP), s * 0.36, 1.08, 0.38));
   }
+  g.add(arms);
   return g;
 }
 
@@ -234,36 +138,50 @@ function legExtension(c: string, t: Trim, l: StationLook): THREE.Group {
   g.add(at(fb(t, 0.12, 0.48, 0.12, true), 0, 0.3, 0.15));
   g.add(at(box(0.52, 0.11, 0.52, c, 0.05), 0, 0.57, 0.2));
   g.add(at(box(0.52, 0.7, 0.11, c, 0.05), 0, 0.97, -0.1, -0.16));
-  // The shin pad, swung up halfway through a rep.
-  g.add(at(fb(t, 0.08, 0.46, 0.08, true), 0.3, 0.49, 0.645, -0.93));
-  g.add(at(rodX(0.075, 0.44, c), 0, 0.36, 0.82));
-  g.add(at(rodX(0.014, 0.66, CHROME, SHINY), 0, 0.36, 0.82));
-  g.add(at(rodX(0.06, 0.42, shade(c, -0.08)), 0, 0.72, 0.46));
-  for (const s of [-1, 1]) g.add(at(cyl(0.03, 0.03, 0.2, GRIP), s * 0.34, 0.66, 0.18, Math.PI / 2));
+  // The shin pad, swung up halfway through a rep, on an axle through the front of the seat.
+  g.add(at(rodX(0.028, 0.7, CHROME, SHINY), 0, 0.6, 0.46));
+  g.add(moving([0, 0.6, 0.46], [{ rx: 0.6 }, { rx: -0.5 }],
+    at(fb(t, 0.08, 0.46, 0.08, true), 0.3, 0.49, 0.645, -0.93),
+    at(rodX(0.075, 0.44, c), 0, 0.36, 0.82),
+    at(rodX(0.014, 0.66, CHROME, SHINY), 0, 0.36, 0.82),
+  ));
+  // The pad across your thighs, on two short posts, and the grips by the seat.
+  g.add(at(rodX(0.06, 0.42, shade(c, -0.08)), 0, 0.74, 0.44));
+  for (const s of [-1, 1]) {
+    g.add(at(fb(t, 0.045, 0.24, 0.045, true), s * 0.235, 0.66, 0.44));
+    g.add(at(fb(t, 0.12, 0.06, 0.06), s * 0.3, 0.61, 0.18));
+    g.add(at(cyl(0.03, 0.03, 0.2, GRIP), s * 0.34, 0.66, 0.18, Math.PI / 2));
+  }
   return g;
 }
 
 function legPress(c: string, t: Trim, l: StationLook): THREE.Group {
   const g = group(at(fb(t, 0.86, 0.1, 1.9), 0, 0.05, 0));
   const tilt = 0.62;
-  for (const x of [-0.28, 0.28]) g.add(at(fb(t, 0.08, 0.08, 1.5, true), x, 0.6, -0.32, tilt));
+  for (const x of [-0.28, 0.28]) g.add(at(fb(t, 0.08, 0.08, 1.5, true), x, 0.57, -0.32, tilt));
   g.add(at(fb(t, 0.7, 0.07, 0.4, true), 0, 0.15, -0.72));
-  for (const x of [-0.28, 0.28]) g.add(at(fb(t, 0.08, 0.7, 0.08), x, 0.45, -0.72));
-  // The sled and its foot platform.
+  for (const x of [-0.28, 0.28]) g.add(at(fb(t, 0.08, 0.74, 0.08), x, 0.47, -0.72));
+  // The sled and its foot platform, on a carriage that rides the rails.
   const sled = group(at(box(0.66, 0.6, 0.07, CHROME, 0.03, { rough: 0.4, metal: 0.5 }), 0, 0, 0));
   // Its horns, loaded with your heaviest set.
   const horns = new THREE.Group();
   for (const s of [-1, 1] as const) {
-    horns.add(at(rodX(0.03, 0.36, CHROME, SHINY), s * 0.52, 0, 0));
+    horns.add(at(rodX(0.03, 0.46, CHROME, SHINY), s * 0.47, 0, 0));
     loadSide(horns, l.side ?? [], s, 0.36, 0.7);
   }
   sled.add(at(horns, 0, -0.05, -0.06));
-  g.add(at(sled, 0, 0.98, -0.62, -tilt + 0.05));
+  g.add(moving([0, 0, 0], [{ y: -0.128, z: 0.18 }, { y: 0.105, z: -0.147 }],
+    at(sled, 0, 0.98, -0.62, -tilt + 0.05),
+    at(fb(t, 0.64, 0.07, 0.34, true), 0, 0.82, -0.55, tilt),
+  ));
   // A low, reclined seat at the front.
   g.add(at(box(0.56, 0.1, 0.46, c, 0.05), 0, 0.36, 0.45, 0.12));
   g.add(at(box(0.56, 0.62, 0.1, c, 0.05), 0, 0.62, 0.78, 0.62));
   g.add(at(fb(t, 0.14, 0.26, 0.4), 0, 0.17, 0.55));
-  for (const s of [-1, 1]) g.add(at(cyl(0.028, 0.028, 0.22, GRIP), s * 0.36, 0.42, 0.5, Math.PI / 2));
+  for (const s of [-1, 1]) {
+    g.add(at(fb(t, 0.14, 0.05, 0.05), s * 0.31, 0.4, 0.5));
+    g.add(at(cyl(0.028, 0.028, 0.22, GRIP), s * 0.36, 0.42, 0.5, Math.PI / 2));
+  }
   return g;
 }
 
@@ -276,8 +194,10 @@ function cableTower(c: string, t: Trim, l: StationLook): THREE.Group {
     g.add(at(weightStack(14, IRON, c, s > 0 ? l.pins : 0), s * 0.75, 0, -0.14));
     g.add(at(box(0.06, 1.9, 0.06, CHROME, 0.02, SHINY), s * 0.5, 1.03, 0.05));
     g.add(at(discZ(0.07, 0.035, c), s * 0.5, 1.6, 0.1));
-    g.add(at(cyl(0.006, 0.006, 0.32, GRIP, undefined, 6), s * 0.5, 1.43, 0.12));
-    g.add(at(ring(0.055, 0.014, GRIP), s * 0.5, 1.22, 0.12));
+    // The right side has your best pinned, so that's the handle a rep pulls down.
+    const wire = at(cyl(0.006, 0.006, 0.32, GRIP, undefined, 6), s * 0.5, 1.43, 0.12);
+    const handle = at(ring(0.055, 0.014, GRIP), s * 0.5, 1.22, 0.12);
+    g.add(...(s > 0 && l.pins ? [moving([0, 1.59, 0], [{ sy: -0.7 }, { sy: 1.25 }], wire), moving([0, 0, 0], [{ y: 0.22 }, { y: -0.4 }], handle)] : [wire, handle]));
   }
   g.add(at(rodX(0.022, 1.2, CHROME, SHINY), 0, 1.95, 0.0));
   for (const s of [-1, 1]) g.add(at(rodX(0.03, 0.22, GRIP), s * 0.35, 1.95, 0.0));
@@ -294,11 +214,15 @@ function squatRack(c: string, t: Trim, l: StationLook): THREE.Group {
     g.add(at(box(0.1, 0.06, 0.12, CHROME, 0.02, SHINY), x, 1.24, 0.3));
   }
   g.add(at(rodX(0.024, 1.32, CHROME, SHINY), 0, 2.0, 0.22));
-  // The bar on its hooks, loaded with your heaviest squat.
-  g.add(at(barbell(l.side ?? [], 0.7).g, 0, 1.3, 0.3));
-  // A pad in your colour on the safety arms, and spare iron resting against the back.
-  for (const x of [-0.62, 0.62]) g.add(at(box(0.12, 0.05, 0.3, c, 0.02), x, 0.68, -0.19));
-  for (const x of [-0.3, 0.32]) g.add(at(discZ(0.22, 0.06, IRON, IRONY), x, 0.24, -0.75, -0.12));
+  // The bar on its hooks, loaded with your heaviest squat. Bro gets under it when you tap (scene.ts).
+  const bar = moving([0, 0, 0], [{ y: -0.34 }], at(barbell(l.side ?? [], 0.7).g, 0, 1.286, 0.3));
+  g.add(bar);
+  // A pad in your colour on the safety arms, and a spare plate on a peg behind each back post.
+  for (const x of [-0.62, 0.62]) {
+    g.add(at(box(0.12, 0.05, 0.3, c, 0.02), x, 0.68, -0.19));
+    g.add(at(discZ(0.024, 0.2, CHROME, SHINY, 14), x, 0.42, -0.72));
+    g.add(at(discZ(0.22, 0.05, IRON, IRONY), x, 0.42, -0.68), at(discZ(0.1, 0.06, shade(IRON, -0.08), IRONY), x, 0.42, -0.68));
+  }
   return g;
 }
 
@@ -320,8 +244,9 @@ function dumbbellRack(c: string, t: Trim): THREE.Group {
   const tints = [shade(c, 0.18), shade(c, 0.1), c, shade(c, -0.06), shade(c, -0.12)];
   for (let i = 0; i < 5; i++) {
     const r = 0.045 + i * 0.008;
-    for (const [y, z, k] of [[0.5, 0.15, 0], [0.8, -0.15, 1]] as const) {
-      g.add(at(dumbbell(r, k ? IRON : tints[i]), -0.72 + i * 0.36, y + r * 0.6, z));
+    // Each lies on its flat side on the tray, so it sits higher the bigger it is.
+    for (const [y, z, k] of [[0.443, 0.15, 0], [0.743, -0.15, 1]] as const) {
+      g.add(at(dumbbell(r, k ? IRON : tints[i]), -0.72 + i * 0.36, y + r * 0.866, z));
     }
   }
   return g;
@@ -386,14 +311,15 @@ function pullupTower(c: string, t: Trim): THREE.Group {
     g.add(at(fb(t, 0.12, 0.06, 0.9), x, 0.03, 0));
     g.add(at(fb(t, 0.08, 2.1, 0.08), x, 1.08, -0.22));
     g.add(at(fb(t, 0.06, 0.06, 0.4, true), x, 2.08, -0.05));
-    g.add(at(box(0.05, 0.05, 0.38, CHROME, 0.02, SHINY), x * 0.85, 1.18, 0.12));
+    g.add(at(box(0.05, 0.05, 0.52, CHROME, 0.02, SHINY), x * 0.85, 1.18, 0.05));
     g.add(at(cyl(0.03, 0.03, 0.14, GRIP), x * 0.85, 1.18, 0.3, Math.PI / 2));
+    g.add(at(fb(t, 0.05, 0.05, 0.32, true), x * 0.85, 1.415, -0.08));
     g.add(at(box(0.13, 0.05, 0.26, c, 0.02), x * 0.85, 1.46, 0.02));
   }
   g.add(at(rodX(0.024, 0.86, CHROME, SHINY), 0, 2.1, 0.13));
   for (const s of [-1, 1]) g.add(at(rodX(0.03, 0.16, GRIP), s * 0.3, 2.1, 0.13));
   g.add(at(box(0.36, 0.42, 0.07, c, 0.03), 0, 1.38, -0.16));
-  g.add(at(fb(t, 0.72, 0.06, 0.06, true), 0, 1.15, -0.22));
+  for (const y of [1.15, 1.4]) g.add(at(fb(t, 0.72, 0.06, 0.06, true), 0, y, -0.22));
   return g;
 }
 
@@ -425,7 +351,7 @@ function benchPress(c: string, t: Trim, l: StationLook): THREE.Group {
     g.add(at(box(0.08, 0.05, 0.16, CHROME, 0.02, SHINY), s * 0.5, 1.02, -0.62));
     g.add(at(fb(t, 0.04, 0.04, 0.2, true), s * 0.5, 0.36, -0.82)); // plate peg
   }
-  g.add(at(barbell(l.side ?? []).g, 0, 1.065, -0.6));
+  g.add(moving([0, 0, 0], [{ y: 0.24, z: 0.14 }], at(barbell(l.side ?? []).g, 0, 1.065, -0.6)));
   return g;
 }
 
@@ -436,7 +362,10 @@ function deadliftPlatform(c: string, t: Trim, l: StationLook): THREE.Group {
   g.add(at(box(0.92, 0.052, 0.05, c, 0.005), 0, 0.036, 0.3)); // where your toes go
   // The bar, resting on its plates; an empty bar lies on the boards.
   const bar = barbell(l.side ?? []);
-  g.add(at(bar.g, 0, 0.06 + bar.r, 0.04));
+  // Bro stands behind it, so it rolls out in front of him (`out`) before he picks it up.
+  const lift = moving([0, 0, 0], [{ y: 0.4 }], at(bar.g, 0, 0.06 + bar.r, 0.04));
+  lift.userData.out = 0.6;
+  g.add(lift);
   // A chalk bowl on a stand in the corner.
   g.add(at(fb(t, 0.05, 0.62, 0.05), -0.86, 0.37, -0.38));
   g.add(at(cyl(0.1, 0.07, 0.08, c), -0.86, 0.7, -0.38));
@@ -475,7 +404,7 @@ function pecDeck(c: string, t: Trim, l: StationLook): THREE.Group {
       at(fb(t, 0.05, 0.2, 0.05, true), 0, -0.1, 0.46),
       at(box(0.08, 0.44, 0.16, c, 0.04), 0, -0.4, 0.46),
     );
-    g.add(at(arm, s * 0.22, 1.6, -0.14, 0, s * 0.5));
+    g.add(moving([s * 0.22, 1.6, -0.14], [{ ry: s * 0.4 }, { ry: -s * 0.42 }], at(arm, s * 0.22, 1.6, -0.14, 0, s * 0.5)));
   }
   return g;
 }
@@ -484,11 +413,11 @@ function latPulldown(c: string, t: Trim, l: StationLook): THREE.Group {
   const g = group(base(t), stackTower(t, c, -0.78, 2.1, 16, l.pins));
   g.add(at(fb(t, 0.12, 0.1, 1.0, true), 0, 2.12, -0.32)); // the boom
   g.add(at(rodX(0.06, 0.035, CHROME, SHINY), 0, 2.02, 0.12)); // its pulley
-  g.add(at(cyl(0.006, 0.006, 0.54, GRIP, undefined, 6), 0, 1.71, 0.18));
+  g.add(moving([0, 1.98, 0], [{ sy: -0.5 }, { sy: 0.5 }], at(cyl(0.006, 0.006, 0.54, GRIP, undefined, 6), 0, 1.71, 0.18)));
   // The bar, pulled halfway down.
   const bar = group(rodX(0.018, 0.98, CHROME, SHINY), at(cyl(0.014, 0.014, 0.08, CHROME, SHINY, 8), 0, 0.04, 0));
   for (const s of [-1, 1]) bar.add(at(rodX(0.026, 0.18, GRIP), s * 0.38, 0, 0));
-  g.add(at(bar, 0, 1.42, 0.18));
+  g.add(moving([0, 0, 0], [{ y: 0.27 }, { y: -0.27 }], at(bar, 0, 1.42, 0.18)));
   // The seat and the pads that hold your thighs down.
   g.add(at(fb(t, 0.1, 0.42, 0.1, true), 0, 0.29, 0.3));
   g.add(at(box(0.44, 0.1, 0.4, c, 0.05), 0, 0.55, 0.3));
@@ -501,16 +430,15 @@ function latPulldown(c: string, t: Trim, l: StationLook): THREE.Group {
 
 function seatedRow(c: string, t: Trim, l: StationLook): THREE.Group {
   const g = group(at(fb(t, 0.5, 0.06, 1.86), 0, 0.03, 0), stackTower(t, c, -0.78, 1.5, 16, l.pins));
-  g.add(at(rodX(0.06, 0.035, CHROME, SHINY), 0, 0.5, -0.6)); // the low pulley
+  g.add(at(rodX(0.06, 0.035, CHROME, SHINY), 0, 0.5, -0.6), at(fb(t, 0.07, 0.46, 0.06), 0, 0.27, -0.6)); // the low pulley, on its post
   // The long seat and the foot plate.
   g.add(at(box(0.34, 0.09, 1.0, c, 0.04), 0, 0.42, 0.42));
   for (const z of [0.05, 0.8]) g.add(at(fb(t, 0.1, 0.34, 0.1), 0, 0.2, z));
-  g.add(at(fb(t, 0.06, 0.3, 0.06), 0, 0.18, -0.24));
+  g.add(at(fb(t, 0.06, 0.34, 0.06), 0, 0.2, -0.21));
   g.add(at(fb(t, 0.5, 0.34, 0.05, true), 0, 0.4, -0.2, -0.3));
   // The handle, pulled halfway to you.
-  g.add(at(cyl(0.006, 0.006, 0.86, GRIP, undefined, 6), 0, 0.56, -0.175, Math.PI / 2 - 0.14));
-  g.add(at(rodX(0.024, 0.22, GRIP), 0, 0.62, 0.26));
-  g.add(at(ring(0.05, 0.012, CHROME, Math.PI * 2, SHINY), 0, 0.62, 0.23, Math.PI / 2));
+  g.add(moving([0, 0, -0.6], [{ sz: -0.3 }, { sz: 0.14 }], at(cyl(0.006, 0.006, 0.86, GRIP, undefined, 6), 0, 0.56, -0.175, Math.PI / 2 - 0.14)));
+  g.add(moving([0, 0, 0], [{ z: -0.25 }, { z: 0.12 }], at(rodX(0.024, 0.22, GRIP), 0, 0.62, 0.26), at(ring(0.05, 0.012, CHROME, Math.PI * 2, SHINY), 0, 0.62, 0.23, Math.PI / 2)));
   return g;
 }
 
@@ -521,11 +449,14 @@ function legCurl(c: string, t: Trim, l: StationLook): THREE.Group {
   // You lie face down, hips a little higher than your chest.
   g.add(at(box(0.44, 0.1, 0.62, c, 0.05), 0, 0.5, -0.22, -0.12));
   g.add(at(box(0.44, 0.11, 0.48, c, 0.05), 0, 0.56, 0.32));
-  for (const s of [-1, 1]) g.add(at(cyl(0.026, 0.026, 0.18, GRIP), s * 0.27, 0.5, -0.5));
-  // The ankle roller, curled halfway up.
-  g.add(at(fb(t, 0.06, 0.35, 0.06, true), 0.3, 0.71, 0.67, 0.54));
-  g.add(at(rodX(0.065, 0.48, c), 0, 0.86, 0.76));
-  g.add(at(rodX(0.014, 0.64, CHROME, SHINY), 0, 0.86, 0.76));
+  for (const s of [-1, 1]) g.add(at(cyl(0.026, 0.026, 0.2, GRIP), s * 0.235, 0.5, -0.46));
+  // The ankle roller, curled halfway up, on an axle at the end of the bench.
+  g.add(at(rodX(0.026, 0.68, CHROME, SHINY), 0, 0.55, 0.55));
+  g.add(moving([0, 0.55, 0.55], [{ rx: 0.6 }, { rx: -0.55 }],
+    at(fb(t, 0.06, 0.39, 0.06, true), 0.3, 0.7, 0.655, 0.54),
+    at(rodX(0.065, 0.48, c), 0, 0.86, 0.76),
+    at(rodX(0.014, 0.64, CHROME, SHINY), 0, 0.86, 0.76),
+  ));
   return g;
 }
 
@@ -533,7 +464,7 @@ function hipMachine(c: string, t: Trim, l: StationLook): THREE.Group {
   const g = group(base(t), stackTower(t, c, -0.8, 1.45, 14, l.pins));
   g.add(at(fb(t, 0.12, 0.4, 0.12, true), 0, 0.28, 0.12));
   g.add(at(box(0.5, 0.1, 0.42, c, 0.05), 0, 0.53, 0.18));
-  g.add(at(fb(t, 0.1, 0.9, 0.1), 0, 0.5, -0.32));
+  g.add(at(fb(t, 0.1, 1.2, 0.1), 0, 0.65, -0.32));
   g.add(at(box(0.5, 0.72, 0.1, c, 0.05), 0, 0.92, -0.14, -0.28));
   // The knee pads on their arms, opened halfway.
   for (const s of [-1, 1]) {
@@ -543,7 +474,7 @@ function hipMachine(c: string, t: Trim, l: StationLook): THREE.Group {
       at(fb(t, 0.04, 0.22, 0.04, true), 0, -0.1, 0.4),
       at(fb(t, 0.14, 0.04, 0.12, true), 0, -0.2, 0.42),
     );
-    g.add(at(arm, s * 0.12, 0.44, 0.18, 0, s * 0.45));
+    g.add(moving([s * 0.12, 0.44, 0.18], [{ ry: -s * 0.32 }, { ry: s * 0.4 }], at(arm, s * 0.12, 0.44, 0.18, 0, s * 0.45)));
   }
   return g;
 }
@@ -552,12 +483,14 @@ function calfRaise(c: string, t: Trim, l: StationLook): THREE.Group {
   const g = group(at(fb(t, 0.9, 0.08, 0.9), 0, 0.04, 0), stackTower(t, c, -0.3, 1.9, 16, l.pins));
   g.add(at(box(0.56, 0.12, 0.24, GRIP, 0.03, { rough: 0.9 }), 0, 0.14, 0.18)); // the step
   // The shoulder pads, riding up the frame halfway through a rep.
-  g.add(at(fb(t, 0.64, 0.08, 0.1, true), 0, 1.64, -0.16));
+  const yoke = [at(fb(t, 0.64, 0.08, 0.1, true), 0, 1.64, -0.205)];
   for (const s of [-1, 1]) {
-    g.add(at(fb(t, 0.07, 0.07, 0.36, true), s * 0.15, 1.64, 0.03));
-    g.add(at(box(0.15, 0.08, 0.24, c, 0.035), s * 0.15, 1.57, 0.12));
-    g.add(at(cyl(0.025, 0.025, 0.16, GRIP), s * 0.33, 1.68, 0.1));
+    yoke.push(at(fb(t, 0.07, 0.07, 0.4, true), s * 0.15, 1.64, 0.01));
+    yoke.push(at(box(0.15, 0.08, 0.24, c, 0.035), s * 0.15, 1.57, 0.12));
+    yoke.push(at(fb(t, 0.24, 0.04, 0.04, true), s * 0.24, 1.64, 0.1));
+    yoke.push(at(cyl(0.025, 0.025, 0.16, GRIP), s * 0.33, 1.68, 0.1));
   }
+  g.add(moving([0, 0, 0], [{ y: -0.12 }, { y: 0.1 }], ...yoke));
   return g;
 }
 
@@ -567,12 +500,12 @@ function gluteMachine(c: string, t: Trim, l: StationLook): THREE.Group {
   g.add(at(box(0.56, 0.08, 0.5, c, 0.04), 0, 0.12, 0.22)); // you sit here
   g.add(at(fb(t, 0.1, 0.3, 0.1), 0, 0.2, -0.3));
   g.add(at(box(0.56, 0.1, 0.32, c, 0.05), 0, 0.4, -0.28, 0.12)); // and your back rests here
+  const bar = [at(rodX(0.085, 0.56, c), 0, 0.57, 0.22), at(rodX(0.014, 0.72, CHROME, SHINY), 0, 0.57, 0.22)]; // the hip pad, raised
   for (const s of [-1, 1]) {
     g.add(at(fb(t, 0.08, 0.5, 0.08), s * 0.33, 0.3, -0.36));
-    g.add(at(fb(t, 0.06, 0.06, 0.62, true), s * 0.33, 0.56, -0.06, -0.05));
+    bar.push(at(group(fb(t, 0.06, 0.06, 0.62, true)), s * 0.33, 0.56, -0.06, -0.05));
   }
-  g.add(at(rodX(0.085, 0.56, c), 0, 0.55, 0.22)); // the hip pad, raised
-  g.add(at(rodX(0.014, 0.72, CHROME, SHINY), 0, 0.55, 0.22));
+  g.add(moving([0, 0.55, -0.36], [{ rx: 0.24 }, { rx: -0.16 }], ...bar));
   g.add(at(fb(t, 0.64, 0.04, 0.32, true), 0, 0.1, 0.72)); // the foot plate
   return g;
 }
@@ -606,7 +539,9 @@ function monstera(c: string): THREE.Group {
     const h = 0.62 + (i % 3) * 0.14;
     const r = 0.2 + (i % 2) * 0.06;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
-    g.add(tube([[0, 0.3, 0], [x * 0.4, h * 0.75, z * 0.4], [x, h, z]], 0.012, LEAF2));
+    // The leaf leans out and down from the top of its stem, so the stem reaches up to the leaf's inner end.
+    const k = (r * 1.3 - 0.07) / r;
+    g.add(tube([[0, 0.3, 0], [x * 0.4, h * 0.75, z * 0.4], [x * k, h + 0.105, z * k]], 0.012, LEAF2));
     const l = new THREE.Mesh(leaf, mat(i % 2 ? LEAF : LEAF2, { rough: 0.6 }));
     l.castShadow = l.receiveShadow = true;
     l.scale.set(0.15, 0.018, 0.24);
@@ -850,39 +785,6 @@ function woodBench(c: string): THREE.Group {
   return g;
 }
 
-// How strongly a light that's on shows, by the time of day: faint in daylight, plain after dark.
-const GLOW_BY_TIME: Record<DayTime, number> = { day: 0.12, dusk: 0.32, night: 0.5 };
-
-let glowTex: THREE.CanvasTexture | null = null;
-/** A soft radial glow, white so a material can tint it. Shared by every glow, so never disposed. */
-function glowTexture(): THREE.CanvasTexture {
-  if (glowTex) return glowTex;
-  glowTex = canvasTex(64, 64, (x) => {
-    const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.35, 'rgba(255,255,255,0.5)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    x.fillRect(0, 0, 64, 64);
-  });
-  glowTex.userData.shared = true;
-  return glowTex;
-}
-
-/** Light faked with a flat glow added on top of what's behind it: one quad, where a real light would cost
- *  every pixel of the room, every frame. It never catches a tap, so taps reach the floor and the item. */
-function glow(size: number, color: string, opacity: number, facing: 'flat' | 'camera'): THREE.Object3D {
-  const opts = { map: glowTexture(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
-  const o = facing === 'camera' ? new THREE.Sprite(new THREE.SpriteMaterial(opts)) : new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial(opts));
-  o.scale.set(size, size, 1);
-  o.raycast = () => {};
-  o.renderOrder = 1;
-  return o;
-}
-
-/** A light that's off shows its colour, dimmed, with no glow. */
-const unlit = (c: string) => '#' + new THREE.Color(c).multiplyScalar(0.45).getHexString();
-
 function floorLamp(c: string, on = true, time: DayTime = 'day'): THREE.Group {
   const g = group(
     at(cyl(0.16, 0.19, 0.05, FRAME), 0, 0.025, 0),
@@ -913,16 +815,29 @@ function waterCooler(c: string): THREE.Group {
 }
 
 function fridge(c: string): THREE.Group {
+  const inside = '#dfe9ee';
   const g = group(
-    at(box(0.62, 0.92, 0.56, c, 0.06), 0, 0.46, 0),
-    at(box(0.48, 0.62, 0.02, '#bfe8ff', 0.01, { opacity: 0.45, rough: 0.1, glow: '#bfe8ff', gi: 0.25 }), 0, 0.5, 0.285),
-    at(box(0.04, 0.4, 0.05, CHROME, 0.015, SHINY), 0.24, 0.52, 0.3),
+    at(box(0.62, 0.92, 0.05, c, 0.02), 0, 0.46, -0.255),
+    at(box(0.62, 0.1, 0.52, c, 0.03), 0, 0.05, -0.01),
+    at(box(0.62, 0.08, 0.52, c, 0.03), 0, 0.88, -0.01),
+    at(box(0.52, 0.76, 0.02, inside, 0.005, { glow: '#e9f6ff', gi: 0.35 }), 0, 0.47, -0.225),
   );
+  for (const s of [-1, 1]) g.add(at(box(0.05, 0.9, 0.52, c, 0.02), s * 0.285, 0.46, -0.01));
   const drinks = ['#ff9fb2', '#c3f73a', '#ffd166', '#7cc6ff', '#b99cff', '#ff8f7a'];
-  for (let row = 0; row < 2; row++) {
-    for (let i = 0; i < 4; i++) g.add(at(cyl(0.035, 0.035, 0.16, drinks[(i + row * 2) % drinks.length], { rough: 0.4 }, 12), -0.15 + i * 0.1, 0.3 + row * 0.27, 0.16));
-    g.add(at(box(0.5, 0.015, 0.4, '#e9f6ff', 0.005, { opacity: 0.5 }), 0, 0.21 + row * 0.27, 0.05));
+  for (let row = 0; row < 3; row++) {
+    const y = 0.1 + row * 0.25;
+    if (row) g.add(at(box(0.53, 0.015, 0.42, '#e9f6ff', 0.005, { opacity: 0.6 }), 0, y - 0.004, -0.03));
+    for (let i = 0; i < 4; i++) for (const z of [-0.1, 0.06]) g.add(at(cyl(0.042, 0.042, 0.17, drinks[(i + row * 2) % drinks.length], { rough: 0.35 }, 14), -0.18 + i * 0.12, y + 0.088, z));
   }
+  // The door, hinged on the left: a frame round the glass, and a handle.
+  const door = [
+    at(box(0.5, 0.74, 0.012, '#bfe8ff', 0.004, { opacity: 0.22, rough: 0.05 }), 0, 0.47, 0.275),
+    at(box(0.62, 0.08, 0.04, c, 0.015), 0, 0.88, 0.275),
+    at(box(0.62, 0.1, 0.04, c, 0.015), 0, 0.05, 0.275),
+    at(box(0.03, 0.4, 0.04, CHROME, 0.012, SHINY), 0.27, 0.5, 0.31),
+  ];
+  for (const s of [-1, 1]) door.push(at(box(0.07, 0.9, 0.04, c, 0.015), s * 0.275, 0.46, 0.275));
+  g.add(moving([-0.31, 0, 0.255], [{ ry: -1.7 }], ...door));
   return g;
 }
 
@@ -932,10 +847,11 @@ function gymBall(c: string): THREE.Group {
 
 function speaker(c: string): THREE.Group {
   const dark = c === '#3a3d44' ? '#1e2025' : '#3a3d44';
+  const thump = at(group(discZ(0.14, 0.03, dark), at(discZ(0.05, 0.04, CHROME, SHINY), 0, 0, 0.01)), 0, 0.3, 0.21);
+  thump.userData.thump = true; // the scene pushes the cone in and out with the beat
   return group(
     at(box(0.46, 0.86, 0.42, c, 0.05), 0, 0.43, 0),
-    at(discZ(0.14, 0.03, dark), 0, 0.3, 0.21),
-    at(discZ(0.05, 0.04, CHROME, SHINY), 0, 0.3, 0.22),
+    thump,
     at(discZ(0.065, 0.03, dark), 0, 0.64, 0.21),
     at(ball(0.018, '#c3f73a', { glow: '#c3f73a', gi: 1.5 }), 0.15, 0.78, 0.21),
   );
@@ -946,10 +862,12 @@ function punchingBag(c: string): THREE.Group {
     at(cyl(0.28, 0.32, 0.08, FRAME), 0, 0.04, -0.12),
     at(box(0.07, 2.0, 0.07, FRAME), 0, 1.04, -0.32),
     at(box(0.07, 0.07, 0.46, FRAME), 0, 2.02, -0.12),
-    at(cyl(0.008, 0.008, 0.3, CHROME, SHINY, 6), 0, 1.86, 0.06),
-    at(pill(0.19, 0.6, c, { rough: 0.5 }), 0, 1.25, 0.06),
-    at(ring(0.19, 0.015, shade(c, -0.15)), 0, 1.5, 0.06, Math.PI / 2),
-    at(ring(0.19, 0.015, shade(c, -0.15)), 0, 1.0, 0.06, Math.PI / 2),
+    swinging([0, 2.0, 0.06], { rx: 0.34, rz: 0.12 },
+      at(cyl(0.008, 0.008, 0.3, CHROME, SHINY, 6), 0, 1.86, 0.06),
+      at(pill(0.19, 0.6, c, { rough: 0.5 }), 0, 1.25, 0.06),
+      at(ring(0.19, 0.015, shade(c, -0.15)), 0, 1.5, 0.06, Math.PI / 2),
+      at(ring(0.19, 0.015, shade(c, -0.15)), 0, 1.0, 0.06, Math.PI / 2),
+    ),
   );
 }
 
@@ -1006,11 +924,18 @@ function spinBike(c: string): THREE.Group {
     at(box(0.05, 0.62, 0.05, c, 0.015, IRONY), 0, 0.7, 0.2, 0.22),
     at(rodX(0.024, 0.46, GRIP), 0, 1.0, 0.29),
     at(box(0.14, 0.09, 0.03, '#1e2025', 0.01), 0, 1.04, 0.25, 0.6),
-    at(rodX(0.2, 0.05, CHROME, SHINY, 28), 0, 0.3, 0.22),
-    at(rodX(0.21, 0.02, c, IRONY, 28), 0.04, 0.3, 0.22),
-    at(rodX(0.05, 0.16, '#2a2c31'), 0, 0.42, 0),
-    at(box(0.1, 0.025, 0.07, GRIP, 0.008), 0.12, 0.52, 0.05),
-    at(box(0.1, 0.025, 0.07, GRIP, 0.008), -0.12, 0.32, -0.05),
+    spinning([0, 0.3, 0.22], 1.6,
+      at(rodX(0.2, 0.05, CHROME, SHINY, 28), 0, 0.3, 0.22),
+      at(rodX(0.21, 0.02, c, IRONY, 28), 0.04, 0.3, 0.22),
+      at(rodX(0.03, 0.03, WHITE, undefined, 14), 0.05, 0.42, 0.22), // a dot on the wheel, so you see it turn
+    ),
+    spinning([0, 0.42, 0], 1.1,
+      at(rodX(0.05, 0.16, '#2a2c31'), 0, 0.42, 0),
+      at(box(0.022, 0.15, 0.03, CHROME, 0.008, SHINY), 0.086, 0.47, 0.025, 0.46),
+      at(box(0.022, 0.15, 0.03, CHROME, 0.008, SHINY), -0.086, 0.37, -0.025, 0.46),
+      at(box(0.1, 0.025, 0.07, GRIP, 0.008), 0.135, 0.525, 0.05),
+      at(box(0.1, 0.025, 0.07, GRIP, 0.008), -0.135, 0.315, -0.05),
+    ),
   );
 }
 
@@ -1022,7 +947,8 @@ function treadmill(c: string): THREE.Group {
     at(box(0.86, 0.18, 0.3, c, 0.06, { rough: 0.4 }), 0, 0.11, 0.72),
     at(box(0.66, 0.3, 0.08, '#1e2025', 0.03), 0, 1.3, 0.78, 0.5),
     at(box(0.32, 0.13, 0.01, '#7cc6ff', 0.004, { glow: '#7cc6ff', gi: 0.7 }), 0, 1.32, 0.735, 0.5),
-    at(box(0.6, 0.05, 0.05, c, 0.015, { rough: 0.4 }), 0, 1.12, 0.74),
+    at(box(0.72, 0.05, 0.05, c, 0.015, { rough: 0.4 }), 0, 1.12, 0.74),
+    running([0, 0, -0.36], ...[-0.44, -0.08, 0.28, 0.64].map((z) => at(box(0.5, 0.004, 0.03, '#33363d', 0.001, { rough: 0.95 }), 0, 0.176, z))),
   );
   for (const s of [-1, 1]) {
     g.add(at(box(0.05, 0.03, 1.5, c, 0.01, { rough: 0.4 }), s * 0.355, 0.175, -0.14));
@@ -1041,12 +967,13 @@ function rower(c: string): THREE.Group {
     at(box(0.5, 0.05, 0.1, FRAME), 0, 0.025, 0.74),
     at(rodX(0.26, 0.17, c, { rough: 0.35, metal: 0.3 }, 32), 0, 0.33, 0.72),
     at(rodX(0.12, 0.18, '#2a2c31', undefined, 24), 0, 0.33, 0.72),
-    at(box(0.25, 0.08, 0.3, GRIP, 0.035), 0, 0.38, -0.36),
+    moving([0, 0, 0], [{ z: 0.42 }], at(box(0.25, 0.08, 0.3, GRIP, 0.035), 0, 0.363, -0.5)),
     at(box(0.12, 0.03, 0.26, '#2a2c31', 0.01), -0.1, 0.36, 0.36, -0.8),
     at(box(0.12, 0.03, 0.26, '#2a2c31', 0.01), 0.1, 0.36, 0.36, -0.8),
-    at(rodX(0.02, 0.42, GRIP), 0, 0.46, 0.53),
-    at(box(0.03, 0.42, 0.03, FRAME), 0, 0.6, 0.64, 0.45),
-    at(box(0.17, 0.12, 0.03, '#1e2025', 0.01), 0, 0.8, 0.55, 0.45),
+    moving([0, 0, 0.6], [{ sz: 0.2 }], at(cyl(0.006, 0.006, 0.6, '#2a2c31', undefined, 6), 0, 0.47, 0.32, Math.PI / 2)),
+    moving([0, 0, 0], [{ z: 0.36 }], at(rodX(0.02, 0.42, GRIP), 0, 0.47, 0.02)),
+    at(box(0.03, 0.42, 0.03, FRAME), 0, 0.6, 0.64, -0.45),
+    at(box(0.17, 0.12, 0.03, '#1e2025', 0.01), 0, 0.8, 0.545, 0.45),
   );
 }
 
@@ -1293,9 +1220,9 @@ function selfieMirror(c: string, on = true, time: DayTime = 'day'): THREE.Group 
   for (let i = 0; i <= 6; i++) bulbs.push([Math.cos((Math.PI * i) / 6) * R, H - W / 2 + Math.sin((Math.PI * i) / 6) * R]);
   for (const [x, y] of bulbs) face.add(at(ball(0.022, on ? '#fff6dc' : '#8a8780', on ? { glow: '#ffe2a8', gi: 1.4 } : {}, 10), x, y, 0.072));
   const g = group(
-    at(face, 0, 0.1, -0.05, -0.08),
+    at(face, 0, 0.045, -0.05, -0.08),
     at(box(0.72, 0.05, 0.32, c, 0.02, { rough: 0.45 }), 0, 0.025, 0),
-    at(box(0.05, 1.15, 0.05, shade(c, -0.1), 0.015), 0, 0.6, -0.25, 0.22),
+    at(box(0.05, 1.2, 0.05, shade(c, -0.1), 0.015), 0, 0.59, -0.27, 0.2),
   );
   if (on) {
     const k = GLOW_BY_TIME[time];
@@ -1395,8 +1322,7 @@ function wallClock(c: string): THREE.Group {
     const a = (i / 12) * Math.PI * 2;
     g.add(at(ball(i % 3 ? 0.008 : 0.014, '#3a3d44'), Math.sin(a) * 0.19, Math.cos(a) * 0.19, 0.088));
   }
-  g.add(at(box(0.022, 0.12, 0.01, '#2a2c31', 0.004), 0.03, 0.045, 0.092, 0, 0, -0.6));
-  g.add(at(box(0.016, 0.17, 0.01, '#2a2c31', 0.004), -0.04, -0.07, 0.096, 0, 0, -0.5));
+  g.add(hand('h', 0.13, 0.022, 0.092), hand('m', 0.19, 0.016, 0.096)); // the scene sets them to the real time
   g.add(at(discZ(0.018, 0.02, '#e5484d'), 0, 0, 0.1));
   return g;
 }
@@ -1492,19 +1418,28 @@ function neonBolt(c: string, on = true, time: DayTime = 'day'): THREE.Group {
 const BAUBLES = ['#e5484d', '#ffc43d', '#5fd3ff', '#ff6fb5', '#f3efe8'];
 const BULBS = ['#ff6b6b', '#ffd166', '#7bd389', '#5fd3ff', '#ff8fd0'];
 
-/** A tree of stacked cones, `tiers` of them up to `h`, with baubles on each tier and a star on top. */
+/** How a tree's stacked cones sit: each tier's foot, height and radius. */
+const treeTiers = (h: number, r: number, tiers: number) =>
+  Array.from({ length: tiers }, (_, i) => {
+    const t = i / tiers, H = (h - 0.2) / tiers + 0.18;
+    return { y: 0.34 + t * (h - 0.42) - H / 2, H, r: r * (1 - t * 0.72) };
+  });
+/** The tip of such a tree, where the star goes. */
+const treeTop = (h: number, tiers: number) => treeTiers(h, 1, tiers).reduce((top, t) => Math.max(top, t.y + t.H), 0);
+/** How far out the tree reaches at a height, for hanging things on it instead of near it. */
+const treeR = (y: number, h: number, r: number, tiers: number) =>
+  treeTiers(h, r, tiers).reduce((far, t) => (y < t.y || y > t.y + t.H ? far : Math.max(far, t.r * (1 - (y - t.y) / t.H))), 0);
+
+/** A tree of stacked cones, `tiers` of them up to `h`, with baubles on each tier. */
 function treeOf(c: string, h: number, r: number, tiers: number, baubles: number): THREE.Group {
   const g = group();
-  for (let i = 0; i < tiers; i++) {
-    const t = i / tiers;
-    const rr = r * (1 - t * 0.72);
-    const y = 0.22 + t * (h - 0.42);
-    g.add(at(cyl(0.004, rr, (h - 0.2) / tiers + 0.18, c, { rough: 0.85 }, 18), 0, y + 0.12, 0));
+  treeTiers(h, r, tiers).forEach((t, i) => {
+    g.add(at(cyl(0.004, t.r, t.H, c, { rough: 0.85 }, 18), 0, t.y + t.H / 2, 0));
     for (let k = 0; k < baubles; k++) {
-      const a = (k / baubles) * Math.PI * 2 + i * 0.7;
-      g.add(at(ball(0.035, BAUBLES[(i + k) % BAUBLES.length], SHINY, 10), Math.sin(a) * rr * 0.86, y + 0.02, Math.cos(a) * rr * 0.86));
+      const a = (k / baubles) * Math.PI * 2 + i * 0.7, y = t.y + 0.08, out = treeR(y, h, r, tiers) + 0.012;
+      g.add(at(ball(0.035, BAUBLES[(i + k) % BAUBLES.length], SHINY, 10), Math.sin(a) * out, y, Math.cos(a) * out));
     }
-  }
+  });
   return g;
 }
 
@@ -1517,7 +1452,7 @@ function christmasTree(c: string): THREE.Group {
     at(cyl(0.17, 0.14, 0.2, WOOD, { rough: 0.8 }), 0, 0.1, 0),
     at(cyl(0.05, 0.05, 0.12, '#6b4a35'), 0, 0.24, 0),
     at(treeOf(c, 1.25, 0.42, 3, 5), 0, 0.12, 0),
-    at(treeStar(0.09, 0.6), 0, 1.47, 0),
+    at(treeStar(0.09, 0.6), 0, 0.12 + treeTop(1.25, 3) + 0.05, 0),
   );
 }
 
@@ -1527,16 +1462,16 @@ function grandTree(c: string, on = true, time: DayTime = 'day'): THREE.Group {
   const g = group(
     at(cyl(0.06, 0.07, 0.2, '#6b4a35'), 0, 0.1, 0),
     at(treeOf(c, h, r, 4, 6), 0, 0.05, 0),
-    at(treeStar(0.14, on ? 1.4 : 0.15), 0, h + 0.2, 0),
+    at(treeStar(0.14, on ? 1.4 : 0.15), 0, 0.05 + treeTop(h, 4) + 0.08, 0),
     at(presents('#e5484d', 0.55), 0.3, 0, 0.3, 0, 0.5),
   );
   // Lights spiral up the tree.
   for (let i = 0; i < 26; i++) {
     const t = i / 26;
     const a = t * Math.PI * 7;
-    const rr = r * (1 - t * 0.75) * 0.95 + 0.02;
+    const y = 0.3 + t * (h - 0.5), rr = treeR(y - 0.05, h, r, 4) + 0.01;
     const col = BULBS[i % BULBS.length];
-    g.add(at(ball(0.028, on ? col : unlit(col), on ? { glow: col, gi: time === 'day' ? 1.2 : 2 } : { rough: 0.6 }, 8), Math.sin(a) * rr, 0.3 + t * (h - 0.45), Math.cos(a) * rr));
+    g.add(at(ball(0.028, on ? col : unlit(col), on ? { glow: col, gi: time === 'day' ? 1.2 : 2 } : { rough: 0.6 }, 8), Math.sin(a) * rr, y, Math.cos(a) * rr));
   }
   if (on && time !== 'day') g.add(at(glow(1.9, '#ffd79a', GLOW_BY_TIME[time] * 0.8, 'camera'), 0, 1.0, 0));
   return g;
@@ -1573,6 +1508,7 @@ function stringLights(c: string, on = true, time: DayTime = 'day'): THREE.Group 
   }
   const wire = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.006, 5), new THREE.MeshStandardMaterial({ color: '#2a2c31', roughness: 0.6 }));
   g.add(wire);
+  for (const s of [-1, 1]) g.add(at(discZ(0.018, 0.05, CHROME, SHINY, 12), (s * w) / 2, 0, 0.025));
   for (let i = 0; i < n; i++) {
     const t = (i + 0.5) / n;
     const col = c === '#ffd27a' ? c : BULBS[i % BULBS.length];
@@ -2583,6 +2519,194 @@ const POSTER_ART: Record<string, (x: CanvasRenderingContext2D) => void> = {
     for (const [sx, sy, r] of [[64, 30, 7], [160, 32, 9], [196, 120, 6], [22, 104, 6], [140, 186, 5]]) sparkle(x, sx, sy, r);
     drawBro(x, 110, 136, 112, 'hype', [ARM.upL, ARM.upR], { bow: '#ff6f9f' });
   },
+  snail(x) {
+    sky(x, '#ffd9a8', '#fff4df');
+    hill(x, '#8fc46a', 176);
+    // A finish flag, a very long way off.
+    x.fillStyle = '#3a3d44';
+    x.fillRect(192, 118, 3, 42);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) {
+      x.fillStyle = (i + j) % 2 ? '#ffffff' : '#16181c';
+      x.fillRect(195 + i * 5, 118 + j * 5, 5, 5);
+    }
+    // The snail, its shell a barbell plate, with Bro riding.
+    x.lineCap = 'round';
+    x.strokeStyle = '#d99a6c';
+    x.lineWidth = 24;
+    x.beginPath();
+    x.moveTo(36, 190);
+    x.lineTo(142, 190);
+    x.quadraticCurveTo(164, 188, 166, 158);
+    x.stroke();
+    x.lineWidth = 4;
+    for (const [px, py] of [[160, 124], [178, 128]]) {
+      x.beginPath();
+      x.moveTo(167, 152);
+      x.lineTo(px, py);
+      x.stroke();
+      x.fillStyle = '#2a2c31';
+      x.beginPath();
+      x.arc(px, py, 4.5, 0, Math.PI * 2);
+      x.fill();
+    }
+    x.strokeStyle = '#7a4a2a';
+    x.lineWidth = 3;
+    x.beginPath();
+    x.arc(162, 163, 7, 0.2, 1.8);
+    x.stroke();
+    for (const [r, col] of [[42, '#e5484d'], [36, '#cf3a40'], [19, '#e5484d'], [9, '#d5dae1'], [4, '#6d737d']] as const) {
+      x.fillStyle = col;
+      x.beginPath();
+      x.arc(88, 150, r, 0, Math.PI * 2);
+      x.fill();
+    }
+    drawBro(x, 86, 72, 86, 'hype', [ARM.highL, ARM.highR], { tilt: -0.08 });
+    x.strokeStyle = 'rgba(122,74,42,0.35)';
+    x.lineWidth = 3;
+    for (const y of [150, 164, 178]) {
+      x.beginPath();
+      x.moveTo(8, y);
+      x.lineTo(24, y);
+      x.stroke();
+    }
+  },
+  asado(x) {
+    sky(x, '#7fc4f0', '#fff0cf');
+    hill(x, '#7db35f', 168);
+    drawBro(x, 158, 104, 100, 'happy', [ARM.restR, ['M21 86q-20 2-30 14', -9, 100]]);
+    // The grill: legs, coals, bars and Sunday lunch, with smoke going up.
+    x.fillStyle = '#4a4038';
+    x.fillRect(20, 150, 8, 56);
+    x.fillRect(116, 150, 8, 56);
+    x.fillStyle = '#2f2a27';
+    x.fillRect(14, 162, 116, 16);
+    for (let i = 0; i < 9; i++) {
+      x.fillStyle = i % 2 ? '#ff7a2e' : '#ffb03a';
+      x.beginPath();
+      x.arc(24 + i * 12, 163, 6, Math.PI, 0);
+      x.fill();
+    }
+    x.fillStyle = '#8b9099';
+    x.fillRect(10, 144, 124, 5);
+    const roast = (px: number, w: number, h: number, col: string) => {
+      x.fillStyle = col;
+      x.beginPath();
+      x.roundRect(px, 144 - h, w, h, h / 2.2);
+      x.fill();
+      x.strokeStyle = 'rgba(50,20,10,0.45)';
+      x.lineWidth = 2.5;
+      for (let k = 1; k < 4; k++) {
+        x.beginPath();
+        x.moveTo(px + (w * k) / 4 - 3, 144 - 3);
+        x.lineTo(px + (w * k) / 4 + 3, 144 - h + 3);
+        x.stroke();
+      }
+    };
+    roast(18, 46, 20, '#a4552f');
+    roast(68, 26, 12, '#c0503a');
+    roast(98, 28, 12, '#c0503a');
+    x.strokeStyle = 'rgba(255,255,255,0.75)';
+    x.lineWidth = 6;
+    x.lineCap = 'round';
+    for (const px of [36, 66, 98]) {
+      x.beginPath();
+      x.moveTo(px, 112);
+      x.bezierCurveTo(px - 16, 92, px + 16, 76, px - 2, 52);
+      x.stroke();
+    }
+    // The fork in Bro's hand.
+    x.strokeStyle = '#d5dae1';
+    x.lineWidth = 4;
+    x.beginPath();
+    x.moveTo(108, 142);
+    x.lineTo(92, 118);
+    x.stroke();
+  },
+  mate(x) {
+    sky(x, '#bfe3d4', '#f2fbf4');
+    x.fillStyle = '#c89263';
+    x.fillRect(0, 178, P, 42);
+    x.fillStyle = 'rgba(90,50,20,0.25)';
+    for (const y of [190, 204]) x.fillRect(0, y, P, 2);
+    drawBro(x, 82, 120, 118, 'happy', [ARM.restL, ['M99 88q14 2 24-6', 125, 81]]);
+    // The mate, its bombilla on the way to him.
+    x.fillStyle = '#7a4a2a';
+    x.beginPath();
+    x.ellipse(160, 134, 22, 25, 0, 0, Math.PI * 2);
+    x.fill();
+    x.fillStyle = '#d5dae1';
+    x.beginPath();
+    x.roundRect(144, 106, 32, 8, 4);
+    x.fill();
+    x.fillStyle = '#7f9a3a';
+    x.beginPath();
+    x.ellipse(160, 107, 13, 4, 0, 0, Math.PI * 2);
+    x.fill();
+    x.strokeStyle = '#e6ebf0';
+    x.lineWidth = 4.5;
+    x.lineCap = 'round';
+    x.beginPath();
+    x.moveTo(163, 106);
+    x.lineTo(152, 74);
+    x.lineTo(140, 71);
+    x.stroke();
+    // The thermos, waiting its turn beside a barbell that can wait too.
+    x.fillStyle = '#2f8f4e';
+    x.beginPath();
+    x.roundRect(190, 108, 24, 74, 8);
+    x.fill();
+    x.fillStyle = '#2a2c31';
+    x.fillRect(193, 96, 18, 14);
+    barArt(x, 12, 118, 192, 0.5);
+  },
+  cat(x) {
+    sky(x, '#d9ccf5', '#faf6ff');
+    x.fillStyle = '#3a3d44';
+    x.fillRect(0, 196, P, 24);
+    drawBro(x, 76, 136, 112, 'focus', [ARM.highL, ARM.highR]);
+    barArt(x, 6, 146, 92, 0.66);
+    // The spotter, looking the other way.
+    x.fillStyle = '#e79a4e';
+    x.strokeStyle = '#e79a4e';
+    x.lineCap = 'round';
+    x.beginPath();
+    x.ellipse(178, 172, 24, 30, 0, 0, Math.PI * 2);
+    x.fill();
+    x.beginPath();
+    x.arc(180, 130, 21, 0, Math.PI * 2);
+    x.fill();
+    for (const [a, b, c2] of [[163, 169, 176], [184, 191, 197]]) {
+      x.beginPath();
+      x.moveTo(a, 118);
+      x.lineTo(b, 98);
+      x.lineTo(c2, 114);
+      x.fill();
+    }
+    x.lineWidth = 9;
+    x.beginPath();
+    x.moveTo(158, 192);
+    x.quadraticCurveTo(132, 192, 138, 172);
+    x.stroke();
+    x.strokeStyle = '#b8702c';
+    x.lineWidth = 4;
+    for (const dx of [-6, 1, 8]) {
+      x.beginPath();
+      x.moveTo(180 + dx, 112);
+      x.lineTo(180 + dx, 119);
+      x.stroke();
+    }
+    x.strokeStyle = '#2a1c10';
+    x.lineWidth = 3;
+    for (const dx of [2, 16]) {
+      x.beginPath();
+      x.arc(180 + dx - 4, 131, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      x.stroke();
+    }
+    x.fillStyle = '#ff8fb1';
+    x.beginPath();
+    x.arc(185, 138, 2.6, 0, Math.PI * 2);
+    x.fill();
+  },
   spot(x) {
     sky(x, '#c6e9a9', '#f4fbe9');
     x.fillStyle = '#3a3d44';
@@ -3161,7 +3285,6 @@ export const WALL_H = 2.5;
 // the same wall always looks the same.
 const TW = 128, TH = 320;
 const py = (m: number) => TH - m * 128; // canvas y of a height above the floor
-const seeded = (seed: number) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 
 interface Paper { low: string; rail: string; draw: (x: CanvasRenderingContext2D) => void }
 
@@ -3510,6 +3633,8 @@ export interface ItemCtx {
   bestStreak: number; // weeks
   stations: Partial<Record<StationId, StationLook>>; // each earned machine's frame and load
   time: DayTime; // the light when the room opened: lamps, signs and the window follow it
+  board: Board | null; // the next workout, on the whiteboard; null with no routines yet
+  month: Month; // this month's gym days, on the calendar
 }
 
 const STATION_MODELS: Record<StationId, (c: string, t: Trim, l: StationLook) => THREE.Group> = {
@@ -3527,6 +3652,8 @@ const MODELS: Record<string, (c: string) => THREE.Group> = {
   boba: bubbleTea, reformer, yoga: yogaMat, 'pastel-dbs': pastelDumbbells, tulips, 'rug-heart': heartRug,
   ball: gymBall, speaker, bag: punchingBag, plyo: plyoBoxes, lockers, ropes: battleRopes,
   window: windowFrame, clock: wallClock, poster, painting, 'plant-shelf': plantShelf, neon: neonBolt, mirror,
+  stairs: stairClimber, sled: pushSled, scale: weighScale, hoop: basketballHoop, 'pr-bell': recordBell,
+  'pet-cat': petCat, 'pet-dog': petDog, 'pet-capy': petCapybara,
   'xmas-tree': christmasTree, gifts: (c) => presents(c), wreath,
 };
 
@@ -3552,6 +3679,13 @@ function buildModel(id: string, color: string, ctx: ItemCtx, on: boolean): THREE
   if (id.startsWith('poster-')) return motivationalPoster(id, color);
   if (id === 'banner') return rankBanner(ctx.rankColor, ctx.level, ctx.rankTitle);
   if (id === 'torch') return torch(ctx.flameTier, ctx.bestStreak);
+  if (id === 'board') return whiteboard(color, ctx.board);
+  if (id === 'calendar') return wallCalendar(color, ctx.month);
+  if (id === 'led-strip') return ledStrip(color, on, ctx.time);
+  if (id === 'spots') return trackLights(color, on, ctx.time);
+  if (id === 'neon-bro') return neonBro(color, on, ctx.time);
+  if (id === 'disco') return discoBall(color, on, ctx.time);
+  if (id === 'vending') return vendingMachine(color, ctx.time);
   if (id === 'lamp') return floorLamp(color, on, ctx.time);
   if (id === 'neon') return neonBolt(color, on, ctx.time);
   if (id === 'neon-heart') return neonHeart(color, on, ctx.time);

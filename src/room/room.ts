@@ -51,11 +51,11 @@ export const STATIONS: { id: StationId; name: string; what: string }[] = [
  *  zone, if you've painted one; nothing already placed is ever moved. */
 export type Zone = 'legs' | 'push' | 'pull' | 'core' | 'cardio';
 export const ZONES: Record<Zone, { word: string; blurb: string }> = {
-  legs: { word: 'LEGS', blurb: 'New leg machines arrive beside it' },
+  legs: { word: 'LEGS', blurb: 'New leg machines and the push sled arrive beside it' },
   push: { word: 'PUSH', blurb: 'New pressing machines arrive beside it' },
   pull: { word: 'PULL', blurb: 'New pulling machines arrive beside it' },
   core: { word: 'CORE', blurb: 'A new floor mat, reformer or yoga mat arrives beside it' },
-  cardio: { word: 'CARDIO', blurb: 'A new bike, treadmill or rower arrives beside it' },
+  cardio: { word: 'CARDIO', blurb: 'A new bike, treadmill, rower or stair climber arrives beside it' },
 };
 
 /** Each machine's zone, by the movement it trains. The cable tower, dumbbells and kettlebells do a bit of
@@ -232,13 +232,14 @@ export const nextRoom = (level: number) => ROOM_SIZES.find((r) => r.minLevel > l
  *  stand (`floor`), rugs and floor pieces under them (`rug`), and words painted on top of either (`paint`). */
 export type Mount = 'floor' | 'rug' | 'paint' | 'wall' | 'wear' | 'wallpaper' | 'flooring';
 export type Slot = 'head' | 'face' | 'hands' | 'waist';
-export type Section = 'Plants' | 'Furniture' | 'Zones' | 'Extras' | 'Fun' | 'Argentina' | 'Pink' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
+export type Section = 'Plants' | 'Furniture' | 'Zones' | 'Extras' | 'Lights' | 'Pets' | 'Fun' | 'Argentina' | 'Pink' | 'Walls' | 'Posters' | 'Room' | 'Machines' | 'Earned' | 'Wardrobe' | 'Christmas';
 
 export type Earn =
   | { station: StationId }
   | { trophies: number }
   | { visits: number } // gym days
   | { level: number }
+  | { records: number } // personal records set
   | { season: string } // a gift: yours from the first time its season comes round, out every year in it
   | { always: true };
 
@@ -250,6 +251,7 @@ export interface ItemDef {
   w: number; // tiles across (floor, rug and wall items)
   d: number; // tiles deep (floor and rug items)
   y?: number; // a wall item's height on the wall, to its centre
+  high?: boolean; // up by the top of the wall, over the pictures: it only collides with other high things
   price: number; // stars; 0 for starters and earned things
   colors: string[]; // the first is the default
   slot?: Slot;
@@ -313,6 +315,10 @@ export const POSTERS: PosterDef[] = [
   { id: 'mirror', price: 40, name: 'Form check', title: ['FORM CHECK'], caption: 'Mostly checking the arms.' },
   { id: 'spot', price: 40, name: 'Spot me', title: ['SPOT ME'], caption: "Bro's got you. Mostly emotionally." },
   { id: 'glow', price: 40, name: 'Glow up', title: ['GLOW UP'], caption: 'Progress looks good on you.' },
+  { id: 'snail', price: 40, name: 'Slow progress', title: ['SLOW PROGRESS'], caption: 'Still progress. Ask the snail.' },
+  { id: 'asado', price: 40, name: 'Sunday asado', title: ['SUNDAY ASADO'], caption: 'Protein has never smelled this good.' },
+  { id: 'mate', price: 40, name: 'Rest between sets', title: ['REST BETWEEN', 'SETS'], caption: 'One mate. Maybe two.' },
+  { id: 'cat', price: 40, name: 'Trust your spotter', title: ['TRUST YOUR', 'SPOTTER'], caption: 'Unless your spotter is a cat.' },
 ];
 export const posterOf = (item: string) => POSTERS.find((p) => `poster-${p.id}` === item);
 /** The posters earned by gym visits, in the order they come. */
@@ -361,6 +367,10 @@ export const ITEMS: ItemDef[] = [
   { id: 'banner', name: 'Rank banner', mount: 'wall', section: 'Earned', w: 1, d: 0, y: 1.45, price: 0, colors: [], earn: { always: true }, blurb: 'Shows your rank and level' },
   // The id is from when it was a shelf; never rename it.
   { id: 'trophy-shelf', name: 'Trophy cabinet', mount: 'wall', section: 'Earned', w: 2, d: 0, y: 1.25, price: 0, colors: ['#3a3d44', '#c89263', '#f1e6d2'], earn: { trophies: 1 }, blurb: 'A shelf for each kind of trophy, filling up as you earn them' },
+  // Three things that make the room useful: plan.ts writes on them, and tapping one opens what it's for.
+  { id: 'board', name: 'Whiteboard', mount: 'wall', section: 'Earned', w: 2, d: 0, y: 1.5, price: 0, colors: ['#9aa3ad', '#3a3d44', '#c89263', '#ff9fb2'], earn: { always: true }, blurb: 'Your next workout is always on it' },
+  { id: 'calendar', name: 'Gym calendar', mount: 'wall', section: 'Earned', w: 1, d: 0, y: 1.5, price: 0, colors: ['#e5484d', '#3d6fd8', '#2f8f4e', '#3a3d44', '#ff9fb2'], earn: { always: true }, blurb: 'This month, with every gym day ticked off' },
+  { id: 'pr-bell', name: 'Record bell', mount: 'wall', section: 'Earned', w: 1, d: 0, y: 1.55, price: 0, colors: [], earn: { records: 1 }, blurb: 'Ring it for your latest record' },
   ...POSTERS.map((p): ItemDef => ({
     id: `poster-${p.id}`, name: `“${p.name}”`, mount: 'wall', w: 1, d: 0, y: 1.45, colors: ['#16181c', '#f3efe8', '#c89263'],
     ...(p.visits !== undefined ? { section: 'Earned', price: 0, earn: { visits: p.visits } } : { section: 'Posters', price: p.price ?? 40 }),
@@ -378,7 +388,6 @@ export const ITEMS: ItemDef[] = [
   { id: 'rug-big', name: 'Big rug', mount: 'rug', section: 'Furniture', w: 4, d: 3, price: 40, colors: ['#5d6b7d', '#b4574a', '#5f8f7a', '#c9a45c'] },
   floor('beanbag', 'Beanbag', 'Furniture', 1, 1, 25, SOFT),
   floor('bench', 'Wooden bench', 'Furniture', 2, 1, 35, ['#c89263', '#e3b98a', '#8a5a3b']),
-  floor('lamp', 'Floor lamp', 'Furniture', 1, 1, 30, ['#ffe2a8', '#ffb8c4', '#c9f0ff']),
   floor('fridge', 'Smoothie fridge', 'Furniture', 1, 1, 60, ['#f3efe8', '#ff9fb2', '#a8d5c2', '#3a3d44']),
 
   floor('lockers', 'Lockers', 'Furniture', 1, 1, 50, ['#3d6fd8', '#3a3d44', '#e5484d', '#8fb59a']),
@@ -396,11 +405,30 @@ export const ITEMS: ItemDef[] = [
   { ...floor('spin-bike', 'Spin bike', 'Extras', 1, 1, 50, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44', '#ff9fb2']), zone: 'cardio' },
   { ...floor('treadmill', 'Treadmill', 'Extras', 1, 2, 70, ['#3d6fd8', '#e5484d', '#c3f73a', '#9aa3ad', '#ff9fb2']), zone: 'cardio' },
   { ...floor('rower', 'Rowing machine', 'Extras', 1, 2, 60, ['#3a3d44', '#c89263', '#3d6fd8']), zone: 'cardio' },
+  { ...floor('stairs', 'Stair climber', 'Extras', 1, 2, 65, ['#3a3d44', '#e5484d', '#3d6fd8', '#c3f73a', '#ff9fb2']), zone: 'cardio' },
+  { ...floor('sled', 'Push sled', 'Extras', 1, 2, 45, ['#e5484d', '#3d6fd8', '#ffc43d', '#3a3d44'], 'At home on a turf lane'), zone: 'legs' },
+  floor('scale', 'Weigh-in scale', 'Extras', 1, 1, 20, ['#f3efe8', '#3a3d44', '#ff9fb2', '#a8d5c2'], 'A shortcut to your weigh-ins'),
   floor('shakes', 'Shake station', 'Extras', 1, 1, 25, ['#3a3d44', '#e5484d', '#7cc6ff', '#c3f73a'], 'A tub of protein and a shaker or two'),
   floor('cooler', 'Water cooler', 'Extras', 1, 1, 45, ['#7cc6ff', '#a8e6cf']),
   floor('bag', 'Punching bag', 'Extras', 1, 1, 70, ['#e5484d', '#3a3d44', '#7cc6ff', '#ff9fb2']),
 
+  // Lights: all of them switch with a tap and glow brightest after dark. The strip and the track run along the
+  // top of a wall, over whatever hangs there.
+  floor('lamp', 'Floor lamp', 'Lights', 1, 1, 30, ['#ffe2a8', '#ffb8c4', '#c9f0ff']),
+  { ...wall('led-strip', 'LED strip', 2, 2.36, 30, ['#c3f73a', '#ff4fa3', '#38d6ff', '#a06bff', '#ffb347']), section: 'Lights', high: true, blurb: 'Washes the wall in colour from the top down' },
+  { ...wall('spots', 'Track lights', 2, 2.3, 45, ['#3a3d44', '#f3efe8', '#c89263']), section: 'Lights', high: true, blurb: 'Three spotlights for whatever hangs underneath' },
+  { ...wall('neon', 'Neon bolt', 1, 1.5, 50, ['#c3f73a', '#ff6fb5', '#5fd3ff']), section: 'Lights' },
+  { ...wall('neon-bro', 'Neon Bro', 1, 1.5, 55, ['#c3f73a', '#ff6fb5', '#5fd3ff', '#ffb347']), section: 'Lights' },
+  floor('disco', 'Disco ball', 'Lights', 1, 1, 60, ['#d5dae1', '#ffc43d', '#ff9fb2'], 'Turns when you switch it on, and all night if there’s music'),
+
+  // Pets. They only ever want company: nothing to feed, nothing to forget.
+  floor('pet-cat', 'Cat', 'Pets', 1, 1, 50, ['#e79a4e', '#3a3d44', '#f3efe8', '#9aa3ad'], 'Supervises'),
+  floor('pet-dog', 'Dog', 'Pets', 1, 1, 50, ['#c08a55', '#f3efe8', '#3a3d44', '#8a5a3b'], 'Follows Bro around the gym'),
+  floor('pet-capy', 'Carpincho', 'Pets', 1, 1, 70, ['#a9764b', '#7d5436'], 'With a mandarin on its head, as is tradition'),
+
   // Fun.
+  floor('hoop', 'Basketball hoop', 'Fun', 1, 1, 55, ['#e5484d', '#3d6fd8', '#3a3d44', '#ff9fb2'], 'Shoot a few between sets'),
+  floor('vending', 'Vending machine', 'Fun', 1, 1, 55, ['#e5484d', '#3d6fd8', '#3a3d44', '#a8d5c2'], 'Everything in it comes with a training tip'),
   floor('ball', 'Gym ball', 'Fun', 1, 1, 15, SOFT),
   floor('plyo', 'Plyo boxes', 'Fun', 1, 1, 30, ['#e5484d', '#3d6fd8', '#c3f73a', '#3a3d44', '#ff9fb2']),
   floor('speaker', 'Speaker', 'Fun', 1, 1, 40, ['#3a3d44', '#f3efe8', '#ff8f7a']),
@@ -428,14 +456,13 @@ export const ITEMS: ItemDef[] = [
   wall('poster', 'Poster', 1, 1.4, 20, ['#ff9fb2', '#7cc6ff', '#c3f73a']),
   wall('painting', 'Painting', 1, 1.4, 30, ['#f6d98b', '#a8d5c2', '#c9b8f0']),
   wall('plant-shelf', 'Plant shelf', 2, 1.55, 35, POTS),
-  wall('neon', 'Neon bolt', 1, 1.5, 50, ['#c3f73a', '#ff6fb5', '#5fd3ff']),
   wall('mirror', 'Gym mirror', 2, 1.15, 60, ['#f3efe8', '#c89263', '#3a3d44']),
 
   // Christmas. The tree and the Santa hat are a gift; the best of it is bought.
   { ...floor('xmas-tree', 'Christmas tree', 'Christmas', 1, 1, 0, ['#2f8f4e']), earn: { season: 'xmas' }, season: 'xmas', blurb: 'A gift every Christmas' },
   { ...floor('xmas-grand', 'Grand tree', 'Christmas', 1, 1, 60, ['#2f8f4e', '#eef3f4', '#b9c3cc']), season: 'xmas', blurb: 'Lights you can switch, a gold star and presents underneath' },
   { ...floor('gifts', 'Pile of presents', 'Christmas', 1, 1, 25, ['#e5484d', '#3d6fd8', '#c3f73a']), season: 'xmas' },
-  { ...wall('xmas-lights', 'String lights', 2, 2.05, 35, ['#ffd27a', '#ff6b6b']), section: 'Christmas', season: 'xmas', blurb: 'Warm white or every colour, and they switch off and on' },
+  { ...wall('xmas-lights', 'String lights', 2, 2.32, 35, ['#ffd27a', '#ff6b6b']), section: 'Christmas', season: 'xmas', high: true, blurb: 'Warm white or every colour, and they switch off and on' },
   { ...wall('wreath', 'Wreath', 1, 1.55, 20, ['#2f8f4e', '#c89263']), section: 'Christmas', season: 'xmas' },
 
   // Walls and floors change the whole room. It starts as a gym: painted block and black rubber.
@@ -490,6 +517,32 @@ export const ITEMS: ItemDef[] = [
 export const ITEM = new Map(ITEMS.map((i) => [i.id, i]));
 export const def = (id: string): ItemDef => ITEM.get(id) ?? ITEM.get('bro')!;
 
+/** What's new in the shop, shown first there. Swap this list when the next things arrive. */
+export const NEW_IN_SHOP = ['led-strip', 'neon-bro', 'disco', 'spots', 'pet-cat', 'pet-dog', 'pet-capy', 'hoop', 'vending', 'stairs', 'sled', 'scale', 'poster-snail', 'poster-asado', 'poster-mate', 'poster-cat'];
+
+/** What comes out of the vending machine: a snack and a training tip. Plain good sense, and no health numbers. */
+export const TIPS = [
+  'Do a lighter set or two before your first big lift. Your joints like an introduction.',
+  'Take your time between heavy sets. A good rest is what makes the next one good.',
+  'If your last rep looked just like your first, try a little more weight next time.',
+  'The way down counts too. Lower the weight slowly and don’t waste it.',
+  'Write down your seat setting once and the logger remembers it for you.',
+  'A small jump in weight is still a jump. They add up.',
+  'Someone on your machine? Do the next exercise first and come back to it.',
+  'Sleep is when the work turns into muscle. Lie down with confidence.',
+  'Drink some water. Bro doesn’t need any, but Bro is a kettlebell.',
+  'One more rep than last time counts as progress. So does the same weight done better.',
+  'Exhale on the hard part. It helps, and you sound very professional.',
+  'Put the big lifts first, while you’re fresh, and the small ones after.',
+];
+
+/** What the pets are up to, on their cards. */
+export const PET_LINES: Record<string, string[]> = {
+  'pet-cat': ['The cat has counted your reps. The cat isn’t saying.', 'The cat is guarding the warmest spot in the gym.', 'The cat did one stretch and called it a day.'],
+  'pet-dog': ['The dog thinks that was your best set ever. Every set is.', 'The dog follows Bro everywhere. Tap the floor and see.', 'The dog would like to help carry something.'],
+  'pet-capy': ['The carpincho is between sets. It has been between sets all day.', 'Nothing bothers the carpincho. Learn from the carpincho.', 'The mandarin stays on. Nobody knows how.'],
+};
+
 // ---------- What your training has earned ----------
 
 const RARITY_ORDER: Rarity[] = ['mythic', 'legendary', 'epic', 'rare', 'common'];
@@ -505,6 +558,7 @@ export interface Earned {
   visits: number; // gym days
   flame: Flame; // the best streak's flame: Spark under 4 weeks, then Flame, Blaze, Inferno, Eternal
   bestStreak: number;
+  records: number; // personal records set, ever
   owned: Set<string>; // earned item ids
   season: string | null; // the season today falls in, whose decor is out (SEASONS)
 }
@@ -524,6 +578,7 @@ export function earnedFrom(g: GameState, exMap: Map<string, Exercise>, date = to
     visits: g.visits,
     flame: flameFor(best),
     bestStreak: best,
+    records: g.prCount,
     owned: new Set(),
     season: seasonOn(date),
   };
@@ -536,6 +591,7 @@ function isEarned(x: Earn, e: Earned): boolean {
   if ('trophies' in x) return e.trophies.length >= x.trophies;
   if ('visits' in x) return e.visits >= x.visits;
   if ('level' in x) return e.level >= x.level;
+  if ('records' in x) return e.records >= x.records;
   return true; // always, and seasonal gifts: they're only out in their season
 }
 
@@ -547,6 +603,7 @@ export function howToEarn(it: ItemDef): string {
   if ('trophies' in x) return 'Unlock your first trophy';
   if ('visits' in x) return x.visits === 1 ? 'Go to the gym once' : `Go to the gym ${x.visits} times`;
   if ('level' in x) return `Reach level ${x.level}`;
+  if ('records' in x) return 'Set your first personal record';
   if ('season' in x) {
     const s = SEASONS.find((y) => y.id === x.season)!;
     return `A gift every ${s.name}, out from ${s.when}`;
@@ -731,8 +788,11 @@ export function broWear(saved: Partial<RoomData> | null | undefined, date = toda
 export type DayTime = 'day' | 'dusk' | 'night';
 export const dayTime = (hour: number): DayTime => (hour >= 7 && hour < 18 ? 'day' : (hour >= 18 && hour < 21) || (hour >= 5 && hour < 7) ? 'dusk' : 'night');
 
-/** Things with a light you can switch off and on from their card. */
-export const SWITCHABLE = new Set(['lamp', 'neon', 'xmas-grand', 'xmas-lights', 'selfie-mirror', 'neon-heart']);
+/** The light you asked for from the window: the clock's, or one of the three. */
+export type LightChoice = 'clock' | DayTime;
+
+/** Things with a light: a tap switches them off and on. */
+export const SWITCHABLE = new Set(['lamp', 'neon', 'xmas-grand', 'xmas-lights', 'selfie-mirror', 'neon-heart', 'led-strip', 'spots', 'neon-bro', 'disco']);
 
 /** The same item, switched the other way. Kept as `off: true` or no field at all, so saved rooms stay small. */
 export const switched = (p: Placed): Placed => {
@@ -756,13 +816,13 @@ const overlap = (a: Placed, b: Placed) => {
 
 /** Whether a placement is inside the room and clear of everything else. On the floor each layer only
  *  collides with itself, so furniture stands on rugs and words are painted under both; wall items only
- *  collide with wall items on the same wall. */
+ *  collide with wall items on the same wall, and the lights along its top only with each other. */
 export function fits(p: Placed, all: Placed[], size: number): boolean {
   const it = def(p.item);
   if (it.mount === 'wall') {
     if (p.wall === undefined || p.x < 0 || p.x + it.w > size) return false;
     return all.every((o) => {
-      if (o.uid === p.uid || o.wall !== p.wall || def(o.item).mount !== 'wall') return true;
+      if (o.uid === p.uid || o.wall !== p.wall || def(o.item).mount !== 'wall' || !!def(o.item).high !== !!it.high) return true;
       const ow = def(o.item).w;
       return p.x + it.w <= o.x || o.x + ow <= p.x;
     });
@@ -830,8 +890,9 @@ export function findSpot(uid: string, item: string, all: Placed[], size: number)
       tries.push({ uid, item, color: 0, rot: 2, x: i, z: size - d2 }); // front
     }
   }
-  // Bro, rugs and words start in the middle; decor starts in the corner by the window and spreads from there.
-  const middle = item === 'bro' || it.mount === 'rug' || it.mount === 'paint' || along;
+  // Bro, rugs and words start in the middle, and pets beside Bro; decor starts in the corner by the window and
+  // spreads from there.
+  const middle = item === 'bro' || it.section === 'Pets' || it.mount === 'rug' || it.mount === 'paint' || along;
   const [cx, cz] = middle ? [(size - 1) / 2, (size - 1) / 2] : [size - 1, 0];
   const cells: [number, number][] = [];
   for (let x = 0; x < size; x++) for (let z = 0; z < size; z++) cells.push([x, z]);

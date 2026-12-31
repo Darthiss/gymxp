@@ -18,7 +18,7 @@ Records, 124 trophies, quarterly season medals and weekly challenges add to that
 - **Exercise guide:** 135 exercises, including the usual glute work, with a description of how to recognize each machine, and photos or drawings of every one, plus your own machines with your own photos.
 - **Progress:** history, charts for each exercise, a body map of the muscles you train each week, machine medals, a "lift someone" strength goal, and your body: weekly-average weight against a lean-gain, cut or maintain pace, tape measurements, and estimated body fat, lean mass and FFMI. Health numbers follow the profile's sex where the science differs.
 - **Career:** your level and rank, season medals, your story so far, and trophies.
-- **Bro's gym:** a 3D room that grows with your training. A machine appears with its first medal, loaded with your heaviest set, trophies fill a cabinet, and gym visits put up posters. Stars buy decor, walls, floors and clothes for Bro, and zones painted on the floor, like a real gym's, where new machines arrive. It has its own tab, Gym.
+- **Bro's gym:** a 3D room that grows with your training. A machine appears with its first medal, loaded with your heaviest set, trophies fill a cabinet, and gym visits put up posters. Stars buy decor, walls, floors and clothes for Bro, and zones painted on the floor, like a real gym's, where new machines arrive. A whiteboard shows your next workout and walks you through the machines, and most things do something when you tap them. It has its own tab, Gym.
 - **Extras:** import past workouts from memory, a bar and plates calculator, per-machine settings, and optional weather and Apple Watch data.
 
 ## How it's hosted and secured

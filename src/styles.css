@@ -789,8 +789,10 @@ button.idx { border: 0; padding: 0; cursor: pointer; justify-self: center; }
 .room-page { position: fixed; inset: 0; z-index: 20; overflow: hidden; background: radial-gradient(80% 60% at 50% 48%, #2a2d34, #101115 70%, #050506); -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .room-canvas { position: absolute; inset: 0; }
 .room-wait { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; pointer-events: none; }
-.room-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-t)) 14px 10px; pointer-events: none; }
+.room-top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: calc(10px + var(--safe-t)) 14px 10px; pointer-events: none; isolation: isolate; }
 .room-top > * { pointer-events: auto; }
+/* Shade behind the title, so it reads when the camera moves in and a wall is up there. */
+.room-top::before { content: ''; position: absolute; inset: 0 0 -44px; z-index: -1; pointer-events: none; background: linear-gradient(rgba(10, 11, 13, 0.86) 25%, rgba(10, 11, 13, 0.6) 58%, transparent); }
 .room-title { font-family: var(--font-round); font-weight: 800; font-size: 1.15rem; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.5); }
 .room-sub { font-size: 0.8rem; color: var(--text-2); }
 .glass { background: var(--glass); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge); }
@@ -822,6 +824,31 @@ button.room-tile:active { transform: scale(0.95); }
 .room-tile.locked img { filter: grayscale(0.85) brightness(0.55); }
 .room-tile.on { box-shadow: inset 0 0 0 2px var(--accent); }
 .room-big img, .room-big .thumb-wait { width: 62%; margin: 0 auto; aspect-ratio: 1; border-radius: 26px; background: radial-gradient(circle at 50% 42%, #464a53, #26282d 75%); }
+/* The workout on the machines: the list, then one step at a time. */
+.room-steps { display: flex; flex-direction: column; margin-top: 10px; }
+.room-steps button, .room-news button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 8px 2px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.room-steps button + button, .room-news button + button { box-shadow: 0 -1px 0 var(--line); }
+.room-steps .n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--fill); font-size: 0.78rem; font-weight: 750; }
+.room-steps b { display: block; font-weight: 650; }
+.room-step { bottom: calc(14px + var(--safe-b)); padding: 10px 14px 14px 16px; }
+.room-step .icon-btn { margin: -2px -6px 0 0; }
+.room-step-name { font-family: var(--font-round); font-size: 1.12rem; }
+.room-step .btn.grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 1.2; text-align: center; }
+.room-news button { min-height: 42px; }
+.room-more summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--text-2); font-weight: 600; cursor: pointer; list-style: none; }
+.room-more summary::-webkit-details-marker { display: none; }
+.room-more summary::after { content: '›'; margin-left: 7px; transition: transform 0.2s var(--ease); }
+.room-more[open] summary::after { transform: rotate(90deg); }
+.room-news button:disabled { cursor: default; }
+.room-news .ico { flex: none; width: 24px; text-align: center; font-size: 1.05rem; }
+.hoop-bar { position: relative; height: 22px; border-radius: 11px; background: var(--fill); overflow: hidden; }
+.hoop-bar i { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: 0.85; }
+.hoop-bar span { position: absolute; top: 0; bottom: 0; width: 6px; margin-left: -3px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.55); }
+.room-photo { width: 100%; max-height: 58dvh; object-fit: contain; border-radius: 22px; aspect-ratio: 4 / 5; background: #101115; }
+/* Your gym on Today: a picture of it as you last left it. */
+.gym-card { padding: 0; overflow: hidden; }
+.gym-card > img { display: block; width: 100%; aspect-ratio: 12 / 7; object-fit: cover; }
+.gym-card > .row { padding: 14px 16px; gap: 14px; }
 .cab-key { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 0.72rem; font-weight: 650; color: var(--text-2); }
 .cab-key span { display: inline-flex; align-items: center; gap: 5px; }
 .cab-key i { width: 9px; height: 9px; border-radius: 50%; }

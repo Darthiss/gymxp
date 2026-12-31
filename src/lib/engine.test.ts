@@ -28,7 +28,8 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { asLastHeld, e1rm, heldAs } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
+import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, NEW_IN_SHOP, PET_LINES, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
+import { BOARD_LINES, boardOf, glimpse, gymNews, lastAt, latestRecord, monthOf, nextRoutine, planOf } from '../room/plan';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
 let n = 0;
@@ -2902,9 +2903,103 @@ describe("Bro's gym (prototype)", () => {
     expect(e.flame.name).toBe('Spark');
   });
 
+  it('writes the next workout on the whiteboard, with your last time and its machine', () => {
+    const d = latDays();
+    expect(nextRoutine(d)).toBeNull();
+    expect(boardOf(null)).toBeNull();
+    const routine = (id: string, name: string, order: number, ids: string[]): Routine => ({
+      id, name, order, updatedAt: 1, exerciseIds: ids, items: ids.map((exerciseId) => ({ exerciseId, sets: 3, reps: '8-12' })),
+    });
+    d.routines = [routine('b', 'Legs', 2, ['Leg_Press']), routine('a', 'Pull', 1, ['Wide-Grip_Lat_Pulldown', 'Face_Pull'])];
+    // Nothing done from a routine yet: the first in the rotation. After Pull, it's Legs, then Pull again.
+    expect(nextRoutine({ ...d, sessions: [] })?.id).toBe('a');
+    expect(nextRoutine(d)?.id).toBe('b');
+    const g = game(d);
+    const p = planOf(d.routines[1], activeRoutines(d), g, exMap);
+    expect(p.day).toBe(1);
+    expect(p.steps.map((s) => s.station)).toEqual(['pulldown', station('Face_Pull')]);
+    expect(p.steps[0]).toMatchObject({ last: { date: '2026-01-04', text: '55×10' } });
+    expect(planOf(d.routines[0], activeRoutines(d), g, exMap).steps[0].last).toBeUndefined();
+    expect(boardOf(p)).toEqual({ title: 'Pull', more: 0, lines: p.steps.map((s) => [s.name, s.target]) });
+    add(d, '2026-01-06', [ex('Leg_Press', 100, 10)]);
+    expect(nextRoutine(d)?.id).toBe('a');
+    // The board holds eight lines. With more than that, the last one says how many are left.
+    const long = (n: number) => boardOf({ ...p, steps: Array.from({ length: n }, () => p.steps[0]) })!;
+    expect([long(BOARD_LINES).lines.length, long(BOARD_LINES).more]).toEqual([8, 0]);
+    expect([long(10).lines.length, long(10).more]).toEqual([7, 3]);
+  });
+
+  it('marks this month’s gym days on the calendar, in a week from Monday', () => {
+    const d = latDays();
+    add(d, '2026-01-04', [ex('Leg_Press', 100, 10)]); // a second one that day is still one day
+    add(d, '2026-02-02', [ex('Leg_Press', 100, 10)]);
+    add(d, '2026-01-20', [ex('Leg_Press', 100, 10)]).deleted = true;
+    // 1 January 2026 is a Thursday.
+    expect(monthOf(d, '2026-01-15')).toEqual({ title: 'January', lead: 3, days: 31, done: [1, 2, 3, 4], today: 15 });
+    expect(monthOf(d, '2026-02-01')).toMatchObject({ lead: 6, days: 28, done: [], today: 1 }); // a Sunday, and nothing after today
+  });
+
+  it('hangs the bell with your first record, and knows the latest', () => {
+    const none = game(emptyData());
+    expect(earnedFrom(none, exMap).owned.has('pr-bell')).toBe(false);
+    expect(latestRecord(none, exMap)).toBeUndefined();
+    expect(howToEarn(def('pr-bell'))).toBe('Set your first personal record');
+    const d = latDays();
+    add(d, '2026-01-10', [ex('Face_Pull', 15, 10)]); // no record
+    const g = game(d);
+    expect(earnedFrom(g, exMap).owned.has('pr-bell')).toBe(true);
+    expect(latestRecord(g, exMap)).toMatchObject({ date: '2026-01-04', pr: { exerciseId: 'Wide-Grip_Lat_Pulldown' }, others: 0 });
+    expect(lastAt('pulldown', g, exMap)).toMatchObject({ exerciseId: 'Wide-Grip_Lat_Pulldown', date: '2026-01-04' });
+    expect(lastAt('rack', g, exMap)).toBeUndefined();
+  });
+
+  it('says what changed since your last visit, and only the good news', () => {
+    const before = earnedFrom(game(emptyData()), exMap);
+    const d = latDays();
+    const now = earnedFrom(game(d), exMap);
+    const was = glimpse(before);
+    expect(gymNews(was, before)).toEqual([]);
+    const news = gymNews(was, now);
+    expect(news.map((x) => x.item)).toEqual(expect.arrayContaining(['station-pulldown', 'pr-bell', 'trophy-shelf']));
+    // Everything it offers to show you is something you have.
+    for (const x of news) if (x.item) expect(now.owned.has(x.item), x.item).toBe(true);
+    expect(gymNews(glimpse(now), now)).toEqual([]);
+    // More weight on a machine you already had.
+    add(d, '2026-01-06', [ex('Wide-Grip_Lat_Pulldown', 57.5, 10)]);
+    const later = earnedFrom(game(d), exMap);
+    expect(gymNews(glimpse(now), later).filter((x) => x.icon === '💪').map((x) => x.text)).toEqual([expect.stringMatching(/more weight on the .*: 57\.5 kg\.$/)]);
+    // Deleted workouts or changed rules take things away without a word.
+    expect(gymNews(glimpse(now), before)).toEqual([]);
+    // It's kept as JSON between visits.
+    expect(JSON.parse(JSON.stringify(glimpse(now)))).toEqual(glimpse(now));
+  });
+
+  it('hangs lights over the pictures, in a layer of their own', () => {
+    const poster: Placed = { uid: 'p', item: 'poster-snail', color: 0, rot: 0, x: 4, z: 0, wall: 0 };
+    const strip: Placed = { uid: 's', item: 'led-strip', color: 0, rot: 0, x: 4, z: 0, wall: 0 };
+    expect(fits(strip, [poster], 10)).toBe(true);
+    expect(fits(poster, [strip], 10)).toBe(true);
+    expect(fits({ ...strip, uid: 't', item: 'spots', x: 5 }, [strip], 10)).toBe(false);
+    expect(fits({ ...strip, uid: 't', item: 'spots', x: 6 }, [strip], 10)).toBe(true);
+    // Every light has a switch.
+    for (const i of ITEMS.filter((x) => x.section === 'Lights')) expect(SWITCHABLE.has(i.id), i.id).toBe(true);
+  });
+
+  it('puts a pet down near Bro, and gives every pet something to say', () => {
+    const bro: Placed = { uid: 'bro', item: 'bro', color: 0, rot: 0, x: 5, z: 5 };
+    for (const pet of ITEMS.filter((i) => i.section === 'Pets')) {
+      const spot = findSpot('p', pet.id, [bro], 10)!;
+      expect(Math.hypot(spot.x - bro.x, spot.z - bro.z), pet.id).toBeLessThanOrEqual(1.5);
+      expect(PET_LINES[pet.id].length, pet.id).toBeGreaterThanOrEqual(3);
+    }
+    // What the shop calls new is there to buy, once.
+    expect(new Set(NEW_IN_SHOP).size).toBe(NEW_IN_SHOP.length);
+    for (const id of NEW_IN_SHOP) expect(def(id).price, id).toBeGreaterThan(0);
+  });
+
   it('sells almost everything, and keeps earning for progress', () => {
     const earned = ITEMS.filter((i) => i.earn && i.id !== 'bro' && !i.season).map((i) => i.id);
-    expect(earned.filter((id) => !id.startsWith('station-') && !id.startsWith('poster-')).sort()).toEqual(['banner', 'band', 'champ-belt', 'crown', 'laurel', 'torch', 'trophy-shelf'].sort());
+    expect(earned.filter((id) => !id.startsWith('station-') && !id.startsWith('poster-')).sort()).toEqual(['banner', 'band', 'board', 'calendar', 'champ-belt', 'crown', 'laurel', 'pr-bell', 'torch', 'trophy-shelf'].sort());
     // Seasons give a little and sell the best: some free, most bought.
     expect(ITEMS.filter((i) => i.season === 'xmas' && i.earn).map((i) => i.id).sort()).toEqual(['santa', 'xmas-tree']);
     expect(ITEMS.filter((i) => i.season === 'xmas' && !i.earn).length).toBeGreaterThanOrEqual(3);

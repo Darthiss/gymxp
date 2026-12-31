@@ -13,7 +13,7 @@ A step keeps its id for life, and ids are never reused. When a step merges, tick
 
 ## Where things stand
 
-*As of 3 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done, U.5's pictures included, and the gym had Christmas, day and night, switches, new posters, floor zones with painted words, cardio machines and an Argentine corner. The same day the owner asked for a pink corner, with the second user in mind (R.11), and for Bro to wear his gym clothes all over the app (R.12); both shipped that evening. [Up next](#up-next) has the order. The public launch has no date and no target.
+*As of 31 December 2026.* Phases 1, 2, 3 and 5 are live: the star system, the new end screen, trophies, legends (shelved since), a full balance review and training insights. The app is now called Bro, with a new look and mascot. Phase 5 went before Phase 4 at the owner's request, and so did body and strength goals. **Phase A is live:** private accounts on Supabase, end-to-end encrypted, with a guest list and a nightly backup. The owner moved over on 23 November 2026. **Bro's gym** (Phase R) is live as a prototype, with its own tab: the room is saved and synced, and its trophies are now figures. On 2 December the owner added a backlog: a docs review (D.1, done the same day), a lighter app (Phase U), a fourth round for the gym (R.5–R.10) and two ideas for later. By 3 December Phase U was done, U.5's pictures included, and the gym had Christmas, day and night, switches, new posters, floor zones with painted words, cardio machines and an Argentine corner. The same day the owner asked for a pink corner, with the second user in mind (R.11), and for Bro to wear his gym clothes all over the app (R.12); both shipped that evening. At the end of December the gym became something to use, not only to look at (R.13). [Up next](#up-next) has the order. The public launch has no date and no target.
 
 **Open checks, all for the owner:**
 - [ ] **On an iPhone,** log a workout afterwards and confirm "Add time" shows and opens the picker (step 1.1).
@@ -25,7 +25,7 @@ A step keeps its id for life, and ids are never reused. When a step merges, tick
 
 One step at a time, in this order. [Why this order](#why-this-order) explains it.
 
-1. **R.4** The frame rate on an older phone, now that R.6 and R.9 have added the most to draw
+1. **R.4** The frame rate on an older phone, now that R.6, R.9 and R.13 have added the most to draw
 2. **[Phase 4](#phase-4-spanish),** Spanish
 
 **These go ahead of the list when they're due:** [S.3](#s3-her-setup--s) on the day she's ready; A.7 once the account has run a week or two without trouble (it started on 23 November); and whatever the playtest (2.5) turns up.
@@ -110,6 +110,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **R.10** Funny Bro posters · S
 - [x] **R.11** A pink corner: bubble tea, Pilates, a selfie mirror, and clothes for Bro · M
 - [x] **R.12** Bro wears his gym clothes all over the app · M
+- [x] **R.13** A gym you can use: the workout on the whiteboard, things that work when tapped, and the models rechecked · L
 
 **Phase 6: Public launch** (last, no date and no target)
 - [ ] **6.1** Settle what can't change later · M
@@ -562,6 +563,20 @@ Make the floor say what each area is for, as a real gym does:
 
 **Shipped, December 2026.** Wherever Bro turns up after the data is open (Today, the end screen, the gym card, the routine check, empty pages, the room's loading screen) he wears his band's colour and the hat, glasses, and belt or tutu he has on in the gym, each drawn in 2D after its 3D model. Seasonal things wait for their season, as in the gym. Hands stay in the gym, as asked, and so does anything a newer build adds until this one can draw it. The logo, the app icon, and the boot and lock screens stay plain.
 
+### R.13 A gym you can use · L · ✓
+
+**Asked for:** recheck the 3D models, since the squat rack had two loose disks. Then upgrade the gym with lights, decoration, posters, machines, things to do and things to tap, so that it's more useful and people open it more.
+
+**Shipped, December 2026.**
+- **The models.** The squat rack's two spare plates stood on edge behind it, leaning on nothing; they now hang on pegs. A new test builds every model and fails if a part of it touches nothing. It found floating parts on 17 other things, such as the leg press, the dumbbell rack and the Christmas trees, all fixed. It can't spot a part that touches the floor but would fall over, as those plates did, so new models still need a look.
+- **Useful between sets.** A whiteboard shows your next workout. The **Workout** button lists it with what you did last time, or walks you from machine to machine with Bro. A machine's card says what you last did there and logs it in one tap. A calendar marks the month's gym days, and a bell rings for your latest record. All three are free: the board and the calendar from day one, the bell with your first record.
+- **A reason to come back.** When you return, the room says what your training changed since your last visit and takes you to it. The card on Today shows a picture of your own room, with that news or your next workout.
+- **It works when you tap it.** Machines do a few reps and Bro joins in. The bell rings, the fridge opens, the speaker plays a tune everyone dances to, the window changes the time of day, and a tap on the floor sends Bro there.
+- **New in the shop:** a cat, a dog that follows Bro, a carpincho, a basketball hoop you can play, a vending machine with training tips, a stair climber, a push sled, a scale, an LED strip, track lights, a neon Bro, a disco ball and four posters. The shop has jump links and a New section.
+- **Pictures.** A camera button makes a picture of your room to save or share.
+
+**To check on a phone:** the frame rate with a full room (R.4), and how the bell and the music sound.
+
 ## Phase 6: Public launch
 
 Anyone can register, not only the guest list. **No date and no target:** decide after Spanish whether to do it at all. Phase A already built accounts, sync and encryption, so this phase is mostly about strangers: opening the door safely and the responsibilities that come with it.
@@ -688,6 +703,7 @@ Each request in the owner's words, shortened, and the step that answers it.
 | funny posters of Bro with a six-pack or lifting a ton | R.10 ✓ |
 | more girly content for the gym: bubble tea, girly clothes, girly gym things, for her when she starts | R.11 ✓ |
 | Bro's look across the app based on the 3D gym: hats, clothes, glasses, no arms or legs | R.12 ✓ |
+| recheck the 3D models (the squat rack's two loose disks), and upgrade the gym: lights, decoration, posters, machines, things to do and tap, so people use it more | R.13 ✓ |
 | less text: long explanations and disclaimers behind an "i" (routine check, strength goal, Body) | U.3 ✓ |
 | a toggle to show or hide the muscles worked on a workout page | U.1 ✓ |
 | the 3D gym as its own icon in the navigation | U.4 ✓ |

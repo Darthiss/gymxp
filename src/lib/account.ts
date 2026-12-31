@@ -333,5 +333,5 @@ export async function signOut() {
   } catch { /* offline: the local session is cleared anyway */ }
   await forgetDevice();
   await forgetKey();
-  for (const k of [CACHE_KEY, 'gymxp:draft', 'gymxp:import']) localStorage.removeItem(k);
+  for (const k of [CACHE_KEY, 'gymxp:draft', 'gymxp:import', 'gymxp:gym']) localStorage.removeItem(k);
 }
