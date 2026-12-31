@@ -5,7 +5,7 @@
 // things find a spot even before anything is saved. Each change you make saves the room as you see it.
 import { useMemo, useSyncExternalStore } from 'react';
 import { getStore, openStore, useData } from '../lib/store';
-import { broWear, normalizeRoom, sameRoom, syncRoom, type BroWear, type Earned, type RoomData } from './room';
+import { broWear, normalizeRoom, sameRoom, syncRoom, type BroWear, type Earned, type Gift, type RoomData } from './room';
 
 /** The room as saved. Enough for the star balance, which only reads what you bought. */
 export function useSavedRoom(): RoomData {
@@ -34,6 +34,16 @@ export function setRoom(earned: Earned, f: (r: RoomData) => RoomData, message = 
 
 /** Saves where training has placed new things, so they stay where they landed. */
 export const keepRoom = (earned: Earned) => setRoom(earned, (r) => r, 'New things in the gym');
+
+/** Opens a present. The room's clock stays as it was, because presents merge on their own: opening one on a
+ *  phone that's behind never puts its old room over a newer one. */
+export function openGift({ id, stars }: Gift) {
+  getStore().update((d) => {
+    const room = normalizeRoom(d.profile.room);
+    if (room.gifts?.some((x) => x.id === id)) return;
+    d.profile = { ...d.profile, room: { ...room, gifts: [...(room.gifts ?? []), { id, stars }] } };
+  }, 'Open a present');
+}
 
 const quiet = () => () => {};
 

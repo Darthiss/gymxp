@@ -72,6 +72,13 @@ export function hoopSound(how: 'in' | 'short' | 'long') {
   else note(a, a.destination, 130, t, 0.22, 0.24, 'sine', 80);
 }
 
+/** A present opened: four quick notes going up. */
+export function tada() {
+  const a = audio();
+  if (!a) return;
+  [523, 659, 784, 1047].forEach((f, i) => note(a, a.destination, f, a.currentTime + i * 0.09, i === 3 ? 0.9 : 0.3, 0.11, 'triangle'));
+}
+
 /** A can landing in the tray. */
 export function clunk() {
   const a = audio();

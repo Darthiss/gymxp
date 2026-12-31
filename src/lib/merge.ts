@@ -1,11 +1,14 @@
 import type { AppData, Profile, Rec } from './types';
 
 /** The newer profile, carrying the newer room. Bro's gym keeps its own clock, so decorating on one phone
- *  and changing the profile on another both survive. */
+ *  and changing the profile on another both survive. Presents opened on either phone stay opened. */
 function mergeProfile(a: Profile, b: Profile): Profile {
   const p = b.updatedAt > a.updatedAt ? b : a;
   const ra = a.room, rb = b.room;
-  const room = !ra ? rb : !rb ? ra : rb.updatedAt > ra.updatedAt ? rb : ra;
+  const newer = !ra ? rb : !rb ? ra : rb.updatedAt > ra.updatedAt ? rb : ra;
+  const older = newer === ra ? rb : ra;
+  const missing = (older?.gifts ?? []).filter((x) => !newer?.gifts?.some((y) => y.id === x.id));
+  const room = newer && missing.length ? { ...newer, gifts: [...(newer.gifts ?? []), ...missing] } : newer;
   return room === p.room ? p : { ...p, room };
 }
 

@@ -8,11 +8,12 @@
 //     banner shows your rank, the torch burns as big as your best streak, the room grows with rank, and
 //     the top ranks dress Bro in a champion belt, crown and laurel.
 //   - Bought: almost all decor, walls, floors and clothes cost stars. Spending never lowers your level:
-//     levels count every star ever earned, and the shop spends what's left over (`balance`).
+//     levels count every star ever earned, and the shop spends what's left over (`balance`). A present
+//     (GIFTS) adds stars to spend and nothing else.
 // Nothing here is ever taken away, nothing decays, and nothing is for a limited time.
 import { flameFor, medalOf, type Flame, type GameState } from '../lib/engine';
-import type { Exercise } from '../lib/types';
-import { today } from '../lib/util';
+import type { Exercise, Session } from '../lib/types';
+import { today, toISODate } from '../lib/util';
 import { ACHIEVEMENTS, TROPHY_GROUPS, type AchievementCategory, type AchievementDef, type Rarity } from '../lib/trophies';
 
 // ---------- Machines: one per kind of station, earned with its first medal ----------
@@ -710,6 +711,7 @@ export interface RoomData {
   colors: Record<string, number>; // chosen colour of each wardrobe item
   wallpaper: string;
   flooring: string;
+  gifts?: Opened[]; // presents opened. They merge on their own, so one opened on any phone stays opened
 }
 
 export const emptyRoom = (): RoomData => ({
@@ -736,7 +738,29 @@ export const spent = (r: RoomData) => r.purchases.reduce((n, p) => n + p.price, 
 
 /** Stars left to spend. Levels never see this: they count every star you've earned. If a rules change
  *  ever re-scores the log below what's been spent, this stops at 0 and everything bought stays. */
-export const balance = (g: GameState, r: RoomData) => Math.max(0, g.totalStars - spent(r));
+export const balance = (g: GameState, r: RoomData) => Math.max(0, g.totalStars + gifted(r) - spent(r));
+
+// ---------- Presents: stars to spend from the owner, now and then ----------
+
+/** Stars for the shop only: they never count towards levels, trophies or seasons. `from` and `until` are the
+ *  days it's handed out. Whoever was training by then can open it whenever they come back, so nobody loses one
+ *  by being away. Never rename an id or take one off the list. */
+export interface Gift { id: string; stars: number; from: string; until: string; title: string; text: string }
+export const GIFTS: Gift[] = [
+  { id: 'holidays-2026', stars: 50, from: '2026-12-31', until: '2027-01-06', title: 'Happy holidays!', text: 'Thanks for training with Bro this year. Get something nice for your gym.' },
+];
+
+/** One that's been opened, with what was in it, so changing the list later never rewrites the past. */
+export interface Opened { id: string; stars: number }
+
+export const gifted = (r: RoomData) => (r.gifts ?? []).reduce((n, x) => n + x.stars, 0);
+
+/** The present waiting for you, if there is one. */
+export function giftFor(r: RoomData, sessions: Session[], date = today()): Gift | undefined {
+  // Workouts imported from memory carry their own old date, so they don't say when somebody joined.
+  const here = (until: string) => date <= until || sessions.some((s) => !s.estimated && toISODate(new Date(s.createdAt)) <= until);
+  return GIFTS.find((x) => date >= x.from && !r.gifts?.some((o) => o.id === x.id) && here(x.until));
+}
 
 export interface Copy { uid: string; item: string }
 

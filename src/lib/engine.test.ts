@@ -28,7 +28,7 @@ import { bmiApplies, goalAllowed, goalReached, hardHeartRate, minGoalKg, trendKg
 import { asLastHeld, e1rm, heldAs } from './engine';
 import { Store } from './store';
 import { AuthError, ConflictError, memoryRemote } from './remote';
-import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, NEW_IN_SHOP, PET_LINES, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
+import { balance, broWear, CABINET_SLOTS, closestTrophy, def, earnedFrom, emptyRoom, findSpot, fits, footprint, giftFor, GIFTS, howToEarn, ITEMS, loadLine, nextPoster, nextRoom, normalizeRoom, NEW_IN_SHOP, PET_LINES, platesPerSide, POSTERS, VISIT_POSTERS, roomSize, sameRoom, stationFor, stationLook, stored, switched, SWITCHABLE, syncRoom, seasonOn, inSeason, outNow, trophyCabinet, TROPHY_SHAPES, turnStep, dayTime, ZONES, type Placed, type RoomData } from '../room/room';
 import { BOARD_LINES, boardOf, glimpse, gymNews, lastAt, latestRecord, monthOf, nextRoutine, planOf } from '../room/plan';
 import { createAccountKeys, isRecoveryKey, newRecoveryKey, openBytes, openWithPassword, openWithRecovery, passwordKeys, replaceRecoveryKey, rewrapPassword, sealBytes, sealedRemote, WrongKeyError } from './e2e';
 
@@ -2995,6 +2995,59 @@ describe("Bro's gym (prototype)", () => {
     // What the shop calls new is there to buy, once.
     expect(new Set(NEW_IN_SHOP).size).toBe(NEW_IN_SHOP.length);
     for (const id of NEW_IN_SHOP) expect(def(id).price, id).toBeGreaterThan(0);
+  });
+
+  it('gives presents that buy things and count for nothing else', () => {
+    const d = latDays();
+    const g = game(d);
+    const gift = GIFTS.find((x) => x.id === 'holidays-2026')!;
+    const room = emptyRoom();
+    expect(gift.stars).toBe(50);
+    expect(balance(g, room)).toBe(g.totalStars);
+    const opened = { ...room, gifts: [{ id: gift.id, stars: gift.stars }] };
+    expect(balance(g, opened)).toBe(g.totalStars + 50);
+    expect(balance(g, { ...opened, purchases: [{ id: 'p', item: 'pet-cat', price: 50 }] })).toBe(g.totalStars);
+    // The level, the stars and what training has earned never see it.
+    d.profile = { ...d.profile, room: opened };
+    const after = game(d);
+    expect([after.totalStars, after.level.level, after.unlocked.length]).toEqual([g.totalStars, g.level.level, g.unlocked.length]);
+    expect(earnedFrom(after, exMap)).toEqual(earnedFrom(g, exMap));
+    // It survives the room being brought up to date.
+    expect(syncRoom(opened, earnedFrom(g, exMap)).gifts).toEqual(opened.gifts);
+  });
+
+  it('offers a present once, in the holidays, and keeps it for whoever was already training', () => {
+    const at = (iso: string) => new Date(`${iso}T12:00:00`).getTime();
+    const s = (createdAt: number, extra: Partial<Session> = {}) => sess('2026-12-20', [], { createdAt, ...extra });
+    const offered = (sessions: Session[], date: string, r = emptyRoom()) => giftFor(r, sessions, date)?.id;
+    expect(offered([], '2026-12-30')).toBeUndefined();
+    expect(offered([], '2026-12-31')).toBe('holidays-2026'); // even on somebody's first day
+    expect(offered([], '2027-01-06')).toBe('holidays-2026');
+    // Afterwards it still waits for anyone who was here, and isn't for whoever joins later.
+    expect(offered([s(at('2026-12-20'))], '2027-03-01')).toBe('holidays-2026');
+    expect(offered([s(at('2027-02-10'))], '2027-03-01')).toBeUndefined();
+    expect(offered([s(at('2026-05-01'), { estimated: true }), s(at('2027-02-10'))], '2027-03-01')).toBeUndefined();
+    expect(offered([], '2027-01-01', { ...emptyRoom(), gifts: [{ id: 'holidays-2026', stars: 50 }] })).toBeUndefined();
+  });
+
+  it('keeps a present opened on any phone, once, whichever room is newer', () => {
+    const phone = (updatedAt: number, wallpaper: string, gifts?: RoomData['gifts']) => {
+      const d = emptyData();
+      d.profile = { ...d.profile, updatedAt: 5, room: { ...emptyRoom(), updatedAt, wallpaper, ...(gifts ? { gifts } : {}) } };
+      return d;
+    };
+    const present = [{ id: 'holidays-2026', stars: 50 }];
+    for (const [a, b] of [[phone(10, 'wall-brick', present), phone(20, 'wall-wood')], [phone(20, 'wall-wood', present), phone(10, 'wall-brick')], [phone(10, 'wall-brick', present), phone(20, 'wall-wood', present)]]) {
+      for (const m of [mergeData(a, b), mergeData(b, a)]) {
+        expect(m.profile.room?.wallpaper).toBe('wall-wood'); // the newer room, as always
+        expect(m.profile.room?.gifts).toEqual(present);
+      }
+    }
+    expect(mergeData(phone(10, 'wall-brick'), phone(20, 'wall-wood')).profile.room).not.toHaveProperty('gifts');
+    // Opened before the room was ever saved.
+    const fresh = emptyData();
+    fresh.profile = { ...fresh.profile, room: { ...emptyRoom(), gifts: present } };
+    expect(mergeData(emptyData(), fresh).profile.room?.gifts).toEqual(present);
   });
 
   it('sells almost everything, and keeps earning for progress', () => {

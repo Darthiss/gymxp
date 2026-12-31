@@ -111,6 +111,7 @@ One step at a time, in this order. [Why this order](#why-this-order) explains it
 - [x] **R.11** A pink corner: bubble tea, Pilates, a selfie mirror, and clothes for Bro · M
 - [x] **R.12** Bro wears his gym clothes all over the app · M
 - [x] **R.13** A gym you can use: the workout on the whiteboard, things that work when tapped, and the models rechecked · L
+- [x] **R.14** A holiday present: 50 stars for the shop · S
 
 **Phase 6: Public launch** (last, no date and no target)
 - [ ] **6.1** Settle what can't change later · M
@@ -577,6 +578,12 @@ Make the floor say what each area is for, as a real gym does:
 
 **To check on a phone:** the frame rate with a full room (R.4), and how the bell and the music sound.
 
+### R.14 A holiday present · S · ✓
+
+**Asked for:** a gift of about 50 stars for everyone, as a holiday bonus to spend in the gym's shop, without counting as progress.
+
+**Shipped, 31 December 2026.** Today's gym card says Bro has a present for you, and opening it in the gym adds 50 stars to spend. They count for nothing else: levels, trophies and seasons never see them. It's handed out until 6 January, and anyone who was already training by then can still open it later, so nobody misses it by being away. Another present is one more line in `GIFTS` (`src/room/room.ts`).
+
 ## Phase 6: Public launch
 
 Anyone can register, not only the guest list. **No date and no target:** decide after Spanish whether to do it at all. Phase A already built accounts, sync and encryption, so this phase is mostly about strangers: opening the door safely and the responsibilities that come with it.
@@ -704,6 +711,7 @@ Each request in the owner's words, shortened, and the step that answers it.
 | more girly content for the gym: bubble tea, girly clothes, girly gym things, for her when she starts | R.11 ✓ |
 | Bro's look across the app based on the 3D gym: hats, clothes, glasses, no arms or legs | R.12 ✓ |
 | recheck the 3D models (the squat rack's two loose disks), and upgrade the gym: lights, decoration, posters, machines, things to do and tap, so people use it more | R.13 ✓ |
+| a holiday gift of 50 stars or so for the gym's shop, not counted as progress | R.14 ✓ |
 | less text: long explanations and disclaimers behind an "i" (routine check, strength goal, Body) | U.3 ✓ |
 | a toggle to show or hide the muscles worked on a workout page | U.1 ✓ |
 | the 3D gym as its own icon in the navigation | U.4 ✓ |

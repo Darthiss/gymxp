@@ -14,13 +14,13 @@ import { Icon } from '../components/Icon';
 import { Bro } from '../components/Bro';
 import { ProgressBar, Segmented, Sheet, toast } from '../components/ui';
 import {
-  balance, closestTrophy, dayTime, def, findSpot, fits, has, howToEarn, inSeason, ITEMS, loadLine, NEW_IN_SHOP, nextPoster, nextRoom, outNow, PET_LINES, posterOf, RARITY_COLORS, seasonOf, STATIONS, stationLook, stored, switched, SWITCHABLE, TIPS, turnStep,
-  type DayTime, type Earned, type ItemDef, type LightChoice, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
+  balance, closestTrophy, dayTime, def, findSpot, fits, giftFor, has, howToEarn, inSeason, ITEMS, loadLine, NEW_IN_SHOP, nextPoster, nextRoom, outNow, PET_LINES, posterOf, RARITY_COLORS, seasonOf, STATIONS, stationLook, stored, switched, SWITCHABLE, TIPS, turnStep,
+  type DayTime, type Earned, type Gift, type ItemDef, type LightChoice, type Placed, type RoomData, type Section, type Slot, type StationId, type StationLook,
 } from '../room/room';
 import { boardOf, glimpse, gymNews, lastAt, latestRecord, monthOf, nextRoutine, planOf, type GymPeek, type News, type Plan } from '../room/plan';
-import { BPM, clunk, ringBell, startMusic, stopMusic } from '../room/sound';
-import { keepRoom, setRoom, useRoom } from '../room/store';
-import { HoopGame, LightPicker, NewsCard, PhotoSheet, WorkoutPanel } from './RoomParts';
+import { BPM, clunk, ringBell, startMusic, stopMusic, tada } from '../room/sound';
+import { keepRoom, openGift, setRoom, useRoom } from '../room/store';
+import { GiftCard, HoopGame, LightPicker, NewsCard, PhotoSheet, WorkoutPanel } from './RoomParts';
 import type { RoomController, RoomEvent, RoomView } from '../room/scene';
 import type { BroLook, BroMood, ItemCtx } from '../room/models';
 
@@ -122,6 +122,14 @@ export default function Room() {
   const [photo, setPhoto] = useState<HTMLCanvasElement | null>(null);
   const [news, setNews] = useState<News[]>([]);
   const [hint, setHint] = useState(() => !stash(HINT_KEY));
+  // A present, if one's waiting. It comes before the news, and closing it unopened leaves it for next time.
+  const waiting = useMemo(() => giftFor(room, data.sessions), [room, data]);
+  const [present, setPresent] = useState<{ gift: Gift; opened: boolean } | null>(null);
+  useEffect(() => {
+    if (!ctrl) return;
+    // Opened on another phone meanwhile: nothing left to open here.
+    setPresent((p) => (waiting ? p ?? { gift: waiting, opened: false } : p?.opened ? p : null));
+  }, [ctrl, waiting?.id]);
   const exMap = useExerciseMap();
 
   // Every routine laid out on the machines, the next one first. The whiteboard shows that one.
@@ -185,6 +193,7 @@ export default function Room() {
       const i = plan?.steps.findIndex((s) => `station-${s.station}` === out.find((p) => p.uid === e.uid)?.item) ?? -1;
       if (i >= 0) setStep({ plan: plan.routine.id, i });
     } else if (e.uid === 'bro') {
+      setPresent(null);
       seenHint();
       ctrl?.hop();
       cheer();
@@ -194,10 +203,12 @@ export default function Room() {
       const p = out.find((x) => x.uid === e.uid);
       if (!p) {
         // The floor: closes what's open, or else sends Bro there.
-        if (card) closeCard();
+        if (present) setPresent(null);
+        else if (card) closeCard();
         else if (e.floor) ctrl?.wander(...e.floor);
         return;
       }
+      setPresent(null);
       seenHint();
       touched(p);
       if (p.item === 'board' && plans.length) return openPlan();
@@ -508,9 +519,18 @@ export default function Room() {
         <div className="room-tag glass">Trying it out{trial.placed && tdef.mount !== 'wall' ? ': drag it anywhere' : trial.placed ? ': drag it along the walls' : ''}</div>
       )}
 
-      {hint && ctrl && !card && !editing && !trial && panel === null && <div className="room-tag glass">{earned.stations.size ? 'Tap anything. Bro joins in.' : 'Your first medal brings in your first machine.'}</div>}
+      {hint && ctrl && !card && !present && !editing && !trial && panel === null && <div className="room-tag glass">{earned.stations.size ? 'Tap anything. Bro joins in.' : 'Your first medal brings in your first machine.'}</div>}
 
-      {card && !editing && !trial && panel === null && (
+      {present && !editing && !trial && panel === null && (
+        <div className="room-card glass" key={`gift${present.opened}`}>
+          <GiftCard
+            {...present} onClose={() => setPresent(null)} onShop={() => { setPresent(null); setPanel('shop'); }}
+            onOpen={() => { setPresent({ ...present, opened: true }); openGift(present.gift); tada(); cheer(); }}
+          />
+        </div>
+      )}
+
+      {card && !present && !editing && !trial && panel === null && (
         <div className="room-card glass" key={card + line}>
           {card === 'news'
             ? <NewsCard news={news} onGo={goSee} onClose={closeCard} />

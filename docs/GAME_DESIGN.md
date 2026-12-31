@@ -626,6 +626,7 @@ A small 3D room where Bro lives, in a cosy-game style of its own. It's the owner
 - **Spending never lowers your level.** Levels count every star ever earned; the shop spends what's left over. If a rules change ever re-scores the log below what's been spent, the balance stops at 0 and everything bought stays.
 - **Nothing is taken away and nothing decays.** No plants that wilt, no mess when you rest. On rest weeks Bro is just glad to see you.
 - **No limited-time items, no daily shop.** Both are the fake urgency the rest of the design avoids. A new item each Monday that then stays for good would fit "something new every Monday". Seasonal decor, such as Christmas, comes out in its season and is packed away after it, kept for next year: some of it free, the best bought, and whatever is for sale stays for sale all year.
+- **Presents buy things and nothing else.** Now and then the owner gives everyone some stars, the first time 50 for the 2026 holidays. They go straight to what's left to spend, so levels, trophies and seasons never see them, and level still means training. A present waits for anyone who was training when it was given, so nobody loses it by being away, and it's never tied to logging in, a streak or a number of visits.
 - **Nothing that protects a streak is for sale.**
 - **No brands.** No club crests, logos or brand names anywhere in the room: the football scarf comes in plain colours, and the protein tubs have no labels.
 - One currency: stars. No gems.

@@ -835,6 +835,7 @@ button.room-tile:active { transform: scale(0.95); }
 .room-step-name { font-family: var(--font-round); font-size: 1.12rem; }
 .room-step .btn.grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; line-height: 1.2; text-align: center; }
 .room-news button { min-height: 42px; }
+.room-gift { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 76px; font-family: var(--font-round); font-weight: 800; font-size: 2.4rem; color: var(--gold); animation: rise 0.4s var(--ease); }
 .room-more summary { display: inline-flex; align-items: center; min-height: 40px; color: var(--text-2); font-weight: 600; cursor: pointer; list-style: none; }
 .room-more summary::-webkit-details-marker { display: none; }
 .room-more summary::after { content: '›'; margin-left: 7px; transition: transform 0.2s var(--ease); }

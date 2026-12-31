@@ -1,12 +1,12 @@
 // Pieces of Bro's gym screen that stand on their own: the workout panel that walks you round the machines, the
-// hoop's little game, what's new since your last visit, the window's light and the picture to share.
+// hoop's little game, a present to open, what's new since your last visit, the window's light and the picture to share.
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
 import { Segmented, Sheet, toast } from '../components/ui';
 import { logHref } from '../lib/today';
 import { fmtDate, fmtKg } from '../lib/util';
 import type { News, Plan, PlanStep } from '../room/plan';
-import { STATIONS, type LightChoice, type Placed } from '../room/room';
+import { STATIONS, type Gift, type LightChoice, type Placed } from '../room/room';
 import type { RoomController, Shot } from '../room/scene';
 import { hoopSound } from '../room/sound';
 
@@ -105,6 +105,31 @@ function StepText({ s, where }: { s: PlanStep; where: 'here' | 'stored' | 'locke
       {s.note && <div className="small dim">{s.note}</div>}
       {machine && where === 'locked' && <div className="small dim">The {machine.name.toLowerCase()} joins your gym with your first Bronze medal on {machine.what}.</div>}
       {machine && where === 'stored' && <div className="small dim">Your {machine.name.toLowerCase()} is in storage. You can put it back out from the shop.</div>}
+    </div>
+  );
+}
+
+/** A present from the owner: open it, and its stars go to the shop. `opened` once you have. */
+export function GiftCard({ gift, opened, onOpen, onShop, onClose }: { gift: Gift; opened: boolean; onOpen: () => void; onShop: () => void; onClose: () => void }) {
+  return (
+    <div>
+      <div className="row between">
+        <div className="bold">{opened ? gift.title : 'Bro has a present for you'}</div>
+        <button className="icon-btn" aria-label="Close" onClick={onClose}><Icon name="x" size={16} /></button>
+      </div>
+      {opened ? (
+        <>
+          <div className="room-gift"><Icon name="star" size={26} fill /> {gift.stars}</div>
+          <div className="small">{gift.text}</div>
+          <div className="small dim" style={{ margin: '4px 0 12px' }}>These stars are only for the shop, so your level stays as it was.</div>
+          <button className="btn primary block" onClick={onShop}>Go to the shop</button>
+        </>
+      ) : (
+        <>
+          <div className="room-gift" aria-hidden>🎁</div>
+          <button className="btn primary block" onClick={onOpen}>Open it</button>
+        </>
+      )}
     </div>
   );
 }
